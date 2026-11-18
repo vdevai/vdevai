@@ -1,0 +1,54 @@
+name: 🐛 Bug Report
+description: Report a reproducible bug in the VdevAI extension or CLI
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Remove API keys, tokens and private code before posting.
+        For security vulnerabilities, use the private security link instead.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - VS Code extension
+        - Webview UI
+        - CLI
+        - Provider pool / failover
+        - VdevAI Cloud plan or billing
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VdevAI version
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: vscode
+    attributes:
+      label: VS Code version and OS
+      placeholder: e.g. 1.105.0, Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the provider/model and the smallest reliable reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste the VdevAI output channel log with secrets removed.
+      render: shell

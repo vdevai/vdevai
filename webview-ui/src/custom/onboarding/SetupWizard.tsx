@@ -1,0 +1,394 @@
+/*
+ * Copyright 2026 VdevAI contributors
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ */
+
+import { BooleanRequest } from "@shared/proto/cline/common"
+import { ArrowRightIcon, CheckCircle2Icon, MonitorIcon, RefreshCwIcon } from "lucide-react"
+import { useEffect, useState } from "react"
+import { updateSetting } from "@/components/settings/utils/settingsHandlers"
+import { useApiConfigurationHandlers } from "@/components/settings/utils/useApiConfigurationHandlers"
+import { useExtensionState } from "@/context/ExtensionStateContext"
+import { getProviderPreset, PROVIDER_PRESETS } from "@/custom/brand"
+import { VdevHeroCard } from "@/custom/brand/VdevHeroCard"
+import { useOmniRoute } from "@/custom/omniroute/useOmniRoute"
+import { KeyRotationBoard } from "@/custom/onboarding/KeyRotationBoard"
+import { StateServiceClient } from "@/services/grpc-client"
+import "./onboarding.css"
+
+type OllamaStatus = "idle" | "testing" | "ok" | "error"
+const SPINNER_FRAMES = ["-", "\\", "|", "/"]
+
+export const SetupWizard = () => {
+	const { keys, refresh } = useOmniRoute()
+	const { ollamaEnabled, failoverRetryCount, apiConfiguration } = useExtensionState()
+	const { handleFieldsChange } = useApiConfigurationHandlers()
+	const [step, setStep] = useState(0)
+	const [saving, setSaving] = useState(false)
+	const [useOllama, setUseOllama] = useState(ollamaEnabled === true)
+	const [retryCount, setRetryCount] = useState(Number(failoverRetryCount ?? 3))
+	const [ollamaUrl, setOllamaUrl] = useState<string>(apiConfiguration?.ollamaBaseUrl ?? "http://127.0.0.1:11434")
+	const [ollamaModel, setOllamaModel] = useState<string>(
+		apiConfiguration?.planModeOllamaModelId ?? apiConfiguration?.actModeOllamaModelId ?? "qwen2.5-coder:7b",
+	)
+	const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus>("idle")
+	const [spinnerFrame, setSpinnerFrame] = useState(0)
+
+	useEffect(() => {
+		const timer = setInterval(() => setSpinnerFrame((frame) => (frame + 1) % SPINNER_FRAMES.length), 180)
+		return () => clearInterval(timer)
+	}, [])
+
+	useEffect(() => {
+		setUseOllama(ollamaEnabled === true)
+	}, [ollamaEnabled])
+
+	useEffect(() => {
+		const next = Number(failoverRetryCount ?? 3)
+		if (Number.isFinite(next)) setRetryCount(Math.max(1, Math.min(3, Math.round(next))))
+	}, [failoverRetryCount])
+
+	useEffect(() => {
+		if (step > 0) void refresh()
+	}, [step, refresh])
+
+	useEffect(() => {
+		if (apiConfiguration?.ollamaBaseUrl) setOllamaUrl(apiConfiguration.ollamaBaseUrl)
+		const savedModel = apiConfiguration?.planModeOllamaModelId ?? apiConfiguration?.actModeOllamaModelId
+		if (savedModel) setOllamaModel(savedModel)
+	}, [apiConfiguration?.ollamaBaseUrl, apiConfiguration?.planModeOllamaModelId, apiConfiguration?.actModeOllamaModelId])
+
+	const finish = async () => {
+		setSaving(true)
+		try {
+			await StateServiceClient.setWelcomeViewCompleted(BooleanRequest.create({ value: true }))
+		} finally {
+			setSaving(false)
+		}
+	}
+
+	const saveOllamaSettings = () => {
+		void handleFieldsChange({
+			ollamaBaseUrl: ollamaUrl.trim(),
+			planModeOllamaModelId: ollamaModel.trim(),
+			actModeOllamaModelId: ollamaModel.trim(),
+		})
+	}
+
+	const testOllama = async () => {
+		setOllamaStatus("testing")
+		const root = ollamaUrl.trim().replace(/\/$/, "")
+		const endpoints = root.endsWith("/v1") ? [`${root}/models`] : [`${root}/v1/models`, `${root}/models`, `${root}/api/tags`]
+		try {
+			for (const endpoint of endpoints) {
+				try {
+					const response = await fetch(endpoint, { signal: AbortSignal.timeout(3_000) })
+					if (response.ok) {
+						setOllamaStatus("ok")
+						return
+					}
+				} catch {
+					// try the next Ollama endpoint shape
+				}
+			}
+			setOllamaStatus("error")
+		} catch {
+			setOllamaStatus("error")
+		}
+	}
+
+	const readyCount = keys.length
+	const keyLabel = (provider: string) => getProviderPreset(provider)?.label ?? provider
+
+	return (
+		<div className="vd-onb">
+			<header className="vd-onb-topbar">
+				<span className="vd-onb-wordmark">VDEVAI</span>
+				<span className="vd-onb-top-badge">
+					{readyCount > 0 ? `${readyCount} KEY${readyCount === 1 ? "" : "S"} READY` : "FREE FOREVER"}
+				</span>
+			</header>
+
+			<div className="vd-onb-scroll">
+				{step === 0 && (
+					<div className="vd-onb-step">
+						<VdevHeroCard />
+
+						<div className="vd-onb-card vd-onb-card--highlight">
+							<div className="vd-onb-feature">
+								<span className="vd-onb-feature-icon">
+									<RefreshCwIcon className="size-3.5" />
+								</span>
+								<div>
+									<h3>Unlimited Free AI Key Rotation</h3>
+									<p>
+										Chain unlimited free keys (Groq, Gemini, GitHub Models, OpenRouter, DeepSeek, OpenAI
+										etc.). VdevAI auto-hops to the next key the instant one hits a rate limit.
+									</p>
+								</div>
+							</div>
+						</div>
+
+						<div className="vd-onb-card">
+							<div className="vd-onb-feature">
+								<span className="vd-onb-feature-icon vd-onb-feature-icon--green">
+									<MonitorIcon className="size-3.5" />
+								</span>
+								<div>
+									<h3>Local Ollama &amp; Offline Ready</h3>
+									<p>
+										Run fully offline with local Ollama models, or keep one as a private fallback. Nothing
+										leaves your machine.
+									</p>
+								</div>
+							</div>
+						</div>
+
+						<p className="vd-onb-caption">Zero account signup · Configure or change anytime in Settings</p>
+
+						<div className="vd-onb-actions vd-onb-actions--column">
+							<button className="vd-onb-primary" onClick={() => setStep(1)} type="button">
+								Begin Setup <ArrowRightIcon className="size-3.5" />
+							</button>
+							<button className="vd-onb-link" disabled={saving} onClick={() => void finish()} type="button">
+								Skip for now — configure later in Settings
+							</button>
+						</div>
+
+						<div className="vd-onb-pro-hint">
+							<span className="vd-onb-pill vd-onb-pill--indigo">Pro Hint</span> Prefer zero key setup?{" "}
+							<strong>VdevAI Cloud</strong> unlocks AUTO / DEEP routing from $6.99/mo.
+						</div>
+					</div>
+				)}
+
+				{step === 1 && (
+					<div className="vd-onb-step">
+						<div className="vd-onb-step-head">
+							<div>
+								<h2>VdevAI setup</h2>
+								<p>Free forever, no login required. Add multiple free provider keys to prevent interruptions.</p>
+							</div>
+							<span className="vd-onb-step-count">Step 1 of 3</span>
+						</div>
+
+						<div className="vd-onb-card vd-onb-card--highlight">
+							<div className="vd-onb-card-head">
+								<span className="vd-onb-pill vd-onb-pill--indigo">Unlimited AI Key Rotation</span>
+								<span className="vd-onb-pill vd-onb-pill--green">
+									{readyCount}/{PROVIDER_PRESETS.length} ready
+								</span>
+							</div>
+							<p>
+								<strong>You control the failover order.</strong> Add two or more free keys — VdevAI hops to the
+								next key automatically on rate limits.
+							</p>
+						</div>
+
+						<div className="vd-onb-keyboard">
+							<KeyRotationBoard onChange={() => void refresh()} />
+						</div>
+
+						<p className="vd-onb-caption">
+							Configure or reorder anytime in <strong>Settings → AI Key Rotation</strong>.
+						</p>
+
+						<div className="vd-onb-actions">
+							<button className="vd-onb-secondary" onClick={() => setStep(0)} type="button">
+								Back
+							</button>
+							<button className="vd-onb-primary" onClick={() => setStep(2)} type="button">
+								Next: Failover &amp; Ollama <ArrowRightIcon className="size-3.5" />
+							</button>
+						</div>
+					</div>
+				)}
+				{step === 2 && (
+					<div className="vd-onb-step">
+						<div className="vd-onb-step-head">
+							<div>
+								<h2>Failover &amp; Local Ollama</h2>
+								<p>Combine free cloud keys with local Ollama so your agent never stalls.</p>
+							</div>
+							<span className="vd-onb-step-count">Step 2 of 3</span>
+						</div>
+
+						<div className="vd-onb-card">
+							<div className="vd-onb-feature">
+								<span className="vd-onb-feature-icon">
+									<RefreshCwIcon className="size-3.5" />
+								</span>
+								<div>
+									<h3>Auto-failover is always on</h3>
+									<p>
+										When a key hits a rate limit or times out, VdevAI immediately moves to the next ready key
+										in your priority list.
+									</p>
+								</div>
+							</div>
+							<label className="vd-onb-retry">
+								<span>Retries per key before switching</span>
+								<select
+									onChange={(e) => {
+										const value = Number(e.target.value)
+										setRetryCount(value)
+										updateSetting("failoverRetryCount" as never, value)
+									}}
+									value={retryCount}>
+									<option value={1}>1 — fastest switch</option>
+									<option value={2}>2 — balanced</option>
+									<option value={3}>3 — most tolerant</option>
+								</select>
+							</label>
+						</div>
+
+						<div className="vd-onb-card">
+							<label className="vd-onb-check">
+								<input
+									checked={useOllama}
+									onChange={(e) => {
+										setUseOllama(e.target.checked)
+										updateSetting("ollamaEnabled" as never, e.target.checked)
+									}}
+									type="checkbox"
+								/>
+								<div>
+									<h3>Use Local Ollama (offline or last fallback)</h3>
+									<p>
+										Connect to local or remote Ollama with zero cloud dependency. Ollama is never used before
+										your cloud keys.
+									</p>
+								</div>
+							</label>
+
+							{useOllama && (
+								<div className="vd-onb-ollama">
+									<label>
+										<span>Ollama Base URL</span>
+										<input
+											onBlur={saveOllamaSettings}
+											onChange={(e) => setOllamaUrl(e.target.value)}
+											value={ollamaUrl}
+										/>
+									</label>
+									<label>
+										<span>Model</span>
+										<div className="vd-onb-inline">
+											<input
+												onBlur={saveOllamaSettings}
+												onChange={(e) => setOllamaModel(e.target.value)}
+												value={ollamaModel}
+											/>
+											<button className="vd-onb-small" onClick={() => void testOllama()} type="button">
+												{ollamaStatus === "testing" ? "Pinging…" : "Test connection"}
+											</button>
+										</div>
+									</label>
+									{ollamaStatus === "ok" && (
+										<p className="vd-onb-success">
+											<CheckCircle2Icon className="size-3" /> Connected — {ollamaModel} is reachable.
+										</p>
+									)}
+									{ollamaStatus === "error" && (
+										<p className="vd-onb-error">
+											Could not reach Ollama. Check the URL and that Ollama is running.
+										</p>
+									)}
+									<p className="vd-onb-caption">
+										Tip: set the context window to 8192+ in Settings → AI Providers.
+									</p>
+								</div>
+							)}
+						</div>
+
+						<div className="vd-onb-pro-hint">
+							<strong>Pro Plan Note:</strong> Prefer zero key setup? Upgrade anytime in{" "}
+							<strong>Settings → Plan &amp; Usage</strong> for managed AUTO / DEEP models.
+						</div>
+
+						<div className="vd-onb-actions">
+							<button className="vd-onb-secondary" onClick={() => setStep(1)} type="button">
+								Back
+							</button>
+							<button className="vd-onb-primary" onClick={() => setStep(3)} type="button">
+								Finish Setup <ArrowRightIcon className="size-3.5" />
+							</button>
+						</div>
+					</div>
+				)}
+
+				{step === 3 && (
+					<div className="vd-onb-step">
+						<div className="vd-onb-step-head">
+							<span className="vd-onb-pill vd-onb-pill--green">Setup Complete</span>
+							<span className="vd-onb-step-count">Step 3 of 3</span>
+						</div>
+
+						<div className="vd-onb-finale">
+							<div className="vd-onb-halo" />
+							<div className="vd-onb-logo">
+								<span className="vd-onb-logo-mark">
+									<span className="vd-onb-bracket vd-onb-bracket--left">&lt;</span>
+									<span className="vd-onb-slash">{SPINNER_FRAMES[spinnerFrame]}</span>
+									<span className="vd-onb-bracket vd-onb-bracket--right">&gt;</span>
+								</span>
+								<span>Armed &amp; Ready</span>
+							</div>
+							<p>
+								Your zero-downtime AI coding engine is live. Ask VdevAI to edit files, write tests, or run
+								commands.
+							</p>
+						</div>
+
+						<div className="vd-onb-chain-label">
+							Live Failover Chain ({keys.length + (useOllama ? 1 : 0)} engines)
+						</div>
+						<div className="vd-onb-chain">
+							{keys.map((key, index) => (
+								<div className="vd-onb-chain-item" key={key.id}>
+									<span>
+										<strong>
+											#{index + 1} {keyLabel(key.provider)}
+										</strong>{" "}
+										<em>{index === 0 ? "(Primary)" : "(Auto-Hop)"}</em>
+									</span>
+									<span className="vd-onb-pill vd-onb-pill--green">● ACTIVE</span>
+								</div>
+							))}
+							{useOllama && (
+								<div className="vd-onb-chain-item vd-onb-chain-item--standby">
+									<span>
+										<strong>Local Ollama</strong> <em>({ollamaModel})</em>
+									</span>
+									<span className="vd-onb-pill vd-onb-pill--indigo">● OFFLINE NET</span>
+								</div>
+							)}
+							{keys.length === 0 && !useOllama && (
+								<div className="vd-onb-chain-item vd-onb-chain-item--standby">
+									<span>No keys yet — configure later in Settings.</span>
+								</div>
+							)}
+						</div>
+
+						<div className="vd-onb-pills">
+							<span className="vd-onb-pill vd-onb-pill--muted">{keys.length} keys active</span>
+							<span className="vd-onb-pill vd-onb-pill--muted">0ms rotation ready</span>
+							<span className="vd-onb-pill vd-onb-pill--muted">Free forever</span>
+						</div>
+
+						<div className="vd-onb-actions">
+							<button className="vd-onb-secondary" onClick={() => setStep(2)} type="button">
+								Back
+							</button>
+							<button className="vd-onb-primary" disabled={saving} onClick={() => void finish()} type="button">
+								&lt;/&gt; Start Coding
+							</button>
+						</div>
+					</div>
+				)}
+			</div>
+		</div>
+	)
+}
+
+export default SetupWizard

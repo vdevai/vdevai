@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔐 Security report
+    url: https://github.com/vdevai/vdevai/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue.
+  - name: 💬 VdevAI Cloud billing or account help
+    url: mailto:hello@vdevai.com
+    about: For hosted plan, billing, invoice or account questions.

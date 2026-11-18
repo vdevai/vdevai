@@ -1,0 +1,20 @@
+import { StrictMode } from "react"
+import { createRoot } from "react-dom/client"
+import "./main.css"
+import "./index.css"
+import { SettingsWindow } from "@/custom/SettingsWindow"
+import App from "./App.tsx"
+// VdevAI: applies the persisted "show cost" choice to <body> before first paint.
+import "@/custom/useShowCost"
+
+declare global {
+	interface Window {
+		/** Injected by the extension host when the webview is the settings popout. */
+		__VD_VIEW__?: string
+	}
+}
+
+// The same bundle serves two surfaces: the sidebar chat and the settings popout.
+const isSettingsWindow = window.__VD_VIEW__ === "settings"
+
+createRoot(document.getElementById("root")!).render(<StrictMode>{isSettingsWindow ? <SettingsWindow /> : <App />}</StrictMode>)

@@ -1,0 +1,83 @@
+/* Animated `</>` welcome mark */
+.vd-brackets-mark {
+	display: inline-flex;
+	position: relative;
+	z-index: 1;
+	align-items: center;
+	justify-content: center;
+	gap: 0.02em;
+	font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.06em;
+	color: #4f46e5;
+	filter: drop-shadow(0 4px 14px rgba(79, 70, 229, 0.2));
+	user-select: none;
+}
+
+body.vscode-dark .vd-brackets-mark {
+	color: #38bdf8;
+	filter: drop-shadow(0 4px 18px rgba(56, 189, 248, 0.25));
+}
+
+.vd-brackets-left,
+.vd-brackets-right {
+	display: inline-block;
+	animation: vd-brackets-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vd-brackets-right {
+	animation-name: vd-brackets-in-right;
+}
+
+.vd-brackets-center {
+	display: inline-block;
+	width: 1ch;
+	color: #10b981;
+	text-align: center;
+	animation: vd-brackets-pulse 1.6s ease-in-out infinite;
+}
+
+body.vscode-dark .vd-brackets-center {
+	color: #34d399;
+}
+
+@keyframes vd-brackets-in {
+	0% {
+		opacity: 0;
+		transform: translateX(10px) scale(0.85);
+	}
+	100% {
+		opacity: 1;
+		transform: translateX(0) scale(1);
+	}
+}
+
+@keyframes vd-brackets-in-right {
+	0% {
+		opacity: 0;
+		transform: translateX(-10px) scale(0.85);
+	}
+	100% {
+		opacity: 1;
+		transform: translateX(0) scale(1);
+	}
+}
+
+@keyframes vd-brackets-pulse {
+	0%,
+	100% {
+		text-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
+	}
+	50% {
+		text-shadow: 0 0 16px rgba(16, 185, 129, 0.8);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.vd-brackets-left,
+	.vd-brackets-right,
+	.vd-brackets-center {
+		animation: none;
+	}
+}

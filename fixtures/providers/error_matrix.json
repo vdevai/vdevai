@@ -1,0 +1,78 @@
+{
+	"_source": "typical provider responses for auth / credit / retired-model failures",
+	"cases": [
+		{
+			"id": "openai_401_invalid_key",
+			"provider": "openai",
+			"status": 401,
+			"body": {
+				"error": {
+					"message": "Incorrect API key provided: sk-proj-***. You can find your API key at https://platform.openai.com/account/api-keys.",
+					"type": "invalid_request_error",
+					"code": "invalid_api_key"
+				}
+			},
+			"expect": {
+				"classification": "auth",
+				"autoRetry": false
+			}
+		},
+		{
+			"id": "deepseek_402_no_balance",
+			"provider": "deepseek",
+			"status": 402,
+			"body": {
+				"error": {
+					"message": "Insufficient Balance",
+					"type": "unknown_error"
+				}
+			},
+			"expect": {
+				"classification": "credit-limit",
+				"autoRetry": false
+			}
+		},
+		{
+			"id": "groq_404_retired_model",
+			"provider": "groq",
+			"status": 404,
+			"body": {
+				"error": {
+					"message": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+					"type": "invalid_request_error"
+				}
+			},
+			"expect": {
+				"classification": "model-missing",
+				"autoRetry": true
+			}
+		},
+		{
+			"id": "groq_429_rpm",
+			"provider": "groq",
+			"status": 429,
+			"body": {
+				"error": {
+					"message": "Rate limit reached for model `openai/gpt-oss-120b` on requests per minute (RPM): Limit 30, Used 30.",
+					"type": "requests",
+					"code": "rate_limit_exceeded"
+				}
+			},
+			"expect": {
+				"classification": "transient",
+				"autoRetry": true
+			}
+		},
+		{
+			"id": "sandbox_502_html",
+			"provider": "custom",
+			"status": 502,
+			"rawBody": "<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>",
+			"expect": {
+				"classification": "transient",
+				"autoRetry": true,
+				"detailContains": "502 Bad Gateway"
+			}
+		}
+	]
+}

@@ -1,0 +1,38 @@
+VdevAI
+Copyright 2026 Vastefy Technologies / VdevAI contributors
+
+VdevAI is a derivative work based on Cline (Copyright 2025 Cline Bot Inc.),
+licensed under the Apache License, Version 2.0. The upstream LICENSE text is
+preserved verbatim at the root of this repository (see LICENSE).
+
+This NOTICE file is provided in accordance with Section 4 of the Apache License,
+Version 2.0, including Section 4(b) (prominent notices of modified files) and
+Section 4(d) (retention of the NOTICE file). It does not modify the LICENSE.
+
+Summary of modifications made by Vastefy Technologies / VdevAI:
+
+  * Rebranded the extension identity: name, display name, publisher, command
+    IDs (vdevai.*), view IDs, activity-bar title and icons, so VdevAI installs
+    side-by-side with upstream Cline without command collisions.
+  * Removed upstream cloud account, cloud billing, hosted provider endpoints,
+    remote configuration and upstream analytics/error reporting integrations.
+  * Added an in-process provider pool with ordered keys, failover, prompt
+    budgeting and request tracing. Keys remain in VS Code SecretStorage.
+  * Added optional VdevAI Cloud client integration for hosted AUTO / DEEP
+    routing. The VdevAI Cloud server, dashboard and deployment stack are
+    separate proprietary software and are not included in this repository.
+  * Retired the legacy offline paid-license gate. A compatibility reader remains
+    for older configurations, but paid plans are verified by VdevAI Cloud.
+  * Redesigned the webview UI and replaced upstream brand imagery with VdevAI
+    assets.
+
+Modified files retain their original copyright headers. Material modifications
+are attributable to Vastefy Technologies / VdevAI under the terms above.
+
+Trademarks: Apache License 2.0 grants copyright and patent rights only. Cline
+names, logos and marks are the property of Cline Bot Inc. VdevAI does not use
+Cline trademarks or logos and is not affiliated with, endorsed by or sponsored
+by Cline Bot Inc. VdevAI marks are addressed in TRADEMARKS.md.
+
+Third-party dependencies are distributed under their own licenses; see the
+dependency manifests and lockfiles.

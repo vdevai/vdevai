@@ -1,0 +1,16 @@
+{
+	"_source": "live OpenRouter, 2026-11-13 — key hit its total spend limit (NOT an invalid key)",
+	"status": 403,
+	"body": {
+		"error": {
+			"message": "Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/953fe7aaf6cfced11869bac7674562bb61d050b61c467b000020a79157cab460.",
+			"code": 403
+		}
+	},
+	"expect": {
+		"classification": "credit-limit",
+		"keyStillValid": true,
+		"autoRetry": false,
+		"detailContains": "Key limit exceeded"
+	}
+}

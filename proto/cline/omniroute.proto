@@ -1,0 +1,104 @@
+/*
+ * Copyright 2026 OmniAgent contributors
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ */
+
+syntax = "proto3";
+
+package cline;
+
+import "cline/common.proto";
+
+option go_package = "github.com/cline/grpc-go/cline";
+option java_multiple_files = true;
+option java_package = "bot.cline.proto";
+
+// Local gateway status (Milestone 2).
+message OmniRouteStatus {
+  string status = 1; // stopped | starting | running | error
+  int32 port = 2;
+  string base_url = 3;
+  optional int32 pid = 4;
+  bool external = 5; // true when we did not spawn the running gateway
+  optional string last_error = 6;
+}
+
+// License gate (Milestone 3).
+message LicenseState {
+  string tier = 1; // "free" | "pro"
+  optional string expires_at = 2;
+  optional string email = 3;
+  int32 max_api_keys = 4; // -1 means unlimited
+  bool valid = 5;
+}
+
+// API key pool (Milestone 3/4).
+message ApiKeyEntry {
+  string id = 1;
+  string provider = 2;
+  string label = 3;
+  string masked_key = 4;
+  int32 order = 5;
+  // Custom OpenAI-compatible endpoints ("custom" provider): origin + model.
+  optional string base_url = 6;
+  optional string model = 7;
+}
+
+message ApiKeyPool {
+  repeated ApiKeyEntry keys = 1;
+  int32 max_api_keys = 2; // -1 means unlimited
+}
+
+message AddApiKeyRequest {
+  string provider = 1;
+  string key = 2;
+  optional string label = 3;
+  // Required when provider is "custom" (self-hosted / LM Studio / Cerebras ...).
+  optional string base_url = 4;
+  optional string model = 5;
+}
+
+message ReorderApiKeysRequest {
+  repeated string ids = 1;
+}
+
+// BYOK validation (Tier 1 onboarding).
+message TestProviderKeyRequest {
+  string provider = 1; // gemini | groq | openrouter | openai | deepseek | github | custom
+  string key = 2;
+  // Required for provider "custom" (self-hosted OpenAI-compatible endpoint).
+  optional string base_url = 3;
+  optional string model = 4;
+}
+
+message TestProviderKeyResult {
+  bool ok = 1;
+  string provider = 2;
+  string model = 3;
+  bool tool_support = 4;
+  string message = 5;
+}
+
+// Savings badge (Milestone 4).
+message SavingsSummary {
+  double today_usd = 1;
+  int64 today_tokens = 2;
+  double lifetime_usd = 3;
+  int64 lifetime_tokens = 4;
+  string share_text = 5;
+}
+
+service OmniRouteService {
+  rpc getStatus(EmptyRequest) returns (OmniRouteStatus);
+  rpc restartGateway(EmptyRequest) returns (OmniRouteStatus);
+  rpc getLicense(EmptyRequest) returns (LicenseState);
+  rpc activateLicense(StringRequest) returns (LicenseState);
+  rpc deactivateLicense(EmptyRequest) returns (LicenseState);
+  rpc getApiKeyPool(EmptyRequest) returns (ApiKeyPool);
+  rpc addApiKey(AddApiKeyRequest) returns (ApiKeyPool);
+  rpc removeApiKey(StringRequest) returns (ApiKeyPool);
+  rpc reorderApiKeys(ReorderApiKeysRequest) returns (ApiKeyPool);
+  rpc testProviderKey(TestProviderKeyRequest) returns (TestProviderKeyResult);
+  rpc getSavings(EmptyRequest) returns (SavingsSummary);
+  rpc resetSavings(EmptyRequest) returns (Empty);
+}

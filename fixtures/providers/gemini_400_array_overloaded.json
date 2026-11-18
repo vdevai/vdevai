@@ -1,0 +1,18 @@
+{
+	"_source": "live Gemini OpenAI-compat layer, 2026-11-13 — overloaded model, array-wrapped error",
+	"status": 400,
+	"body": [
+		{
+			"error": {
+				"code": 503,
+				"message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+				"status": "UNAVAILABLE"
+			}
+		}
+	],
+	"expect": {
+		"classification": "transient",
+		"autoRetry": true,
+		"bodyCode": 503
+	}
+}

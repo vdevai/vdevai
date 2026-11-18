@@ -1,0 +1,86 @@
+/*
+ * VdevAI Cloud (paid plans) API.
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ */
+
+syntax = "proto3";
+
+package cline;
+
+import "cline/common.proto";
+
+option go_package = "github.com/cline/grpc-go/cline";
+option java_multiple_files = true;
+option java_package = "bot.cline.proto";
+
+message CloudUsageWindow {
+  double used_usd = 1;
+  double limit_usd = 2;
+  double remaining_usd = 3;
+  string reset_at = 4;
+  int32 requests = 5;
+  int32 percent = 6;
+}
+
+message CloudUsage {
+  string plan = 1;
+  CloudUsageWindow five_hour = 2;
+  CloudUsageWindow weekly = 3;
+  CloudUsageWindow monthly = 4;
+}
+
+message DeviceLoginChallenge {
+  string device_code = 1;
+  string user_code = 2;
+  string verification_uri = 3;
+  string verification_uri_complete = 4;
+  int32 expires_in = 5;
+  int32 interval = 6;
+}
+
+message CloudManualModel {
+  string id = 1;
+  string label = 2;
+  string quality = 3;
+}
+
+message CloudState {
+  bool signed_in = 1;
+  optional string email = 2;
+  optional string name = 3;
+  string plan = 4;
+  string routing_mode = 5;
+  optional CloudUsage usage = 6;
+  optional string error = 7;
+  optional DeviceLoginChallenge login = 8;
+  repeated CloudManualModel manual_models = 9;
+  string manual_model = 10;
+}
+
+message CloudPlan {
+  string id = 1;
+  string label = 2;
+  double price_usd = 3;
+  repeated string modes = 4;
+  bool manual_override = 5;
+  int32 devices = 6;
+  int32 concurrency = 7;
+  int32 context_cap_tokens = 8;
+}
+
+message CloudPlans {
+  string currency = 1;
+  repeated CloudPlan plans = 2;
+}
+
+service CloudService {
+  rpc getCloudState(EmptyRequest) returns (CloudState);
+  rpc startDeviceLogin(EmptyRequest) returns (DeviceLoginChallenge);
+  rpc pollDeviceLogin(StringRequest) returns (CloudState);
+  rpc signOut(EmptyRequest) returns (CloudState);
+  rpc setRoutingMode(StringRequest) returns (CloudState);
+  rpc setManualModel(StringRequest) returns (CloudState);
+  rpc getCloudPlans(EmptyRequest) returns (CloudPlans);
+  rpc createCheckout(StringRequest) returns (String);
+  rpc createPortal(EmptyRequest) returns (String);
+}

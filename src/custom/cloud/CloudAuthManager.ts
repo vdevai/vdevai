@@ -1,0 +1,346 @@
+/*
+ * Copyright 2026 VdevAI contributors
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ */
+
+import { randomUUID } from "node:crypto"
+import { hostname } from "node:os"
+import { StateManager } from "@core/storage/StateManager"
+import * as vscode from "vscode"
+import { CLOUD, resolveCloudBaseUrl } from "@/custom/brand"
+import { Logger } from "@/shared/services/Logger"
+import {
+	CloudApi,
+	CloudApiError,
+	type CloudManualModelView,
+	type CloudPlanId,
+	type CloudPlanView,
+	type CloudRoutingMode,
+	type CloudTokensView,
+	type CloudUsageView,
+	type DeviceChallengeView,
+	PLAN_CONTEXT_CAPS,
+} from "./cloudApi"
+
+export interface CloudStateView {
+	signedIn: boolean
+	email?: string
+	name?: string
+	plan: CloudPlanId
+	routingMode: CloudRoutingMode
+	usage?: CloudUsageView
+	manualModel?: string
+	manualModels?: CloudManualModelView[]
+	error?: string
+	login?: DeviceChallengeView
+}
+
+interface CachedProfile {
+	email?: string
+	name?: string
+	plan?: CloudPlanId
+	userId?: string
+}
+
+/**
+ * Owns the extension's cloud session. Mirrors LicenseManager's singleton shape:
+ * refresh token + installation id in SecretStorage, profile in globalState,
+ * access token only in memory.
+ */
+export class CloudAuthManager {
+	private static instance: CloudAuthManager | undefined
+
+	private readonly api: CloudApi
+	private refreshToken?: string
+	private deviceId?: string
+	private serverDeviceId?: string
+	private accessToken?: string
+	private accessExpiresAt = 0
+	private profile?: CachedProfile
+	private usage?: CloudUsageView
+	private contextCapTokens = 0
+	private manualModels: CloudManualModelView[] = []
+	private lastModelsFetchAt = 0
+	private pendingLogin?: DeviceChallengeView
+	private lastError?: string
+	private lastStateFetchAt = 0
+
+	private constructor(private readonly context: vscode.ExtensionContext) {
+		this.api = new CloudApi({ baseUrl: resolveCloudBaseUrl() })
+	}
+
+	public static get(context?: vscode.ExtensionContext): CloudAuthManager {
+		if (!CloudAuthManager.instance) {
+			if (!context) {
+				throw new Error("CloudAuthManager.get() requires the ExtensionContext on first call")
+			}
+			CloudAuthManager.instance = new CloudAuthManager(context)
+		}
+		return CloudAuthManager.instance
+	}
+
+	public static peek(): CloudAuthManager | undefined {
+		return CloudAuthManager.instance
+	}
+
+	/** Reads secrets/globalState only. Never performs network I/O. */
+	public async initialize(): Promise<void> {
+		try {
+			this.refreshToken = await this.context.secrets.get(CLOUD.refreshSecretKey)
+			this.deviceId = await this.context.secrets.get(CLOUD.deviceIdSecretKey)
+			if (!this.deviceId) {
+				this.deviceId = randomUUID()
+				await this.context.secrets.store(CLOUD.deviceIdSecretKey, this.deviceId)
+			}
+			this.serverDeviceId = this.context.globalState.get<string>(CLOUD.serverDeviceStateKey)
+			this.profile = this.context.globalState.get<CachedProfile>(CLOUD.profileStateKey)
+		} catch (error) {
+			Logger.warn("[VdevAI Cloud] Failed to initialize CloudAuthManager", error)
+		}
+	}
+
+	public getBaseUrl(): string {
+		return resolveCloudBaseUrl()
+	}
+
+	public getRoutingMode(): CloudRoutingMode {
+		try {
+			const mode = StateManager.get().getGlobalSettingsKey("cloudRoutingMode")
+			return mode === "deep" ? "deep" : "auto"
+		} catch {
+			return "auto"
+		}
+	}
+
+	/** Plan context cap used to size Cline's compaction window. */
+	public getContextCapTokens(): number {
+		return this.contextCapTokens || PLAN_CONTEXT_CAPS[this.profile?.plan ?? "free"]
+	}
+
+	public async setRoutingMode(mode: string): Promise<CloudStateView> {
+		const normalized: CloudRoutingMode = mode === "deep" ? "deep" : "auto"
+		try {
+			StateManager.get().setGlobalState("cloudRoutingMode", normalized)
+			// Choosing an alias is an explicit opt-out of a manual model override.
+			StateManager.get().setGlobalState("cloudManualModel", "")
+		} catch (error) {
+			Logger.warn("[VdevAI Cloud] Failed to persist routing mode", error)
+		}
+		return this.getState({ force: false })
+	}
+
+	/** Manual model id (catalog id such as `ds-pro`), or "" for alias routing. */
+	public getManualModel(): string {
+		try {
+			return StateManager.get().getGlobalSettingsKey("cloudManualModel") ?? ""
+		} catch {
+			return ""
+		}
+	}
+
+	public async setManualModel(modelId: string): Promise<CloudStateView> {
+		try {
+			StateManager.get().setGlobalState("cloudManualModel", modelId.trim())
+		} catch (error) {
+			Logger.warn("[VdevAI Cloud] Failed to persist manual model", error)
+		}
+		return this.getState({ force: false })
+	}
+
+	private clearManualModel(): void {
+		try {
+			StateManager.get().setGlobalState("cloudManualModel", "")
+		} catch {
+			/* best effort */
+		}
+	}
+
+	public async startDeviceLogin(): Promise<DeviceChallengeView> {
+		this.lastError = undefined
+		const challenge = await this.api.startDeviceLogin()
+		this.pendingLogin = challenge
+		const target = challenge.verificationUriComplete || challenge.verificationUri
+		if (target) {
+			try {
+				await vscode.env.openExternal(vscode.Uri.parse(target))
+			} catch (error) {
+				Logger.warn("[VdevAI Cloud] Could not open the browser for device login", error)
+			}
+		}
+		return challenge
+	}
+
+	public async pollDeviceLogin(deviceCode: string): Promise<CloudStateView> {
+		try {
+			const result = await this.api.pollDeviceToken(deviceCode)
+			if (result.status === "pending") {
+				return this.getState({ force: false })
+			}
+
+			const deviceId = this.deviceId ?? randomUUID()
+			this.deviceId = deviceId
+			await this.context.secrets.store(CLOUD.deviceIdSecretKey, deviceId)
+
+			const tokens = await this.api.exchange({
+				sessionToken: result.sessionToken,
+				deviceId,
+				deviceName: hostname(),
+				os: `${process.platform} ${process.arch}`,
+			})
+			await this.storeTokens(tokens)
+			this.pendingLogin = undefined
+			this.usage = await this.api.getUsage(this.accessToken!).catch(() => undefined)
+			this.lastStateFetchAt = Date.now()
+			return this.getState({ force: true })
+		} catch (error) {
+			this.lastError = error instanceof Error ? error.message : String(error)
+			return this.getState({ force: false })
+		}
+	}
+
+	public async getAccessToken(): Promise<string> {
+		if (this.accessToken && this.accessExpiresAt - Date.now() > 60_000) {
+			return this.accessToken
+		}
+		if (!this.refreshToken || !this.serverDeviceId) {
+			throw new CloudApiError("NOT_SIGNED_IN", 401, "Sign in to VdevAI Cloud in Settings → Plan & Usage")
+		}
+		const tokens = await this.api.refresh(this.refreshToken, this.serverDeviceId)
+		await this.storeTokens(tokens)
+		return tokens.accessToken
+	}
+
+	public async forceRefresh(): Promise<string> {
+		this.accessToken = undefined
+		this.accessExpiresAt = 0
+		return this.getAccessToken()
+	}
+
+	public async signOut(): Promise<CloudStateView> {
+		const refresh = this.refreshToken
+		this.pendingLogin = undefined
+		this.lastError = undefined
+		await this.clearAuth()
+		if (refresh) {
+			try {
+				await this.api.logout(refresh)
+			} catch {
+				/* best effort; local state is already cleared */
+			}
+		}
+		return this.getState({ force: false })
+	}
+
+	public async getPlans(): Promise<CloudPlanView[]> {
+		return this.api.getPlans()
+	}
+
+	public async createCheckout(plan: string): Promise<{ checkoutUrl: string }> {
+		const token = await this.getAccessToken()
+		return this.api.createCheckout(token, plan)
+	}
+
+	public async createPortal(): Promise<{ portalUrl: string }> {
+		const token = await this.getAccessToken()
+		return this.api.createPortal(token)
+	}
+
+	public async getState(options: { force?: boolean } = {}): Promise<CloudStateView> {
+		const routingMode = this.getRoutingMode()
+
+		if ((this.refreshToken || this.accessToken) && (options.force || Date.now() - this.lastStateFetchAt > 10_000)) {
+			try {
+				const token = await this.getAccessToken()
+				const me = await this.api.getMe(token)
+				this.profile = {
+					email: me.user.email,
+					name: me.user.name,
+					plan: me.plan,
+					userId: me.user.id,
+				}
+				this.contextCapTokens = me.contextCapTokens || PLAN_CONTEXT_CAPS[me.plan] || 0
+				this.usage = await this.api.getUsage(token)
+				if (me.plan === "max") {
+					if (options.force || Date.now() - this.lastModelsFetchAt > 300_000) {
+						try {
+							const models = await this.api.getModels(token)
+							this.manualModels = models.manualModels
+							this.lastModelsFetchAt = Date.now()
+						} catch {
+							/* keep the previous list; the server still validates */
+						}
+					}
+				} else {
+					this.manualModels = []
+					if (this.getManualModel()) {
+						this.clearManualModel()
+					}
+				}
+				this.lastStateFetchAt = Date.now()
+				this.lastError = undefined
+				await this.context.globalState.update(CLOUD.profileStateKey, this.profile)
+			} catch (error) {
+				this.lastError = error instanceof Error ? error.message : String(error)
+				if (error instanceof CloudApiError && (error.status === 401 || error.code === "NOT_SIGNED_IN")) {
+					await this.clearAuth()
+				}
+			}
+		}
+
+		return {
+			signedIn: Boolean(this.refreshToken || this.accessToken),
+			email: this.profile?.email,
+			name: this.profile?.name,
+			plan: this.profile?.plan ?? "free",
+			routingMode,
+			usage: this.usage,
+			manualModel: this.getManualModel(),
+			manualModels: this.manualModels,
+			error: this.lastError,
+			login: this.pendingLogin,
+		}
+	}
+
+	public dispose(): void {
+		CloudAuthManager.instance = undefined
+	}
+
+	private async storeTokens(tokens: CloudTokensView): Promise<void> {
+		this.accessToken = tokens.accessToken
+		this.accessExpiresAt = Date.now() + Math.max(60, tokens.expiresIn) * 1000
+		this.refreshToken = tokens.refreshToken
+		this.serverDeviceId = tokens.device.id
+		this.profile = {
+			email: tokens.user.email,
+			name: tokens.user.name,
+			plan: tokens.plan,
+			userId: tokens.user.id,
+		}
+		this.contextCapTokens = PLAN_CONTEXT_CAPS[tokens.plan] ?? 0
+
+		await this.context.secrets.store(CLOUD.refreshSecretKey, tokens.refreshToken)
+		await this.context.globalState.update(CLOUD.serverDeviceStateKey, tokens.device.id)
+		await this.context.globalState.update(CLOUD.profileStateKey, this.profile)
+	}
+
+	private async clearAuth(): Promise<void> {
+		this.refreshToken = undefined
+		this.accessToken = undefined
+		this.accessExpiresAt = 0
+		this.serverDeviceId = undefined
+		this.profile = undefined
+		this.usage = undefined
+		this.contextCapTokens = 0
+		this.manualModels = []
+		this.lastModelsFetchAt = 0
+		this.lastStateFetchAt = 0
+		this.clearManualModel()
+		try {
+			await this.context.secrets.delete(CLOUD.refreshSecretKey)
+			await this.context.globalState.update(CLOUD.serverDeviceStateKey, undefined)
+			await this.context.globalState.update(CLOUD.profileStateKey, undefined)
+		} catch (error) {
+			Logger.warn("[VdevAI Cloud] Failed to clear cloud credentials", error)
+		}
+	}
+}

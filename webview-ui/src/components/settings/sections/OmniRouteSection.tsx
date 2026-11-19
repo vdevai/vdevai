@@ -54,16 +54,19 @@ export const OmniRouteSection = ({ renderSectionHeader }: Props) => {
 								VdevAI moves to the next ready key as soon as one hits a rate limit or times out.
 							</p>
 							<label className="flex items-center justify-between gap-2 text-xs mt-2">
-								<span>Retries per key before switching</span>
+								<span>Attempts per key before switching</span>
 								<select
 									className="text-xs bg-transparent border border-(--vscode-panel-border) rounded px-1.5 py-1"
 									onChange={(e) => updateSetting("failoverRetryCount" as never, Number(e.target.value))}
 									value={Number(failoverRetryCount ?? 3)}>
-									<option value={1}>1 — fastest switch</option>
-									<option value={2}>2 — balanced</option>
-									<option value={3}>3 — most tolerant</option>
+									<option value={1}>1 — switch immediately</option>
+									<option value={2}>2 — one retry</option>
+									<option value={3}>3 — two retries</option>
 								</select>
 							</label>
+							<p className="text-xs text-description mt-1 mb-0">
+								This limit is per key. If every key fails, the whole request is retried up to 3 times.
+							</p>
 						</div>
 						<VSCodeCheckbox
 							checked={ollamaEnabled === true}

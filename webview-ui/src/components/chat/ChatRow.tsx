@@ -1119,23 +1119,23 @@ export const ChatRowContent = memo(
 												{isFailed
 													? rateLimited
 														? "Rate limit reached"
-														: "Retries exhausted"
+														: "Request retries exhausted"
 													: rateLimited
-														? "Rate limit reached — retrying"
-														: "Retrying automatically"}
+														? "Rate limit reached — retrying request"
+														: "Retrying request automatically"}
 											</span>
 											{!isFailed && (
 												<span className="ml-auto font-mono text-[10px] opacity-80">
-													{attempt}/{maxAttempts}
+													Request retry {attempt}/{maxAttempts}
 												</span>
 											)}
 										</div>
 										<div className="mt-1 text-[11px] opacity-85">
 											{isFailed ? (
-												<span>AI provider failed {maxAttempts} times — pick an option below.</span>
+												<span>All request retries exhausted — pick an option below.</span>
 											) : (
 												<span>
-													Next attempt in {delaySeconds}s · attempt {attempt} of {maxAttempts}
+													Next request retry in {delaySeconds}s · {attempt} of {maxAttempts}
 												</span>
 											)}
 										</div>

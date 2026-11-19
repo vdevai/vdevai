@@ -227,7 +227,7 @@ export const SetupWizard = () => {
 								</div>
 							</div>
 							<label className="vd-onb-retry">
-								<span>Retries per key before switching</span>
+								<span>Attempts per key before switching</span>
 								<select
 									onChange={(e) => {
 										const value = Number(e.target.value)
@@ -235,11 +235,14 @@ export const SetupWizard = () => {
 										updateSetting("failoverRetryCount" as never, value)
 									}}
 									value={retryCount}>
-									<option value={1}>1 — fastest switch</option>
-									<option value={2}>2 — balanced</option>
-									<option value={3}>3 — most tolerant</option>
+									<option value={1}>1 — switch immediately</option>
+									<option value={2}>2 — one retry</option>
+									<option value={3}>3 — two retries</option>
 								</select>
 							</label>
+							<p className="vd-onb-caption">
+								This limit is per key. If every key fails, the whole request is retried up to 3 times.
+							</p>
 						</div>
 
 						<div className="vd-onb-card">

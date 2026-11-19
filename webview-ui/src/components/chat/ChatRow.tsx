@@ -1133,7 +1133,7 @@ export const ChatRowContent = memo(
 										</div>
 										<div className="mt-1 text-[11px] opacity-85">
 											{isFailed ? (
-												<span>All request retries exhausted — pick an option below.</span>
+												<span>All {maxAttempts} request retries exhausted — pick an option below.</span>
 											) : (
 												<span>
 													Next request retry in {delaySeconds}s · {attempt} of {maxAttempts}

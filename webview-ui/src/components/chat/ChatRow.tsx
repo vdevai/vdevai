@@ -48,6 +48,7 @@ import { useExtensionState } from "@/context/ExtensionStateContext"
 import { CollapsibleText } from "@/custom/CollapsibleText"
 import { BudgetExceededCard } from "@/custom/pool/BudgetExceededCard"
 import { ProviderStatusRow, ProviderSwitchRow } from "@/custom/pool/ProviderSwitchRow"
+import { RetryExhaustedOptions } from "@/custom/pool/RetryExhaustedOptions"
 import { RoutingPulse } from "@/custom/pool/RoutingPulse"
 import { cn } from "@/lib/utils"
 import { FileServiceClient, UiServiceClient } from "@/services/grpc-client"
@@ -1153,6 +1154,7 @@ export const ChatRowContent = memo(
 												)}
 											</div>
 										)}
+										{isFailed && <RetryExhaustedOptions />}
 									</div>
 								</div>
 							)

@@ -17,10 +17,10 @@ import { closeSettingsWindow } from "./extMessage"
  * tab and RPC is identical — only the window it lives in is different, which is
  * what gives us the full editor width.
  */
-export const SettingsWindow = () => (
+export const SettingsWindow = ({ initialTargetSection }: { initialTargetSection?: string }) => (
 	<Providers>
 		<div className="vd-settings-window" data-vd="settings-window">
-			<SettingsWindowRoutes />
+			<SettingsWindowRoutes initialTargetSection={initialTargetSection} />
 		</div>
 	</Providers>
 )
@@ -30,14 +30,14 @@ export const SettingsWindow = () => (
  * flips extension state to `showMcp` — which the sidebar would normally render.
  * This window has no App shell, so without this branch the click did nothing.
  */
-const SettingsWindowRoutes = () => {
+const SettingsWindowRoutes = ({ initialTargetSection }: { initialTargetSection?: string }) => {
 	const { showMcp, mcpTab, closeMcpView, settingsTargetSection } = useExtensionState()
 
 	if (showMcp) {
 		return <McpView initialTab={mcpTab} onDone={closeMcpView} />
 	}
 
-	return <SettingsView onDone={closeSettingsWindow} targetSection={settingsTargetSection} />
+	return <SettingsView onDone={closeSettingsWindow} targetSection={settingsTargetSection ?? initialTargetSection} />
 }
 
 export default SettingsWindow

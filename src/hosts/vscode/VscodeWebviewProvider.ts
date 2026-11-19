@@ -189,7 +189,7 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 				break
 			}
 			case "openSettingsPanel": {
-				await this.openSettingsPanel()
+				await this.openSettingsPanel(message.targetSection)
 				break
 			}
 			case "closeSettingsPanel": {
@@ -208,9 +208,18 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 	 * Reuses this provider so every settings RPC keeps working unchanged; the
 	 * panel is purely a second renderer of the same state.
 	 */
-	public async openSettingsPanel(): Promise<void> {
+	public async openSettingsPanel(targetSection?: string): Promise<void> {
 		if (this.settingsPanel) {
 			this.settingsPanel.reveal(vscode.ViewColumn.Active)
+			if (targetSection) {
+				void this.settingsPanel.webview.postMessage({
+					type: "grpc_response",
+					grpc_response: {
+						message: { key: "scrollToSettings", value: targetSection },
+						request_id: "settings-target",
+					},
+				} satisfies ExtensionMessage)
+			}
 			return
 		}
 
@@ -228,7 +237,7 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 		this.settingsPanel = panel
 		this.htmlTarget = panel.webview
 		try {
-			panel.webview.html = this.getHtmlContent("settings")
+			panel.webview.html = this.getHtmlContent("settings", targetSection)
 		} finally {
 			this.htmlTarget = undefined
 		}

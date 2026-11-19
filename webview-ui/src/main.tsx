@@ -11,10 +11,16 @@ declare global {
 	interface Window {
 		/** Injected by the extension host when the webview is the settings popout. */
 		__VD_VIEW__?: string
+		/** Initial settings tab requested by the sidebar (for example "api-config"). */
+		__VD_SETTINGS_TARGET__?: string
 	}
 }
 
 // The same bundle serves two surfaces: the sidebar chat and the settings popout.
 const isSettingsWindow = window.__VD_VIEW__ === "settings"
 
-createRoot(document.getElementById("root")!).render(<StrictMode>{isSettingsWindow ? <SettingsWindow /> : <App />}</StrictMode>)
+createRoot(document.getElementById("root")!).render(
+	<StrictMode>
+		{isSettingsWindow ? <SettingsWindow initialTargetSection={window.__VD_SETTINGS_TARGET__} /> : <App />}
+	</StrictMode>,
+)

@@ -10,6 +10,7 @@ import { PLATFORM_CONFIG } from "@/config/platform.config"
  * Used for window chrome actions — opening/closing the settings popout — that
  * have nothing to do with a protobus service.
  */
-export const openSettingsWindow = () => PLATFORM_CONFIG.postMessage({ type: "openSettingsPanel" })
+export const openSettingsWindow = (targetSection?: string) =>
+	PLATFORM_CONFIG.postMessage({ type: "openSettingsPanel", ...(targetSection ? { targetSection } : {}) })
 
 export const closeSettingsWindow = () => PLATFORM_CONFIG.postMessage({ type: "closeSettingsPanel" })

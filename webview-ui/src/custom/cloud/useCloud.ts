@@ -59,6 +59,7 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 	const [state, setState] = useState<CloudState>(EMPTY_STATE)
 	const [plans, setPlans] = useState<CloudPlan[]>([])
 	const [busy, setBusy] = useState(false)
+	const [ready, setReady] = useState(false)
 	const [error, setError] = useState<string | undefined>()
 	const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
 
@@ -84,6 +85,8 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 			publishCloudState(next)
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
+		} finally {
+			setReady(true)
 		}
 	}, [])
 
@@ -219,6 +222,7 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 		state,
 		plans,
 		busy,
+		ready,
 		error,
 		refresh,
 		loadPlans,

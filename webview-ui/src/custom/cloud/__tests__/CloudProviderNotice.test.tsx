@@ -21,6 +21,7 @@ function cloudState(overrides: Partial<CloudProviderState> = {}): CloudProviderS
 		startLogin: vi.fn(async () => undefined),
 		switchToCloud: vi.fn(async () => undefined),
 		openCloudSettings: vi.fn(),
+		openProviderSettings: vi.fn(),
 		...overrides,
 	} as CloudProviderState
 }
@@ -40,7 +41,7 @@ describe("resolveCloudProviderAlignment", () => {
 })
 
 describe("CloudProviderNotice", () => {
-	it("asks the user to sign in when Cloud is selected without a session", () => {
+	it("offers signing in or changing the provider when Cloud is selected without a session", () => {
 		const cloud = cloudState({
 			status: "signin-required",
 			signedIn: false,
@@ -50,10 +51,27 @@ describe("CloudProviderNotice", () => {
 
 		render(<CloudProviderNotice cloud={cloud} />)
 
-		expect(screen.getByText("Sign in to use VdevAI Cloud")).toBeInTheDocument()
-		expect(screen.getByText(/without a session the Cloud provider cannot run/i)).toBeInTheDocument()
+		expect(screen.getByText("Sign in or change your API provider")).toBeInTheDocument()
+		expect(screen.getByText(/change your API provider under Settings → AI Providers/i)).toBeInTheDocument()
+		expect(screen.getByText(/Tasks cannot run until one of these is done/i)).toBeInTheDocument()
 		fireEvent.click(screen.getByText("Sign in to VdevAI Cloud"))
 		expect(cloud.startLogin).toHaveBeenCalledTimes(1)
+		fireEvent.click(screen.getByText("Change API provider"))
+		expect(cloud.openProviderSettings).toHaveBeenCalledTimes(1)
+	})
+
+	it("points at the provider dropdown when rendered inside AI Providers", () => {
+		const cloud = cloudState({
+			status: "signin-required",
+			signedIn: false,
+			selectedProvider: "vdevai-cloud",
+			selectedProviderLabel: "VdevAI Cloud (paid plans)",
+		})
+
+		render(<CloudProviderNotice cloud={cloud} context="settings" />)
+
+		expect(screen.getByText(/choose a different API provider from the API Provider dropdown above/i)).toBeInTheDocument()
+		expect(screen.queryByText("Change API provider")).not.toBeInTheDocument()
 	})
 
 	it("shows the device code while a Cloud login is pending", () => {

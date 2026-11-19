@@ -46,6 +46,7 @@ export interface CloudProviderState {
 	startLogin: ReturnType<typeof useCloud>["startLogin"]
 	switchToCloud: () => Promise<void>
 	openCloudSettings: () => void
+	openProviderSettings: () => void
 }
 
 /**
@@ -78,6 +79,7 @@ export function useCloudProviderState(options: { autoRefresh?: boolean; mode?: M
 	}, [handleModeFieldChange, mode])
 
 	const openCloudSettings = useCallback(() => navigateToSettings("cloud"), [navigateToSettings])
+	const openProviderSettings = useCallback(() => navigateToSettings("api-config"), [navigateToSettings])
 
 	return {
 		ready: cloud.ready,
@@ -94,5 +96,6 @@ export function useCloudProviderState(options: { autoRefresh?: boolean; mode?: M
 		startLogin: cloud.startLogin,
 		switchToCloud,
 		openCloudSettings,
+		openProviderSettings,
 	}
 }

@@ -400,7 +400,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 					}}
 					task={task}
 				/>
-				<CloudProviderNotice className="mx-3 mt-1 mb-0" cloud={cloudProvider} />
+				<CloudProviderNotice className="mx-3 mt-1 mb-0" cloud={cloudProvider} context="chat" />
 				<InputSection
 					chatState={chatState}
 					messageHandlers={messageHandlers}

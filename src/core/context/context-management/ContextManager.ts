@@ -164,7 +164,7 @@ export class ContextManager {
 					const roundedThreshold = thresholdPercentage
 						? Math.floor(contextWindow * thresholdPercentage)
 						: maxAllowedSize
-					const thresholdTokens = Math.min(roundedThreshold, maxAllowedSize)
+					const thresholdTokens = thresholdPercentage ? roundedThreshold : maxAllowedSize
 					return totalTokens >= thresholdTokens
 				} catch {
 					return false

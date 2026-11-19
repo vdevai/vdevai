@@ -1,13 +1,8 @@
-import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
-import debounce from "debounce"
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { FoldVerticalIcon } from "lucide-react"
+import { type MouseEvent, useCallback, useMemo } from "react"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import { Progress } from "@/components/ui/progress"
-import { formatLargeNumber as formatTokenNumber } from "@/utils/format"
-import CompactTaskButton from "./buttons/CompactTaskButton"
 import { ContextWindowSummary } from "./ContextWindowSummary"
 
-// Type definitions
 interface ContextWindowInfoProps {
 	tokensIn?: number
 	tokensOut?: number
@@ -23,35 +18,41 @@ interface ContextWindowProgressProps extends ContextWindowInfoProps {
 	onSendMessage?: (command: string, files: string[], images: string[]) => void
 }
 
-const ConfirmationDialog = memo<{
-	onConfirm: (e: React.MouseEvent) => void
-	onCancel: (e: React.MouseEvent) => void
-}>(({ onConfirm, onCancel }) => (
-	<div className="text-sm my-2 flex items-center gap-0 justify-between">
-		<span className="font-semibold text-sm">Compact the current task?</span>
-		<span className="flex gap-1">
-			<VSCodeButton
-				appearance="secondary"
-				className="text-sm"
-				onClick={onCancel}
-				title="No, keep the task as is"
-				type="button">
-				Cancel
-			</VSCodeButton>
-			<VSCodeButton
-				appearance="primary"
-				autoFocus={true}
-				className="text-sm"
-				onClick={onConfirm}
-				title="Yes, compact the task"
-				type="button">
-				Yes
-			</VSCodeButton>
-		</span>
-	</div>
-))
-ConfirmationDialog.displayName = "ConfirmationDialog"
+const WARM_THRESHOLD = 75
+const SAFETY_THRESHOLD = 92
+const AUTO_COMPACT_THRESHOLD = 0.75
+const SAFETY_COMPACT_THRESHOLD = 0.92
 
+export interface ContextChipState {
+	percentage: number
+	label: "Compact" | "Compact Now" | "Auto-compact"
+	tone: "neutral" | "warm" | "auto"
+	autoCompactThreshold: number
+}
+
+export function getContextChipState(percentage: number, useAutoCondense: boolean): ContextChipState {
+	const clamped = Math.max(0, Math.min(100, percentage))
+	const isWarm = clamped >= WARM_THRESHOLD && clamped < SAFETY_THRESHOLD
+	const isCritical = clamped >= SAFETY_THRESHOLD
+	const isAutoCompact = isCritical || (useAutoCondense && clamped >= WARM_THRESHOLD)
+
+	return {
+		percentage: clamped,
+		label: isAutoCompact ? "Auto-compact" : isWarm ? "Compact Now" : "Compact",
+		tone: isAutoCompact ? "auto" : isWarm ? "warm" : "neutral",
+		autoCompactThreshold: useAutoCondense ? AUTO_COMPACT_THRESHOLD : SAFETY_COMPACT_THRESHOLD,
+	}
+}
+
+/**
+ * Compact control for the task header. The old progress bar was noisy; the
+ * tracked token counts remain available in the hover card, while the visible
+ * control is a small stateful chip:
+ *
+ *   < 75%  Compact (neutral)
+ *   75-91% Compact Now (warm, still manual)
+ *   >= 92% or Auto-compact enabled at 75% -> Auto-compact
+ */
 const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	contextWindow = 0,
 	lastApiReqTotalTokens = 0,
@@ -62,35 +63,6 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	cacheWrites,
 	cacheReads,
 }) => {
-	const [isOpened, setIsOpened] = useState(false)
-	const [confirmationNeeded, setConfirmationNeeded] = useState(false)
-	const progressBarRef = useRef<HTMLDivElement>(null)
-
-	const handleCompactClick = useCallback(
-		(e: React.MouseEvent) => {
-			e.preventDefault()
-			e.stopPropagation()
-			setConfirmationNeeded(!confirmationNeeded)
-		},
-		[confirmationNeeded],
-	)
-
-	const handleConfirm = useCallback(
-		(e: React.MouseEvent) => {
-			e.preventDefault()
-			e.stopPropagation()
-			onSendMessage?.("/compact", [], [])
-			setConfirmationNeeded(false)
-		},
-		[onSendMessage],
-	)
-
-	const handleCancel = useCallback((e: React.MouseEvent) => {
-		e.preventDefault()
-		e.stopPropagation()
-		setConfirmationNeeded(false)
-	}, [])
-
 	const tokenData = useMemo(() => {
 		if (!contextWindow) {
 			return null
@@ -102,88 +74,52 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 		}
 	}, [contextWindow, lastApiReqTotalTokens])
 
-	const debounceCloseHover = useCallback((e: React.MouseEvent) => {
-		e.preventDefault()
-		e.stopPropagation()
-		const showHover = debounce((open: boolean) => setIsOpened(open), 100)
-
-		return showHover(false)
-	}, [])
-
-	const handleFocus = useCallback(() => {
-		setIsOpened(true)
-	}, [])
-
-	// Close tooltip when clicking outside
-	useEffect(() => {
-		const handleClickOutside = (event: MouseEvent) => {
-			const target = event.target as Element
-			const isInsideProgressBar = progressBarRef.current?.contains(target as Node)
-
-			// Check if click is inside any tooltip content by looking for our custom class
-			const isInsideTooltipContent = target.closest(".context-window-tooltip-content") !== null
-
-			if (!isInsideProgressBar && !isInsideTooltipContent) {
-				setIsOpened(false)
-			}
-		}
-
-		if (isOpened) {
-			document.addEventListener("mousedown", handleClickOutside)
-			return () => document.removeEventListener("mousedown", handleClickOutside)
-		}
-	}, [isOpened])
+	const handleCompact = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) => {
+			event.preventDefault()
+			event.stopPropagation()
+			onSendMessage?.("/compact", [], [])
+		},
+		[onSendMessage],
+	)
 
 	if (!tokenData) {
 		return null
 	}
 
+	const percentage = Math.max(0, Math.min(100, tokenData.percentage))
+	const chip = getContextChipState(percentage, useAutoCondense)
+	const title = `${chip.percentage.toFixed(1)}% context used · click to compact`
+
 	return (
-		<div className="flex flex-col my-1.5" data-vd="context" onMouseLeave={debounceCloseHover}>
-			<div className="flex gap-1 flex-row @max-xs:flex-col @max-xs:items-start items-center text-sm">
-				<div className="flex items-center gap-1.5 flex-1 whitespace-nowrap">
-					<span className="cursor-pointer text-sm" title="Current tokens used in this request">
-						{formatTokenNumber(tokenData.used)}
-					</span>
-					<div className="flex relative items-center gap-1 flex-1 w-full h-full" onMouseEnter={() => setIsOpened(true)}>
-						<HoverCard>
-							<HoverCardContent className="bg-menu rounded-xs shadow-sm">
-								<ContextWindowSummary
-									cacheReads={cacheReads}
-									cacheWrites={cacheWrites}
-									contextWindow={tokenData.max}
-									percentage={tokenData.percentage}
-									tokensIn={tokensIn}
-									tokensOut={tokensOut}
-									tokenUsed={tokenData.used}
-								/>
-							</HoverCardContent>
-							<HoverCardTrigger asChild>
-								{/* TODO: Re-add role="slider", aria-value*, onKeyDown, onClick, and tabIndex
-								    when click-to-set-threshold is implemented. See PR #9348 for context. */}
-								<div
-									className="relative w-full text-foreground context-window-progress brightness-100"
-									onFocus={handleFocus}
-									ref={progressBarRef}>
-									<Progress
-										aria-label="Context window usage progress"
-										color="success"
-										value={tokenData.percentage}
-									/>
-									{isOpened}
-								</div>
-							</HoverCardTrigger>
-						</HoverCard>
-					</div>
-					<span className="cursor-pointer text-sm" title="Maximum context window size for this model">
-						{formatTokenNumber(tokenData.max)}
-					</span>
-				</div>
-				<CompactTaskButton onClick={handleCompactClick} />
-			</div>
-			{confirmationNeeded && <ConfirmationDialog onCancel={handleCancel} onConfirm={handleConfirm} />}
+		<div className="vd-context-chip-wrap" data-vd="context">
+			<HoverCard>
+				<HoverCardContent className="bg-menu rounded-xs shadow-sm">
+					<ContextWindowSummary
+						autoCompactThreshold={chip.autoCompactThreshold}
+						cacheReads={cacheReads}
+						cacheWrites={cacheWrites}
+						contextWindow={tokenData.max}
+						percentage={chip.percentage}
+						tokensIn={tokensIn}
+						tokensOut={tokensOut}
+						tokenUsed={tokenData.used}
+					/>
+				</HoverCardContent>
+				<HoverCardTrigger asChild>
+					<button
+						aria-label={`${chip.label} conversation context`}
+						className={`vd-context-chip vd-context-chip--${chip.tone}`}
+						onClick={handleCompact}
+						title={title}
+						type="button">
+						<FoldVerticalIcon className="size-3" />
+						<span>{chip.label}</span>
+					</button>
+				</HoverCardTrigger>
+			</HoverCard>
 		</div>
 	)
 }
 
-export default memo(ContextWindow)
+export default ContextWindow

@@ -61,6 +61,7 @@ export class OpenAiHandler implements ApiHandler {
 								this.getAzureAudienceScope(this.options.openAiBaseUrl),
 							),
 							apiVersion: this.options.azureApiVersion || azureOpenAiDefaultApiVersion,
+							maxRetries: 0,
 							defaultHeaders: {
 								...externalHeaders,
 								...this.options.openAiHeaders,
@@ -72,6 +73,7 @@ export class OpenAiHandler implements ApiHandler {
 							baseURL: this.options.openAiBaseUrl,
 							apiKey: this.options.openAiApiKey,
 							apiVersion: this.options.azureApiVersion || azureOpenAiDefaultApiVersion,
+							maxRetries: 0,
 							defaultHeaders: {
 								...externalHeaders,
 								...this.options.openAiHeaders,
@@ -84,6 +86,7 @@ export class OpenAiHandler implements ApiHandler {
 						baseURL: this.options.openAiBaseUrl,
 						apiKey: this.options.openAiApiKey,
 						defaultHeaders: this.options.openAiHeaders,
+						maxRetries: 0,
 					})
 				}
 			} catch (error: any) {

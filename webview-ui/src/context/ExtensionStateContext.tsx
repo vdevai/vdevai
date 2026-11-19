@@ -181,7 +181,7 @@ export const ExtensionStateContextProvider: React.FC<{
 			// point ("Open settings", model picker, budget card) opens that window
 			// instead of the narrow in-sidebar page.
 			setShowSettings(false)
-			openSettingsWindow()
+			openSettingsWindow(targetSection)
 		},
 		[closeMcpView],
 	)
@@ -195,7 +195,7 @@ export const ExtensionStateContextProvider: React.FC<{
 			setSettingsTargetSection(opts.targetSection)
 			setSettingsInitialModelTab(opts.initialModelTab)
 			setShowSettings(false)
-			openSettingsWindow()
+			openSettingsWindow(opts.targetSection)
 		},
 		[closeMcpView],
 	)

@@ -64,8 +64,9 @@ const agentFeatures: FeatureToggle[] = [
 	},
 	{
 		id: "auto-compact",
-		label: "Auto Compact",
-		description: "Automatically compress conversation history.",
+		label: "Auto-compact context at 75%",
+		description:
+			"Off by default. Automatically compact the conversation at 75% context usage before the next request. At 92%, VdevAI compacts automatically even when this is off.",
 		stateKey: "useAutoCondense",
 		settingKey: "useAutoCondense",
 	},

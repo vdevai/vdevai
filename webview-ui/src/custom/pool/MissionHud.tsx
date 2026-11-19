@@ -47,7 +47,10 @@ export const MissionHud = ({
 	taskText,
 	toolbar,
 }: MissionHudProps) => {
-	const { clineMessages } = useExtensionState() as { clineMessages?: Msg[] }
+	const { clineMessages, useAutoCondense } = useExtensionState() as {
+		clineMessages?: Msg[]
+		useAutoCondense?: boolean
+	}
 	const messages = clineMessages ?? []
 	const [now, setNow] = useState(() => Date.now())
 	const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -300,7 +303,7 @@ export const MissionHud = ({
 						</div>
 					)}
 					{contextWindow ? (
-						<div className="vd-hud-context ml-auto w-full max-w-[55%] min-w-[140px]">
+						<div className="vd-hud-context ml-auto">
 							<ContextWindow
 								cacheReads={cacheReads}
 								cacheWrites={cacheWrites}
@@ -309,7 +312,7 @@ export const MissionHud = ({
 								onSendMessage={onSendMessage}
 								tokensIn={tokensIn}
 								tokensOut={tokensOut}
-								useAutoCondense={false}
+								useAutoCondense={useAutoCondense === true}
 							/>
 						</div>
 					) : null}

@@ -360,7 +360,7 @@ const ApiOptions = ({
 				</ProviderDropdownWrapper>
 			</DropdownContainer>
 
-			<CloudProviderNotice className="mb-0" cloud={cloudProvider} />
+			<CloudProviderNotice className="mb-0" cloud={cloudProvider} context="settings" />
 
 			{apiConfiguration && selectedProvider === "hicap" && (
 				<HicapProvider currentMode={currentMode} isPopup={isPopup} showModelOptions={showModelOptions} />

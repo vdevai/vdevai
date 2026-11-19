@@ -12,6 +12,7 @@ import type { CloudProviderState } from "./useCloudProviderState"
 interface CloudProviderNoticeProps {
 	cloud: CloudProviderState
 	className?: string
+	context?: "chat" | "settings"
 }
 
 /**
@@ -19,7 +20,7 @@ interface CloudProviderNoticeProps {
  * mismatch is a state, not an announcement, and should disappear only when the
  * provider/session pair is corrected.
  */
-export const CloudProviderNotice = ({ cloud, className }: CloudProviderNoticeProps) => {
+export const CloudProviderNotice = ({ cloud, className, context = "chat" }: CloudProviderNoticeProps) => {
 	if (cloud.status === "checking" || cloud.status === "aligned") {
 		return null
 	}
@@ -31,12 +32,15 @@ export const CloudProviderNotice = ({ cloud, className }: CloudProviderNoticePro
 				data-testid="cloud-provider-signin-required"
 				icon={<AlertTriangleIcon className="size-4" />}
 				isDismissible={false}
-				title="Sign in to use VdevAI Cloud"
+				title="Sign in or change your API provider"
 				variant="warning">
 				<AlertDescription>
 					<p className="m-0 text-xs">
-						<strong>VdevAI Cloud</strong> is selected, but you are not signed in. Sign in before sending a task;
-						without a session the Cloud provider cannot run.
+						<strong>VdevAI Cloud</strong> is selected, but you are not signed in.{" "}
+						{context === "settings"
+							? "Sign in, or choose a different API provider from the API Provider dropdown above."
+							: "Sign in to VdevAI Cloud, or change your API provider under Settings → AI Providers."}{" "}
+						Tasks cannot run until one of these is done.
 					</p>
 					{cloud.error && <p className="m-0 mt-1 text-xs text-red-400">{cloud.error}</p>}
 					{cloud.login ? (
@@ -53,9 +57,11 @@ export const CloudProviderNotice = ({ cloud, className }: CloudProviderNoticePro
 							<VSCodeButton disabled={cloud.busy} onClick={() => void cloud.startLogin()}>
 								Sign in to VdevAI Cloud
 							</VSCodeButton>
-							<VSCodeButton appearance="secondary" onClick={cloud.openCloudSettings}>
-								Plan &amp; Usage
-							</VSCodeButton>
+							{context === "chat" && (
+								<VSCodeButton appearance="secondary" onClick={cloud.openProviderSettings}>
+									Change API provider
+								</VSCodeButton>
+							)}
 						</div>
 					)}
 				</AlertDescription>

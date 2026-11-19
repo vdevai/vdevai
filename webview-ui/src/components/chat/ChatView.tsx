@@ -9,6 +9,8 @@ import { useMount } from "react-use"
 import { normalizeApiConfiguration } from "@/components/settings/utils/providerUtils"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useShowNavbar } from "@/context/PlatformContext"
+import { CloudProviderNotice } from "@/custom/cloud/CloudProviderNotice"
+import { useCloudProviderState } from "@/custom/cloud/useCloudProviderState"
 import { FileServiceClient, UiServiceClient } from "@/services/grpc-client"
 import { Navbar } from "../menu/Navbar"
 import AutoApproveBar from "./auto-approve-menu/AutoApproveBar"
@@ -55,6 +57,8 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 		focusChainSettings,
 		hooksEnabled,
 	} = useExtensionState()
+	const cloudProvider = useCloudProviderState()
+	const cloudSendBlocked = cloudProvider.isCloudSelected && (!cloudProvider.ready || !cloudProvider.signedIn)
 	const isProdHostedApp = userInfo?.apiBaseUrl === "https://vdevai.com"
 	const shouldShowQuickWins = isProdHostedApp && (!taskHistory || taskHistory.length < QUICK_WINS_HISTORY_THRESHOLD)
 
@@ -177,7 +181,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 	// handleFocusChange is already provided by chatState
 
 	// Use message handlers hook
-	const messageHandlers = useMessageHandlers(messages, chatState)
+	const messageHandlers = useMessageHandlers(messages, chatState, cloudSendBlocked)
 
 	const { selectedModelInfo } = useMemo(() => {
 		return normalizeApiConfiguration(apiConfiguration, mode)
@@ -396,12 +400,14 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 					}}
 					task={task}
 				/>
+				<CloudProviderNotice className="mx-3 mt-1 mb-0" cloud={cloudProvider} />
 				<InputSection
 					chatState={chatState}
 					messageHandlers={messageHandlers}
 					placeholderText={placeholderText}
 					scrollBehavior={scrollBehavior}
 					selectFilesAndImages={selectFilesAndImages}
+					sendBlocked={cloudSendBlocked}
 					shouldDisableFilesAndImages={shouldDisableFilesAndImages}
 				/>
 			</footer>

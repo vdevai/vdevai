@@ -9,6 +9,7 @@ interface InputSectionProps {
 	scrollBehavior: ScrollBehavior
 	placeholderText: string
 	shouldDisableFilesAndImages: boolean
+	sendBlocked?: boolean
 	selectFilesAndImages: () => Promise<void>
 }
 
@@ -21,6 +22,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
 	scrollBehavior,
 	placeholderText,
 	shouldDisableFilesAndImages,
+	sendBlocked = false,
 	selectFilesAndImages,
 }) => {
 	const {
@@ -67,7 +69,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
 				ref={textAreaRef}
 				selectedFiles={selectedFiles}
 				selectedImages={selectedImages}
-				sendingDisabled={sendingDisabled}
+				sendingDisabled={sendingDisabled || sendBlocked}
 				setInputValue={setInputValue}
 				setSelectedFiles={setSelectedFiles}
 				setSelectedImages={setSelectedImages}

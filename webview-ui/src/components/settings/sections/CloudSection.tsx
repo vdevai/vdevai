@@ -3,9 +3,14 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
+import PROVIDERS from "@shared/providers/providers.json"
 import { VSCodeButton, VSCodeDivider } from "@vscode/webview-ui-toolkit/react"
+import { CloudIcon } from "lucide-react"
 import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import Section from "@/components/settings/Section"
+import { normalizeApiConfiguration } from "@/components/settings/utils/providerUtils"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useExtensionState } from "@/context/ExtensionStateContext"
 import { UI_BRAND } from "@/custom/brand"
 import { RoutingModeSelector } from "@/custom/cloud/RoutingModeSelector"
 import { UsageMeter } from "@/custom/cloud/UsageMeter"
@@ -22,6 +27,11 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 	const login = state.login
 	const plan = plans.find((candidate) => candidate.id === state.plan)
 	const availableModes = plan?.modes ?? PLAN_MODES[state.plan] ?? []
+	const { apiConfiguration, mode, navigateToSettings } = useExtensionState()
+	const { selectedProvider } = normalizeApiConfiguration(apiConfiguration, mode)
+	const selectedProviderLabel =
+		PROVIDERS.list.find((provider) => provider.value === selectedProvider)?.label ?? selectedProvider
+	const usingAnotherProvider = state.signedIn && selectedProvider !== "vdevai-cloud"
 
 	return (
 		<div>
@@ -42,6 +52,29 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 							</span>
 						)}
 					</div>
+
+					{usingAnotherProvider && (
+						<Alert
+							className="mb-0"
+							data-testid="cloud-plan-not-using-cloud"
+							icon={<CloudIcon className="size-4" />}
+							isDismissible={false}
+							title="Your Cloud plan is not active for tasks"
+							variant="default">
+							<AlertDescription>
+								<p className="m-0 text-xs">
+									You are signed in to VdevAI Cloud, but the selected API provider is{" "}
+									<strong>{selectedProviderLabel}</strong>. Tasks will use {selectedProviderLabel}, not your
+									Cloud plan.
+								</p>
+								<div className="mt-2">
+									<VSCodeButton appearance="secondary" onClick={() => navigateToSettings("api-config")}>
+										Open AI Providers
+									</VSCodeButton>
+								</div>
+							</AlertDescription>
+						</Alert>
+					)}
 
 					{error && <p className="text-xs text-red-400 m-0">{error}</p>}
 

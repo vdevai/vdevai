@@ -14,7 +14,7 @@ const MODES = [
 	{
 		id: "auto",
 		label: "AI-AUTO",
-		description: "Hosted smart routing on Pro: stronger planner, fast cached edits, best active hours.",
+		description: "Hosted smart routing on Pro: stronger planner, fast cached edits, best credit efficiency.",
 	},
 	{ id: "deep", label: "DEEP", description: "DeepSeek V4 Pro plus the premium frontier model picker. Included in Pro." },
 ] as const

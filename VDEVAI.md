@@ -54,7 +54,7 @@ The extension does not embed upstream model keys for paid plans. When the user s
 - the premium model picker is honored only in DEEP mode; AI-AUTO requests always use the alias;
 - on `402 QUOTA_EXCEEDED` the task can continue on the user's free BYOK / Ollama rotation, or draw from a non-expiring AI credit pack ($5 / $10 / $15 / $20).
 
-Plan limits, budgets, top-up balances and device caps are server-authoritative. The client mirrors labels, prices and estimated hours only for display. Credit packs never expire, bypass the 5-hour/monthly windows, and require an active Pro subscription.
+Plan limits, VdevAI Credits balances and device caps are server-authoritative. The client mirrors labels, prices and credit meters only for display. Credit add-ons never expire, bypass sprint caps, and require an active Pro subscription.
 
 ## Key storage
 

@@ -5,14 +5,14 @@
 ### Changed
 
 - VdevAI Cloud has a **single paid plan: Pro at $7.99/month**. It includes both AI-AUTO and DEEP.
-- Pro limits: **$0.75 5-hour burst / $2.84 monthly**, 1 device and 1 concurrent Cloud task.
+- Pro includes **1,000 VdevAI Credits / month** with a 0–100% usage meter, 1 device and 1 concurrent Cloud task.
 - DEEP now defaults to **DeepSeek V4 Pro** (`deepseek/deepseek-v4-pro`) at ~**$0.24/active hour** (~11.8h/month).
 - The **premium model picker is available on Pro and only in DEEP mode**; choosing AI-AUTO always uses the alias.
 - Retired Starter/Max subscriptions are normalized to Pro entitlements instead of being downgraded.
 
 ### Added
 
-- Four non-expiring AI credit packs in $5 steps: **$5 → $1.72**, **$10 → $3.60**, **$15 → $5.48**, **$20 → $7.36**.
+- Non-expiring VdevAI Credits add-ons chosen with a slider: **$5 → 600**, **$10 → 1,250** (default), **$15 → 1,950**, **$20 → 2,600**.
 - Dashboard credit slider (defaults to $10) and GPT-6.1 Terra in the premium DEEP picker.
 
 ### Notes

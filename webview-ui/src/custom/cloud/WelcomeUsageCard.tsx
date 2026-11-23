@@ -6,8 +6,8 @@
 import type { CloudPlan, CloudState } from "@shared/proto/cline/cloud"
 import { ArrowRightIcon, CloudIcon } from "lucide-react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { creditsForTopupUsd, formatCredits } from "@/custom/cloud/credits"
 import { UsageMeter } from "@/custom/cloud/UsageMeter"
-import { estimateHoursRemaining } from "@/custom/cloud/useCloud"
 import "./LiveFailoverCard.css"
 import "./WelcomeUsageCard.css"
 
@@ -30,27 +30,15 @@ export const WelcomeUsageCard = ({ state, plan }: { state: CloudState; plan?: Cl
 			</div>
 
 			<div className="vd-usage-meters">
-				<UsageMeter
-					hoursRemaining={estimateHoursRemaining(state.usage?.fiveHour?.remainingUsd, state.plan, 5, state.routingMode)}
-					label="5-hour window"
-					window={state.usage?.fiveHour}
-				/>
-				<UsageMeter
-					hoursRemaining={estimateHoursRemaining(
-						state.usage?.monthly?.remainingUsd,
-						state.plan,
-						Number.POSITIVE_INFINITY,
-						state.routingMode,
-					)}
-					label="This month"
-					window={state.usage?.monthly}
-				/>
+				<UsageMeter label="5-hour sprint" window={state.usage?.fiveHour} />
+				<UsageMeter label="This month" window={state.usage?.monthly} />
 			</div>
 
 			<div className="vd-usage-foot">
 				<span>
 					{planLabel}
-					{price ? ` · ${price}` : ""} · AI credit ${Number(state.usage?.topupBalanceUsd ?? 0).toFixed(2)}
+					{price ? ` · ${price}` : ""} · 1,000 Credits/mo · balance{" "}
+					{formatCredits(creditsForTopupUsd(state.usage?.topupBalanceUsd))} Credits
 				</span>
 				<button onClick={() => navigateToSettings("cloud")} type="button">
 					Manage plan <ArrowRightIcon className="size-2.5" />

@@ -6,15 +6,17 @@
 import PROVIDERS from "@shared/providers/providers.json"
 import { VSCodeButton, VSCodeDivider } from "@vscode/webview-ui-toolkit/react"
 import { CloudIcon } from "lucide-react"
+import { useState } from "react"
 import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import Section from "@/components/settings/Section"
 import { normalizeApiConfiguration } from "@/components/settings/utils/providerUtils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { UI_BRAND } from "@/custom/brand"
+import { addonCredits, creditsForTopupUsd, formatCredits } from "@/custom/cloud/credits"
 import { RoutingModeSelector } from "@/custom/cloud/RoutingModeSelector"
 import { UsageMeter } from "@/custom/cloud/UsageMeter"
-import { estimateHoursRemaining, getAvailableModes, useCloud } from "@/custom/cloud/useCloud"
+import { getAvailableModes, useCloud } from "@/custom/cloud/useCloud"
 
 interface CloudSectionProps {
 	renderSectionHeader?: (tabId: string) => JSX.Element | null
@@ -39,6 +41,7 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 	const plan = plans.find((candidate) => candidate.id === state.plan)
 	const availableModes = getAvailableModes(state.plan, plan?.modes)
 	const { apiConfiguration, mode, navigateToSettings } = useExtensionState()
+	const [addonPack, setAddonPack] = useState(10)
 	const { selectedProvider } = normalizeApiConfiguration(apiConfiguration, mode)
 	const selectedProviderLabel =
 		PROVIDERS.list.find((provider) => provider.value === selectedProvider)?.label ?? selectedProvider
@@ -145,6 +148,9 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 										Plan: {plan?.label ?? state.plan}
 										{plan?.priceUsd ? ` · $${plan.priceUsd.toFixed(2)}/mo` : ""}
 									</div>
+									{state.plan !== "free" ? (
+										<div className="text-description">1,000 VdevAI Credits / month</div>
+									) : null}
 									<div className="text-description">Prices exclude applicable VAT/sales tax.</div>
 								</div>
 								<button
@@ -160,46 +166,47 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 
 							<div className="flex flex-col gap-3">
 								<div className="font-medium text-sm">Usage</div>
-								<UsageMeter
-									hoursRemaining={estimateHoursRemaining(
-										state.usage?.fiveHour?.remainingUsd,
-										state.plan,
-										5,
-										state.routingMode,
-									)}
-									label="5-hour window"
-									window={state.usage?.fiveHour}
-								/>
-								<UsageMeter
-									hoursRemaining={estimateHoursRemaining(
-										state.usage?.monthly?.remainingUsd,
-										state.plan,
-										Number.POSITIVE_INFINITY,
-										state.routingMode,
-									)}
-									label="This month"
-									window={state.usage?.monthly}
-								/>
+								<UsageMeter label="5-hour sprint" window={state.usage?.fiveHour} />
+								<UsageMeter label="This month" window={state.usage?.monthly} />
 								{state.plan !== "free" ? (
 									<div className="rounded-md border border-border-panel px-3 py-2 text-xs">
 										<div className="flex items-center justify-between gap-2">
-											<span className="font-medium">AI credit</span>
+											<span className="font-medium">VdevAI Credits balance</span>
 											<span className="font-mono">
-												${Number(state.usage?.topupBalanceUsd ?? 0).toFixed(2)}
+												{formatCredits(creditsForTopupUsd(state.usage?.topupBalanceUsd))} Credits
 											</span>
 										</div>
 										<p className="text-description mt-1 mb-0">
-											Non-expiring add-on. $5 → $1.72 · $10 → $3.60 · $15 → $5.48 · $20 → $7.36. No hourly
-											or monthly cap; an active Pro subscription is required.
+											Non-expiring add-ons, no sprint caps. An active Pro subscription is required.
 										</p>
-										<a className="mt-1 inline-block underline" href={`${UI_BRAND.cloudAppUrl}/usage`}>
-											Buy AI credit
+										<div className="mt-2 flex flex-col gap-1">
+											<div className="flex items-center justify-between gap-2">
+												<span className="text-description">${addonPack} pack</span>
+												<span className="font-mono">
+													+{formatCredits(addonCredits(addonPack))} Credits
+												</span>
+											</div>
+											<input
+												aria-label="VdevAI Credits pack amount"
+												className="w-full accent-(--vscode-button-background)"
+												max={20}
+												min={5}
+												onChange={(event) => setAddonPack(Number(event.target.value))}
+												step={5}
+												type="range"
+												value={addonPack}
+											/>
+										</div>
+										<a
+											className="mt-1 inline-block underline"
+											href={`${UI_BRAND.cloudAppUrl}/usage?pack=${addonPack}`}>
+											Buy ${addonPack} pack · +{formatCredits(addonCredits(addonPack))} Credits
 										</a>
 									</div>
 								) : null}
 								<p className="text-xs text-description m-0">
-									If the cloud allowance runs out, your task continues on your free BYOK / Ollama rotation until
-									the window resets.
+									If the cloud credits run out, your task continues on your free BYOK / Ollama rotation until
+									the sprint resets.
 								</p>
 							</div>
 
@@ -270,7 +277,7 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 									</div>
 								)}
 								<a className="text-xs text-description underline" href={`${UI_BRAND.cloudAppUrl}/plans`}>
-									Compare monthly budgets and estimated hours
+									Compare VdevAI Credits and add-ons
 								</a>
 							</div>
 						</>

@@ -32,34 +32,6 @@ const publishCloudState = (next: CloudState) => {
  */
 export { getAvailableModes, PLAN_MODES } from "./planModes"
 
-/**
- * Mirrors the server's cost-per-active-hour assumptions so the sidebar can show
- * "hours left" next to the precise USD meter. AUTO is the logged 160k-capped
- * burn rate; DEEP is DeepSeek V4 Pro at the 128k client context.
- */
-export const PLAN_HOURLY_COST_USD: Record<string, { auto: number; deep?: number }> = {
-	free: { auto: 0 },
-	pro: { auto: 0.106, deep: 0.24 },
-	// Retired ids: normalized to Pro, kept for cached profiles.
-	starter: { auto: 0.106 },
-	max: { auto: 0.106, deep: 0.24 },
-}
-
-export function estimateHoursRemaining(
-	remainingUsd: number | undefined,
-	plan: string,
-	capHours = Number.POSITIVE_INFINITY,
-	mode = "auto",
-): number {
-	const costs = PLAN_HOURLY_COST_USD[plan]
-	const normalized = mode === "deep" ? "deep" : "auto"
-	const hourly = normalized === "deep" ? (costs?.deep ?? costs?.auto ?? 0) : (costs?.auto ?? 0)
-	if (hourly <= 0 || !remainingUsd || remainingUsd <= 0) {
-		return 0
-	}
-	return Math.min(capHours, Math.round((remainingUsd / hourly) * 10) / 10)
-}
-
 export function useCloud(options: { autoRefresh?: boolean } = {}) {
 	const [state, setState] = useState<CloudState>(EMPTY_STATE)
 	const [plans, setPlans] = useState<CloudPlan[]>([])

@@ -5,11 +5,8 @@
 
 import { CreditCardIcon, ExternalLinkIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react"
 import { UI_BRAND } from "@/custom/brand"
-import { estimateHoursRemaining, useCloud } from "@/custom/cloud/useCloud"
-
-function formatUsd(value: number | undefined): string {
-	return `$${Number(value ?? 0).toFixed(2)}`
-}
+import { creditsForTopupUsd, creditsFromUsd, formatCredits } from "@/custom/cloud/credits"
+import { useCloud } from "@/custom/cloud/useCloud"
 
 function formatDate(value: string | undefined): string {
 	if (!value) return "—"
@@ -21,29 +18,28 @@ function UsageRow({
 	label,
 	window,
 	tone,
-	hoursRemaining,
 }: {
 	label: string
 	window?: { percent: number; requests: number; resetAt: string; usedUsd: number; limitUsd: number; remainingUsd: number }
 	tone: "indigo" | "emerald" | "sky"
-	hoursRemaining?: number
 }) {
 	const percent = Math.min(100, Math.max(0, Number(window?.percent ?? 0)))
-	const hours = Number(hoursRemaining ?? 0)
+	const used = creditsFromUsd(window?.usedUsd)
+	const limit = creditsFromUsd(window?.limitUsd)
 	return (
 		<div className="vd-account-usage-row">
 			<div className="vd-account-usage-head">
 				<span>{label}</span>
 				<span className="vd-account-mono">
-					{percent}% · {window?.requests ?? 0} requests
+					{formatCredits(used)} / {formatCredits(limit)} Credits
 				</span>
 			</div>
 			<div className="vd-account-usage-track">
 				<div className={`vd-account-usage-fill vd-account-usage-fill--${tone}`} style={{ width: `${percent}%` }} />
 			</div>
 			<div className="vd-account-usage-reset">
-				Resets {formatDate(window?.resetAt)} · {formatUsd(window?.usedUsd)} / {formatUsd(window?.limitUsd)}
-				{hours > 0 ? ` · ≈ ${hours}h left` : ""}
+				Resets {formatDate(window?.resetAt)} · {percent}% used · {window?.requests ?? 0} request
+				{(window?.requests ?? 0) === 1 ? "" : "s"}
 			</div>
 		</div>
 	)
@@ -84,6 +80,9 @@ export const CloudAccountView = () => {
 								</span>
 							</div>
 							<div className="vd-account-sub">Prices exclude applicable VAT/sales tax.</div>
+							{state.plan !== "free" ? (
+								<div className="vd-account-sub">1,000 VdevAI Credits / month · 0–100% usage meter</div>
+							) : null}
 							<div className="vd-account-identity">
 								<span className="vd-account-avatar">{initials || "V"}</span>
 								<div className="min-w-0">
@@ -99,36 +98,16 @@ export const CloudAccountView = () => {
 								<div className="vd-account-card-head">
 									<div>
 										<h2>Cloud Usage</h2>
-										<p>Real-time rolling window and plan allowance</p>
+										<p>0–100% VdevAI Credits usage</p>
 									</div>
 									<span className="vd-account-healthy">Active</span>
 								</div>
-								<UsageRow
-									hoursRemaining={estimateHoursRemaining(
-										state.usage?.fiveHour?.remainingUsd,
-										state.plan,
-										5,
-										state.routingMode,
-									)}
-									label="5-hour window"
-									tone="indigo"
-									window={state.usage?.fiveHour}
-								/>
-								<UsageRow
-									hoursRemaining={estimateHoursRemaining(
-										state.usage?.monthly?.remainingUsd,
-										state.plan,
-										Number.POSITIVE_INFINITY,
-										state.routingMode,
-									)}
-									label="This month"
-									tone="sky"
-									window={state.usage?.monthly}
-								/>
+								<UsageRow label="5-hour sprint" tone="indigo" window={state.usage?.fiveHour} />
+								<UsageRow label="This month" tone="sky" window={state.usage?.monthly} />
 								{state.plan !== "free" ? (
 									<div className="vd-account-usage-reset">
-										AI credit: ${Number(state.usage?.topupBalanceUsd ?? 0).toFixed(2)} non-expiring ·{" "}
-										<a href={`${UI_BRAND.cloudAppUrl}/usage`}>Buy AI credit</a>
+										VdevAI Credits balance: {formatCredits(creditsForTopupUsd(state.usage?.topupBalanceUsd))}{" "}
+										Credits (non-expiring) · <a href={`${UI_BRAND.cloudAppUrl}/usage`}>Buy credits</a>
 									</div>
 								) : null}
 							</section>

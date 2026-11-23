@@ -117,7 +117,7 @@ export class VdevCloudHandler implements ApiHandler {
 	}
 
 	private announceFallback(): void {
-		this.onStatus?.("Cloud burst/monthly allowance reached — switched to your free BYOK / Ollama rotation until reset.")
+		this.onStatus?.("VdevAI Credits exhausted — switched to your free BYOK / Ollama rotation until reset.")
 	}
 
 	async *createMessage(
@@ -218,5 +218,5 @@ function quotaMessage(error: unknown): string {
 	const candidate = error as { error?: { message?: string }; message?: string }
 	const detail = candidate?.error?.message ?? candidate?.message
 	const suffix = detail ? ` ${detail}` : ""
-	return `Cloud allowance reached.${suffix} Add your own key or enable Ollama in Settings, or wait for the window to reset.`
+	return `VdevAI Credits reached.${suffix} Add your own key or enable Ollama in Settings, or wait for the sprint to reset.`
 }

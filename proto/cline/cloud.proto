@@ -27,6 +27,9 @@ message CloudUsage {
   CloudUsageWindow five_hour = 2;
   CloudUsageWindow weekly = 3;
   CloudUsageWindow monthly = 4;
+  double topup_balance_usd = 5;
+  double topup_purchased_usd = 6;
+  double topup_used_usd = 7;
 }
 
 message DeviceLoginChallenge {

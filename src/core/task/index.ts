@@ -81,6 +81,12 @@ import * as path from "path"
 import { ulid } from "ulid"
 import type { SystemPromptContext } from "@/core/prompts/system-prompt"
 import { getSystemPrompt } from "@/core/prompts/system-prompt"
+import {
+	buildProjectIntelligenceContext,
+	flushProjectIntelligenceBeforeCompaction,
+	PI_INIT_INJECTION_BUDGET,
+	PI_INIT_MARKER,
+} from "@/custom/project-intelligence"
 import { SavingsTracker } from "@/custom/savings/SavingsTracker"
 import { HostProvider } from "@/hosts/host-provider"
 import { FileEditProvider } from "@/integrations/editor/FileEditProvider"
@@ -302,6 +308,11 @@ export class Task {
 
 		this.taskInitializationStartTime = performance.now()
 		this.taskState = new TaskState()
+		// Resumed tasks already carry the frozen `.project-ai` snapshot in their
+		// first user message: never re-inject mid-conversation (prefix caching).
+		if (historyItem) {
+			this.taskState.projectIntelligenceInjected = true
+		}
 		this.remoteWorkspaceDetectionPromise = HostProvider.env
 			.getHostVersion({})
 			.then((hostVersion) => {
@@ -1105,6 +1116,12 @@ export class Task {
 
 		await this.say("task", task, images, files)
 
+		// Project Intelligence indexing is read-only: block shell commands so a
+		// recursive listing cannot blow a free-tier TPM budget (see ExecuteCommandToolHandler).
+		if (task && (task.includes(PI_INIT_MARKER) || /(^|\s)\/init-pi(?=\s|$)/.test(task))) {
+			this.taskState.projectIntelligenceIndexing = true
+		}
+
 		this.taskState.isInitialized = true
 
 		const imageBlocks: ClineImageContentBlock[] = formatResponse.imageBlocks(images)
@@ -1880,6 +1897,15 @@ export class Task {
 				Logger.error("[PreCompact] Hook execution failed:", error)
 			}
 		}
+
+		// Project Intelligence: flush locally before truncating, then re-inject the
+		// refreshed snapshot on the next request. Independent of hook enablement.
+		await flushProjectIntelligenceBeforeCompaction({
+			cwd: this.cwd,
+			taskProgress: this.taskState.currentFocusChainChecklist ?? undefined,
+			messages: this.messageStateHandler.getClineMessages(),
+		})
+		this.taskState.projectIntelligenceNeedsReinject = true
 
 		// Proceed with standard truncation
 		const newDeletedRange = this.contextManager.getNextTruncationRange(
@@ -3514,6 +3540,34 @@ export class Task {
 				this.taskState.apiRequestsSinceLastTodoUpdate = 0
 				this.taskState.todoListWasUpdatedByUser = false
 			}
+		}
+
+		// Project Intelligence: inject the `.project-ai` snapshot once on the first
+		// request of a task (and once after a compaction). It is never re-read
+		// mid-task, so the prompt prefix stays identical between turns. The
+		// indexing task gets a smaller snapshot: it reads the repo anyway and may
+		// run on a tight free-tier key.
+		if (!this.taskState.projectIntelligenceInjected || this.taskState.projectIntelligenceNeedsReinject) {
+			const piEnabled = this.stateManager.getGlobalSettingsKey("projectIntelligenceEnabled") ?? true
+			if (piEnabled) {
+				const isPiInitTask = userContent.some(
+					(block) =>
+						block.type === "text" &&
+						typeof block.text === "string" &&
+						(block.text.includes(PI_INIT_MARKER) || /(^|\s)\/init-pi(?=\s|$)/.test(block.text)),
+				)
+				const piBlock = await buildProjectIntelligenceContext(cwd, {
+					enabled: piEnabled,
+					providerId: providerInfo.providerId,
+					useCompactPrompt,
+					maxChars: isPiInitTask ? PI_INIT_INJECTION_BUDGET : undefined,
+				})
+				if (piBlock) {
+					processedUserContent.unshift({ type: "text", text: piBlock })
+				}
+			}
+			this.taskState.projectIntelligenceInjected = true
+			this.taskState.projectIntelligenceNeedsReinject = false
 		}
 
 		return [processedUserContent, environmentDetails, clinerulesError]

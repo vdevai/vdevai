@@ -9,6 +9,7 @@ import { StateManager } from "@core/storage/StateManager"
 import { resolveWorkspacePath } from "@core/workspace"
 import { extractFileContent } from "@integrations/misc/extract-file-content"
 import { ClineSayTool } from "@shared/ExtensionMessage"
+import { flushProjectIntelligenceBeforeCompaction } from "@/custom/project-intelligence"
 import { telemetryService } from "@/services/telemetry"
 import { Logger } from "@/shared/services/Logger"
 import { ClineDefaultTool } from "@/shared/tools"
@@ -218,6 +219,16 @@ export class SummarizeTaskHandler implements IToolHandler, IPartialBlockHandler 
 			}
 
 			const toolResult = formatResponse.toolResult(toolResultContent)
+
+			// Project Intelligence: flush the summary's decisions/milestones before
+			// truncating history, then re-inject the refreshed snapshot next turn.
+			await flushProjectIntelligenceBeforeCompaction({
+				cwd: config.cwd,
+				summary: context,
+				taskProgress: config.taskState.currentFocusChainChecklist ?? undefined,
+				messages: config.messageState.getClineMessages(),
+			})
+			config.taskState.projectIntelligenceNeedsReinject = true
 
 			// Handle context management
 			const apiConversationHistory = config.messageState.getApiConversationHistory()

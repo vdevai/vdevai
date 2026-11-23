@@ -297,6 +297,11 @@ const USER_SETTINGS_FIELDS = {
 	doubleCheckCompletionEnabled: { default: false as boolean },
 	lazyTeammateModeEnabled: { default: false as boolean },
 	showFeatureTips: { default: false as boolean },
+	/**
+	 * VdevAI: inject a compact `.project-ai/` snapshot on the first turn of a
+	 * task (and after compaction). Same behaviour on every plan.
+	 */
+	projectIntelligenceEnabled: { default: true as boolean },
 
 	// OpenTelemetry configuration
 	openTelemetryEnabled: { default: true as boolean },

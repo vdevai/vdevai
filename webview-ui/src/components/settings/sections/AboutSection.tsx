@@ -28,8 +28,8 @@ const AboutSection = ({ version, renderSectionHeader }: AboutSectionProps) => {
 					<h3 className="text-md font-semibold">Plans</h3>
 					<p>
 						The free plan includes unlimited BYOK keys, key-rotation ordering, local Ollama and the local savings
-						view. VdevAI Cloud adds hosted AUTO / DEEP routing and a monthly plan. There is no separate offline Pro
-						license.
+						view. VdevAI Cloud adds hosted AI-AUTO + DEEP routing on Pro and a monthly plan. There is no separate
+						offline Pro license.
 					</p>
 
 					<h3 className="text-md font-semibold">Attribution</h3>

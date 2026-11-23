@@ -31,12 +31,17 @@ export const WelcomeUsageCard = ({ state, plan }: { state: CloudState; plan?: Cl
 
 			<div className="vd-usage-meters">
 				<UsageMeter
-					hoursRemaining={estimateHoursRemaining(state.usage?.fiveHour?.remainingUsd, state.plan, 5)}
+					hoursRemaining={estimateHoursRemaining(state.usage?.fiveHour?.remainingUsd, state.plan, 5, state.routingMode)}
 					label="5-hour window"
 					window={state.usage?.fiveHour}
 				/>
 				<UsageMeter
-					hoursRemaining={estimateHoursRemaining(state.usage?.monthly?.remainingUsd, state.plan)}
+					hoursRemaining={estimateHoursRemaining(
+						state.usage?.monthly?.remainingUsd,
+						state.plan,
+						Number.POSITIVE_INFINITY,
+						state.routingMode,
+					)}
 					label="This month"
 					window={state.usage?.monthly}
 				/>
@@ -45,7 +50,7 @@ export const WelcomeUsageCard = ({ state, plan }: { state: CloudState; plan?: Cl
 			<div className="vd-usage-foot">
 				<span>
 					{planLabel}
-					{price ? ` · ${price}` : ""}
+					{price ? ` · ${price}` : ""} · AI credit ${Number(state.usage?.topupBalanceUsd ?? 0).toFixed(2)}
 				</span>
 				<button onClick={() => navigateToSettings("cloud")} type="button">
 					Manage plan <ArrowRightIcon className="size-2.5" />

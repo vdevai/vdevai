@@ -3,10 +3,11 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
-import type { CloudPlan, CloudState } from "@shared/proto/cline/cloud"
+import { type CloudPlan, type CloudState } from "@shared/proto/cline/cloud"
 import { EmptyRequest, StringRequest } from "@shared/proto/cline/common"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CloudServiceClient } from "@/services/grpc-client"
+import { PLAN_MODES, reconcileCloudPlans } from "./planModes"
 
 const EMPTY_STATE: CloudState = {
 	signedIn: false,
@@ -24,31 +25,35 @@ const publishCloudState = (next: CloudState) => {
 	}
 }
 
-export const PLAN_MODES: Record<string, string[]> = {
-	free: [],
-	starter: ["auto"],
-	pro: ["auto", "deep"],
-	max: ["auto", "deep"],
-}
+/**
+ * Routing modes included per plan: AI-AUTO and DEEP on Pro. DEEP also unlocks
+ * the premium model picker. Re-exported from `./planModes` so existing imports
+ * keep working.
+ */
+export { getAvailableModes, PLAN_MODES } from "./planModes"
 
 /**
- * Mirrors the server's conservative cost-per-active-hour assumptions so the
- * sidebar can show "hours left" next to the precise USD meter. The server is
- * authoritative; this is display-only and deliberately under-promises.
+ * Mirrors the server's cost-per-active-hour assumptions so the sidebar can show
+ * "hours left" next to the precise USD meter. AUTO is the logged 160k-capped
+ * burn rate; DEEP is DeepSeek V4 Pro at the 128k client context.
  */
-export const PLAN_HOURLY_COST_USD: Record<string, number> = {
-	free: 0,
-	starter: 0.06,
-	pro: 0.065,
-	max: 0.065,
+export const PLAN_HOURLY_COST_USD: Record<string, { auto: number; deep?: number }> = {
+	free: { auto: 0 },
+	pro: { auto: 0.106, deep: 0.24 },
+	// Retired ids: normalized to Pro, kept for cached profiles.
+	starter: { auto: 0.106 },
+	max: { auto: 0.106, deep: 0.24 },
 }
 
 export function estimateHoursRemaining(
 	remainingUsd: number | undefined,
 	plan: string,
 	capHours = Number.POSITIVE_INFINITY,
+	mode = "auto",
 ): number {
-	const hourly = PLAN_HOURLY_COST_USD[plan] ?? 0
+	const costs = PLAN_HOURLY_COST_USD[plan]
+	const normalized = mode === "deep" ? "deep" : "auto"
+	const hourly = normalized === "deep" ? (costs?.deep ?? costs?.auto ?? 0) : (costs?.auto ?? 0)
 	if (hourly <= 0 || !remainingUsd || remainingUsd <= 0) {
 		return 0
 	}
@@ -58,6 +63,7 @@ export function estimateHoursRemaining(
 export function useCloud(options: { autoRefresh?: boolean } = {}) {
 	const [state, setState] = useState<CloudState>(EMPTY_STATE)
 	const [plans, setPlans] = useState<CloudPlan[]>([])
+	const [catalogStale, setCatalogStale] = useState(false)
 	const [busy, setBusy] = useState(false)
 	const [ready, setReady] = useState(false)
 	const [error, setError] = useState<string | undefined>()
@@ -93,7 +99,9 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 	const loadPlans = useCallback(async () => {
 		try {
 			const result = await CloudServiceClient.getCloudPlans(EmptyRequest.create())
-			setPlans(result.plans ?? [])
+			const reconciled = reconcileCloudPlans(result.plans ?? [])
+			setPlans(reconciled.plans as CloudPlan[])
+			setCatalogStale(reconciled.stale)
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
 		}
@@ -185,6 +193,19 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 		[run],
 	)
 
+	// Keep the selected mode inside the plan entitlement: a downgrade (or a
+	// stale DEEP selection) must fall back to AI-AUTO instead of sending a mode
+	// the plan does not include.
+	useEffect(() => {
+		if (!state.signedIn) {
+			return
+		}
+		const allowed = PLAN_MODES[state.plan] ?? []
+		if (state.routingMode !== "auto" && !allowed.includes(state.routingMode)) {
+			void setRoutingMode("auto")
+		}
+	}, [state.signedIn, state.plan, state.routingMode, setRoutingMode])
+
 	const setManualModel = useCallback(
 		(modelId: string) => run(async () => CloudServiceClient.setManualModel(StringRequest.create({ value: modelId }))),
 		[run],
@@ -221,6 +242,7 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 	return {
 		state,
 		plans,
+		catalogStale,
 		busy,
 		ready,
 		error,

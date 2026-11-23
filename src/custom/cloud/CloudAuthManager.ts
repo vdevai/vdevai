@@ -19,6 +19,7 @@ import {
 	type CloudTokensView,
 	type CloudUsageView,
 	type DeviceChallengeView,
+	normalizeCloudPlanId,
 	PLAN_CONTEXT_CAPS,
 } from "./cloudApi"
 
@@ -52,6 +53,12 @@ export class CloudAuthManager {
 
 	private readonly api: CloudApi
 	private refreshToken?: string
+	/**
+	 * In-flight refresh, shared by every caller. Rotating a refresh token is
+	 * destructive — the server revokes the whole family if the same token is
+	 * presented twice — so concurrent refreshes must be coalesced.
+	 */
+	private refreshInFlight?: Promise<CloudTokensView>
 	private deviceId?: string
 	private serverDeviceId?: string
 	private accessToken?: string
@@ -114,7 +121,7 @@ export class CloudAuthManager {
 
 	/** Plan context cap used to size Cline's compaction window. */
 	public getContextCapTokens(): number {
-		return this.contextCapTokens || PLAN_CONTEXT_CAPS[this.profile?.plan ?? "free"]
+		return this.contextCapTokens || PLAN_CONTEXT_CAPS[normalizeCloudPlanId(this.profile?.plan)]
 	}
 
 	public async setRoutingMode(mode: string): Promise<CloudStateView> {
@@ -126,7 +133,10 @@ export class CloudAuthManager {
 		} catch (error) {
 			Logger.warn("[VdevAI Cloud] Failed to persist routing mode", error)
 		}
-		return this.getState({ force: false })
+		// Entering DEEP should fetch the premium allowlist immediately; the
+		// regular state cache would otherwise leave the picker empty until the
+		// next poll.
+		return this.getState({ force: normalized === "deep" })
 	}
 
 	/** Manual model id (catalog id such as `ds-pro`), or "" for alias routing. */
@@ -205,9 +215,22 @@ export class CloudAuthManager {
 		if (!this.refreshToken || !this.serverDeviceId) {
 			throw new CloudApiError("NOT_SIGNED_IN", 401, "Sign in to VdevAI Cloud in Settings → Plan & Usage")
 		}
-		const tokens = await this.api.refresh(this.refreshToken, this.serverDeviceId)
-		await this.storeTokens(tokens)
-		return tokens.accessToken
+
+		// Single-flight. Rotating a refresh token is destructive — the server
+		// revokes the whole family the moment the same token is presented twice —
+		// so concurrent callers must share ONE rotation. Without this, startup
+		// (usage + plans + /v1/me + chat preflight) races itself and the losers
+		// trigger a spurious "reuse detected" sign-out.
+		const refreshToken = this.refreshToken
+		const deviceId = this.serverDeviceId
+		this.refreshInFlight ??= (async () => {
+			const tokens = await this.api.refresh(refreshToken, deviceId)
+			await this.storeTokens(tokens)
+			return tokens
+		})().finally(() => {
+			this.refreshInFlight = undefined
+		})
+		return (await this.refreshInFlight).accessToken
 	}
 
 	public async forceRefresh(): Promise<string> {
@@ -252,15 +275,17 @@ export class CloudAuthManager {
 			try {
 				const token = await this.getAccessToken()
 				const me = await this.api.getMe(token)
+				const plan = normalizeCloudPlanId(me.plan)
 				this.profile = {
 					email: me.user.email,
 					name: me.user.name,
-					plan: me.plan,
+					plan,
 					userId: me.user.id,
 				}
-				this.contextCapTokens = me.contextCapTokens || PLAN_CONTEXT_CAPS[me.plan] || 0
+				this.contextCapTokens = me.contextCapTokens || PLAN_CONTEXT_CAPS[plan] || 0
 				this.usage = await this.api.getUsage(token)
-				if (me.plan === "max") {
+				const manualAllowed = me.limits?.manualOverride ?? plan !== "free"
+				if (manualAllowed && routingMode === "deep") {
 					if (options.force || Date.now() - this.lastModelsFetchAt > 300_000) {
 						try {
 							const models = await this.api.getModels(token)
@@ -291,7 +316,7 @@ export class CloudAuthManager {
 			signedIn: Boolean(this.refreshToken || this.accessToken),
 			email: this.profile?.email,
 			name: this.profile?.name,
-			plan: this.profile?.plan ?? "free",
+			plan: normalizeCloudPlanId(this.profile?.plan),
 			routingMode,
 			usage: this.usage,
 			manualModel: this.getManualModel(),

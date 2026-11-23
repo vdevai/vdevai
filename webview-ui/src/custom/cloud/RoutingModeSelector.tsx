@@ -11,8 +11,12 @@ interface RoutingModeSelectorProps {
 }
 
 const MODES = [
-	{ id: "auto", label: "AUTO", description: "Smart routing: stronger planner, fast cached edits. Best active hours." },
-	{ id: "deep", label: "DEEP", description: "Frontier reasoning for hard bugs and refactors." },
+	{
+		id: "auto",
+		label: "AI-AUTO",
+		description: "Hosted smart routing on Pro: stronger planner, fast cached edits, best active hours.",
+	},
+	{ id: "deep", label: "DEEP", description: "DeepSeek V4 Pro plus the premium frontier model picker. Included in Pro." },
 ] as const
 
 export const RoutingModeSelector = ({ value, availableModes, disabled, onChange }: RoutingModeSelectorProps) => (

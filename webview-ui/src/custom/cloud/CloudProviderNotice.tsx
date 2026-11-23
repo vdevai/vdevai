@@ -4,10 +4,12 @@
  */
 
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
-import { AlertTriangleIcon, CloudIcon } from "lucide-react"
+import { AlertTriangleIcon, CloudIcon, SparklesIcon, XIcon } from "lucide-react"
+import { useState } from "react"
 import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import type { CloudProviderState } from "./useCloudProviderState"
+import "./CloudProviderNotice.css"
 
 interface CloudProviderNoticeProps {
 	cloud: CloudProviderState
@@ -15,20 +17,56 @@ interface CloudProviderNoticeProps {
 	context?: "chat" | "settings"
 }
 
+const PLAN_LABELS: Record<string, string> = {
+	free: "Free",
+	pro: "Pro",
+}
+
+function planLabel(plan: string | undefined): string {
+	if (!plan) return "Free"
+	return PLAN_LABELS[plan] ?? plan.charAt(0).toUpperCase() + plan.slice(1)
+}
+
 /**
- * Persistent alignment notice. It intentionally has no dismiss button: the
- * mismatch is a state, not an announcement, and should disappear only when the
- * provider/session pair is corrected.
+ * Explains the gap between the signed-in Cloud session and the selected API
+ * provider. The copy depends on plan × provider:
+ *
+ *   free + Key Rotation  → Key Rotation works; upsell Cloud routing
+ *   free + VdevAI Cloud  → ask to upgrade (Cloud routing requires Pro)
+ *   paid + Key Rotation  → reminder that the paid plan is going unused
+ *   paid + VdevAI Cloud  → nothing (aligned)
+ *   signed out + Cloud   → sign in (blocking)
+ *
+ * The chat copy is dismissible; the settings copy is not, because that screen
+ * owns the provider dropdown and the mismatch should stay visible there.
  */
 export const CloudProviderNotice = ({ cloud, className, context = "chat" }: CloudProviderNoticeProps) => {
+	const [dismissed, setDismissed] = useState(false)
+
 	if (cloud.status === "checking" || cloud.status === "aligned") {
 		return null
 	}
 
+	const dismissible = context === "chat"
+	if (dismissible && dismissed) {
+		return null
+	}
+
+	// `pr-8` reserves room for the absolutely positioned close button so long
+	// body text never slides underneath it.
+	const alertClassName = [className, "vd-cloud-notice", dismissible ? "pr-8" : ""].filter(Boolean).join(" ")
+	const closeButton = dismissible ? (
+		<button aria-label="Dismiss" className="vd-cloud-notice-close" onClick={() => setDismissed(true)} type="button">
+			<XIcon className="size-3.5" />
+		</button>
+	) : null
+	const emailSuffix = cloud.email ? ` as ${cloud.email}` : ""
+	const isPaidPlan = Boolean(cloud.plan) && cloud.plan !== "free"
+
 	if (cloud.status === "signin-required") {
 		return (
 			<Alert
-				className={className}
+				className={alertClassName}
 				data-testid="cloud-provider-signin-required"
 				icon={<AlertTriangleIcon className="size-4" />}
 				isDismissible={false}
@@ -65,38 +103,107 @@ export const CloudProviderNotice = ({ cloud, className, context = "chat" }: Clou
 						</div>
 					)}
 				</AlertDescription>
+				{closeButton}
 			</Alert>
 		)
 	}
 
+	// Cloud selected + signed in, but the account is still Free: cloud routing is
+	// not included, so offer the upgrade instead of failing at request time.
+	if (cloud.status === "cloud-needs-upgrade") {
+		return (
+			<Alert
+				className={alertClassName}
+				data-testid="cloud-provider-needs-upgrade"
+				icon={<SparklesIcon className="size-4" />}
+				isDismissible={false}
+				title="VdevAI Cloud needs a paid plan"
+				variant="warning">
+				<AlertDescription>
+					<p className="m-0 text-xs">
+						<strong>VdevAI Cloud</strong> is selected{emailSuffix}, but this account is on the{" "}
+						<strong>{planLabel(cloud.plan)}</strong> plan. AI-AUTO and DEEP routing require the <strong>Pro</strong>{" "}
+						plan. Upgrade to route through Cloud, or switch to <strong>VdevAI Key Rotation</strong> to keep working
+						with your own keys.
+					</p>
+					{cloud.error && <p className="m-0 mt-1 text-xs text-red-400">{cloud.error}</p>}
+					<div className="mt-2 flex flex-wrap gap-2">
+						<button
+							className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
+							onClick={cloud.openUpgradePage}
+							type="button">
+							See plans &amp; upgrade
+						</button>
+						{context === "chat" && (
+							<VSCodeButton appearance="secondary" onClick={cloud.openProviderSettings}>
+								Change API provider
+							</VSCodeButton>
+						)}
+					</div>
+				</AlertDescription>
+				{closeButton}
+			</Alert>
+		)
+	}
+
+	// Signed in, but a non-Cloud provider is selected.
 	return (
 		<Alert
-			className={className}
+			className={alertClassName}
 			data-testid="cloud-provider-not-using-cloud"
 			icon={<CloudIcon className="size-4" />}
 			isDismissible={false}
-			title="Signed in, but not using VdevAI Cloud"
+			title={isPaidPlan ? "Signed in, but not using VdevAI Cloud" : "You're on the Free plan — Key Rotation is active"}
 			variant="default">
 			<AlertDescription>
 				<p className="m-0 text-xs">
-					You are signed in to VdevAI Cloud{cloud.email ? ` as ${cloud.email}` : ""}, but the selected API provider is{" "}
-					<strong>{cloud.selectedProviderLabel}</strong>. Tasks will use {cloud.selectedProviderLabel}, so your Cloud
-					plan and routing are not being used.
+					{isPaidPlan ? (
+						<>
+							You are signed in to VdevAI Cloud{emailSuffix} on the <strong>{planLabel(cloud.plan)}</strong> plan,
+							but the selected API provider is <strong>{cloud.selectedProviderLabel}</strong>. Tasks will use{" "}
+							{cloud.selectedProviderLabel}, so your paid Cloud plan and AI-AUTO / DEEP routing are not being used.
+						</>
+					) : (
+						<>
+							You are signed in to VdevAI Cloud{emailSuffix} on the <strong>Free</strong> plan. Tasks will use{" "}
+							<strong>{cloud.selectedProviderLabel}</strong> — that works and costs nothing. AI-AUTO / DEEP routing
+							through VdevAI Cloud requires the <strong>Pro</strong> plan.
+						</>
+					)}
 				</p>
 				{cloud.error && <p className="m-0 mt-1 text-xs text-red-400">{cloud.error}</p>}
 				<div className="mt-2 flex flex-wrap gap-2">
-					<button
-						className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
-						disabled={cloud.busy}
-						onClick={() => void cloud.switchToCloud()}
-						type="button">
-						Use VdevAI Cloud
-					</button>
-					<VSCodeButton appearance="secondary" onClick={cloud.openCloudSettings}>
-						Plan &amp; Usage
-					</VSCodeButton>
+					{isPaidPlan ? (
+						<>
+							<button
+								className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
+								disabled={cloud.busy}
+								onClick={() => void cloud.switchToCloud()}
+								type="button">
+								Use VdevAI Cloud
+							</button>
+							<VSCodeButton appearance="secondary" onClick={cloud.openCloudSettings}>
+								Plan &amp; Usage
+							</VSCodeButton>
+						</>
+					) : (
+						<>
+							<button
+								className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
+								onClick={cloud.openUpgradePage}
+								type="button">
+								Upgrade for Cloud routing
+							</button>
+							{context === "chat" && (
+								<VSCodeButton appearance="secondary" onClick={cloud.openProviderSettings}>
+									Change API provider
+								</VSCodeButton>
+							)}
+						</>
+					)}
 				</div>
 			</AlertDescription>
+			{closeButton}
 		</Alert>
 	)
 }

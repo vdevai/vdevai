@@ -65,7 +65,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 	const cloudPlan = cloudPlans.find((plan) => plan.id === cloudState.plan)
 	const isPaidPlan = cloudState.plan !== "free"
 	const planLabel = cloudPlan?.label ?? `${cloudState.plan.charAt(0).toUpperCase()}${cloudState.plan.slice(1)}`
-	const planBadge = isPaidPlan ? planLabel : undefined
+	const planBadge = isPaidPlan ? planLabel : cloudState.signedIn ? "Free · BYOK" : undefined
 	const {
 		openRouterModels,
 		navigateToSettings,

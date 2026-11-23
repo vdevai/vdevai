@@ -22,6 +22,7 @@ function cloudState(overrides: Partial<CloudProviderState> = {}): CloudProviderS
 		switchToCloud: vi.fn(async () => undefined),
 		openCloudSettings: vi.fn(),
 		openProviderSettings: vi.fn(),
+		openUpgradePage: vi.fn(),
 		...overrides,
 	} as CloudProviderState
 }
@@ -32,6 +33,8 @@ describe("resolveCloudProviderAlignment", () => {
 		[{ ready: true, isCloudSelected: true, signedIn: false }, "signin-required"],
 		[{ ready: true, isCloudSelected: false, signedIn: true }, "not-using-cloud"],
 		[{ ready: true, isCloudSelected: true, signedIn: true }, "aligned"],
+		[{ ready: true, isCloudSelected: true, signedIn: true, planIsFree: true }, "cloud-needs-upgrade"],
+		[{ ready: true, isCloudSelected: true, signedIn: true, planIsFree: false }, "aligned"],
 		[{ ready: true, isCloudSelected: false, signedIn: false }, "aligned"],
 	]
 
@@ -94,6 +97,24 @@ describe("CloudProviderNotice", () => {
 		expect(screen.getByText("Open sign-in page")).toBeInTheDocument()
 	})
 
+	it("lets a chat user dismiss the sign-in notice but keeps it in settings", () => {
+		const cloud = cloudState({
+			status: "signin-required",
+			signedIn: false,
+			selectedProvider: "vdevai-cloud",
+			selectedProviderLabel: "VdevAI Cloud (paid plans)",
+		})
+
+		const { unmount } = render(<CloudProviderNotice cloud={cloud} />)
+		fireEvent.click(screen.getByLabelText("Dismiss"))
+		expect(screen.queryByTestId("cloud-provider-signin-required")).not.toBeInTheDocument()
+		unmount()
+
+		render(<CloudProviderNotice cloud={cloud} context="settings" />)
+		expect(screen.getByTestId("cloud-provider-signin-required")).toBeInTheDocument()
+		expect(screen.queryByLabelText("Dismiss")).not.toBeInTheDocument()
+	})
+
 	it("warns when the user is signed in but another provider is selected", () => {
 		const cloud = cloudState({
 			status: "not-using-cloud",
@@ -118,5 +139,60 @@ describe("CloudProviderNotice", () => {
 	it("renders nothing while the session is still being checked", () => {
 		const { container } = render(<CloudProviderNotice cloud={cloudState({ ready: false, status: "checking" })} />)
 		expect(container).toBeEmptyDOMElement()
+	})
+
+	it("upsells Cloud routing instead of nagging when a Free user keeps Key Rotation", () => {
+		const cloud = cloudState({
+			status: "not-using-cloud",
+			plan: "free",
+			selectedProvider: "vdevai-key-rotation",
+			selectedProviderLabel: "VdevAI Key Rotation",
+			email: "free@example.com",
+		})
+
+		render(<CloudProviderNotice cloud={cloud} />)
+
+		expect(screen.getByText("You're on the Free plan — Key Rotation is active")).toBeInTheDocument()
+		expect(screen.getByText(/that works and costs nothing/i)).toBeInTheDocument()
+		fireEvent.click(screen.getByText("Upgrade for Cloud routing"))
+		expect(cloud.openUpgradePage).toHaveBeenCalledTimes(1)
+		// A Free user must not be pushed into a provider switch they did not ask for.
+		expect(screen.queryByText("Use VdevAI Cloud")).not.toBeInTheDocument()
+	})
+
+	it("asks a Free user to upgrade when VdevAI Cloud is the selected provider", () => {
+		const cloud = cloudState({
+			status: "cloud-needs-upgrade",
+			plan: "free",
+			isCloudSelected: true,
+			selectedProvider: "vdevai-cloud",
+			selectedProviderLabel: "VdevAI Cloud (paid plans)",
+			email: "free@example.com",
+		})
+
+		render(<CloudProviderNotice cloud={cloud} />)
+
+		expect(screen.getByText("VdevAI Cloud needs a paid plan")).toBeInTheDocument()
+		fireEvent.click(screen.getByText("See plans & upgrade"))
+		expect(cloud.openUpgradePage).toHaveBeenCalledTimes(1)
+	})
+
+	it("is dismissible in chat but not in settings", () => {
+		const cloud = cloudState({
+			status: "not-using-cloud",
+			plan: "pro",
+			selectedProvider: "anthropic",
+			selectedProviderLabel: "Anthropic",
+			email: "paid@example.com",
+		})
+
+		const { unmount } = render(<CloudProviderNotice cloud={cloud} />)
+		fireEvent.click(screen.getByLabelText("Dismiss"))
+		expect(screen.queryByText("Signed in, but not using VdevAI Cloud")).not.toBeInTheDocument()
+		unmount()
+
+		render(<CloudProviderNotice cloud={cloud} context="settings" />)
+		expect(screen.getByText("Signed in, but not using VdevAI Cloud")).toBeInTheDocument()
+		expect(screen.queryByLabelText("Dismiss")).not.toBeInTheDocument()
 	})
 })

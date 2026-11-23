@@ -50,7 +50,7 @@ export const VdevCloudProvider = (_props: VdevCloudProviderProps) => {
 						</a>
 					</div>
 					<p className="text-xs text-description m-0">
-						AUTO / DEEP and usage live in <strong>Settings → Plan & Usage</strong>.
+						AI-AUTO / DEEP and usage live in <strong>Settings → Plan & Usage</strong>.
 					</p>
 				</>
 			) : login ? (
@@ -69,7 +69,8 @@ export const VdevCloudProvider = (_props: VdevCloudProviderProps) => {
 						Sign in to VdevAI Cloud
 					</VSCodeButton>
 					<p className="text-xs text-description m-0">
-						Paid plans route AUTO / DEEP server-side. The free BYOK/local plan is unchanged.
+						Pro routes AI-AUTO and DEEP server-side, with a premium DEEP model picker. The free BYOK/local plan is
+						unchanged.
 					</p>
 				</>
 			)}

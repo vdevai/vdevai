@@ -31,7 +31,7 @@ export const UsageMeter = ({ label, window, hoursRemaining }: UsageMeterProps) =
 				<div className={`h-full rounded-full ${tone}`} style={{ width: `${percent}%` }} />
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-description">
-				<span>{hours > 0 ? `≈ ${hours}h of AUTO coding left` : "Allowance used"}</span>
+				<span>{hours > 0 ? `≈ ${hours}h of AI-AUTO coding left` : "Allowance used"}</span>
 				<span>Resets {resetLabel}</span>
 			</div>
 		</div>

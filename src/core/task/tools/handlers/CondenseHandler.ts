@@ -4,6 +4,7 @@ import { ensureTaskDirectoryExists } from "@core/storage/disk"
 import { processFilesIntoText } from "@integrations/misc/extract-text"
 import { showSystemNotification } from "@integrations/notifications"
 import { ClineAsk } from "@shared/ExtensionMessage"
+import { flushProjectIntelligenceBeforeCompaction } from "@/custom/project-intelligence"
 import { ClineDefaultTool } from "@/shared/tools"
 import type { ToolResponse } from "../../index"
 import type { IPartialBlockHandler, IToolHandler } from "../ToolExecutorCoordinator"
@@ -60,6 +61,16 @@ export class CondenseHandler implements IToolHandler, IPartialBlockHandler {
 		const lastMessage = apiConversationHistory[apiConversationHistory.length - 1]
 		const summaryAlreadyAppended = lastMessage && lastMessage.role === "assistant"
 		const keepStrategy = summaryAlreadyAppended ? "lastTwo" : "none"
+
+		// Project Intelligence: flush the condensed summary's decisions/milestones
+		// before truncating, then re-inject the refreshed snapshot next turn.
+		await flushProjectIntelligenceBeforeCompaction({
+			cwd: config.cwd,
+			summary: context,
+			taskProgress: config.taskState.currentFocusChainChecklist ?? undefined,
+			messages: config.messageState.getClineMessages(),
+		})
+		config.taskState.projectIntelligenceNeedsReinject = true
 
 		// clear the context history at this point in time
 		config.taskState.conversationHistoryDeletedRange = config.services.contextManager.getNextTruncationRange(

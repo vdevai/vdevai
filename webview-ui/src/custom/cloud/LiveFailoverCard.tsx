@@ -66,8 +66,8 @@ export const LiveFailoverCard = () => {
 			</div>
 
 			<p className="vd-live-note">
-				Want zero setup? <strong>VdevAI Cloud</strong> can run AUTO / DEEP for you from $6.99/mo. Your free rotation keeps
-				working either way.{" "}
+				Want zero setup? <strong>VdevAI Cloud</strong> can run hosted AI-AUTO and DEEP for you from $7.99/mo. Your free
+				rotation keeps working either way.{" "}
 				<a href={`${UI_BRAND.cloudAppUrl}/plans`}>
 					Explore Pro <ArrowRightIcon className="size-2.5" />
 				</a>

@@ -92,6 +92,18 @@ describe("slash-commands", () => {
 		})
 	})
 
+	describe("parseSlashCommands default commands", () => {
+		it("expands /init-pi into the Project Intelligence instructions", async () => {
+			const result = await parseSlashCommands("<task>\n/init-pi\n</task>", {}, {}, "test-ulid", undefined, false, {
+				providerId: "anthropic",
+			} as any)
+			expect(result.processedText).to.include('<explicit_instructions type="init-pi">')
+			expect(result.processedText).to.include("[project-intelligence-init]")
+			expect(result.processedText).to.include("<pi_init>")
+			expect(result.processedText).to.not.include("/init-pi")
+		})
+	})
+
 	describe("parseSlashCommands MCP handling", () => {
 		const mockMcpPromptFetcher: McpPromptFetcher = async (serverName, promptName) => {
 			if (serverName === "test-server" && promptName === "greet") {

@@ -46,7 +46,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
 	{
 		id: "cloud",
 		name: "Plan & Usage",
-		tooltipText: "VdevAI Cloud plan, usage and AUTO/DEEP routing",
+		tooltipText: "VdevAI Cloud plan, usage and AI-AUTO/DEEP routing",
 		headerText: "Plan & Usage",
 		icon: Cloud,
 	},
@@ -255,9 +255,13 @@ const SettingsView = ({ targetSection }: SettingsViewProps) => {
 	const ActiveIcon = activeMeta?.icon
 	const cloudPlan = cloudPlans.find((plan) => plan.id === cloudState.plan)
 	const isPaidPlan = cloudState.plan !== "free"
+	// "No Login Required" is a marketing claim for the signed-out state; once a
+	// user is signed in it reads as a contradiction next to their email.
 	const planLabel = isPaidPlan
 		? (cloudPlan?.label ?? `${cloudState.plan.charAt(0).toUpperCase()}${cloudState.plan.slice(1)}`)
-		: "Free Forever · No Login Required"
+		: cloudState.signedIn
+			? "Free · BYOK"
+			: "Free Forever · No Login Required"
 	const priceLabel = isPaidPlan && cloudPlan ? `$${cloudPlan.priceUsd.toFixed(2)}/mo` : ""
 
 	return (

@@ -159,8 +159,8 @@ function createHandlerForProvider(
 			// nothing external is spawned.)
 			return new FailoverHandler(mode)
 		case "vdevai-cloud":
-			// Paid plans: server-side AUTO/DEEP routing, quotas and keys.
-			return new VdevCloudHandler(mode)
+			// Paid plans: server-side AI-AUTO/DEEP routing, quotas and keys.
+			return new VdevCloudHandler(mode, options.ulid)
 		case "ollama":
 			return new OllamaHandler({
 				onRetryAttempt: options.onRetryAttempt,

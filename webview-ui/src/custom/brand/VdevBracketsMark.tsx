@@ -3,31 +3,21 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
-import { useEffect, useState } from "react"
 import "./VdevBracketsMark.css"
 
-const SPINNER_FRAMES = ["-", "\\", "|", "/"]
-
 /**
- * Animated `</>` brand mark used on the welcome screen.
- * The centre character cycles like a terminal spinner, so the empty state
- * feels alive without using the static app-icon tile.
+ * `</>` brand mark used on the welcome screen.
+ *
+ * The centre is always a forward slash. It used to cycle through a terminal
+ * spinner (`-`, `\`, `|`, `/`), which meant the logo rendered `<\>` half the
+ * time — the wrong glyph for a closing tag, and it read as a typo.
  */
-export const VdevBracketsMark = ({ size = 64, className = "" }: { size?: number; className?: string }) => {
-	const [frame, setFrame] = useState(0)
-
-	useEffect(() => {
-		const timer = setInterval(() => setFrame((current) => (current + 1) % SPINNER_FRAMES.length), 180)
-		return () => clearInterval(timer)
-	}, [])
-
-	return (
-		<span aria-hidden="true" className={`vd-brackets-mark ${className}`.trim()} style={{ fontSize: size }}>
-			<span className="vd-brackets-left">&lt;</span>
-			<span className="vd-brackets-center">{SPINNER_FRAMES[frame]}</span>
-			<span className="vd-brackets-right">&gt;</span>
-		</span>
-	)
-}
+export const VdevBracketsMark = ({ size = 64, className = "" }: { size?: number; className?: string }) => (
+	<span aria-hidden="true" className={`vd-brackets-mark ${className}`.trim()} style={{ fontSize: size }}>
+		<span className="vd-brackets-left">&lt;</span>
+		<span className="vd-brackets-center">/</span>
+		<span className="vd-brackets-right">&gt;</span>
+	</span>
+)
 
 export default VdevBracketsMark

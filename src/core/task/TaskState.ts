@@ -84,4 +84,12 @@ export class TaskState {
 	// Auto-context summarization
 	currentlySummarizing = false
 	lastAutoCompactTriggerIndex?: number
+
+	// Project Intelligence (`.project-ai/`): the snapshot is injected once on the
+	// first request of a task and once after a compaction so the prompt prefix
+	// stays stable in between (prompt caching).
+	projectIntelligenceInjected = false
+	projectIntelligenceNeedsReinject = false
+	/** True while the read-only `/init-pi` indexing task runs (shell commands refused). */
+	projectIntelligenceIndexing = false
 }

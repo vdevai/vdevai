@@ -5,29 +5,38 @@
 
 import { CLOUD } from "@/custom/brand"
 
-export type CloudPlanId = "free" | "starter" | "pro" | "max"
+export type CloudPlanId = "free" | "pro"
+
 export type CloudRoutingMode = "auto" | "deep"
+
+/**
+ * Maps persisted or cached plan ids to the current catalog. Starter and Max
+ * were retired; old profiles keep Pro entitlements until the server refreshes.
+ */
+export function normalizeCloudPlanId(value: unknown): CloudPlanId {
+	const plan = typeof value === "string" ? value.trim().toLowerCase() : ""
+	return plan === "pro" || plan === "starter" || plan === "max" ? "pro" : "free"
+}
 
 /**
  * Mirrors the server plan catalog so the extension can size Cline's compaction
  * window before the first /v1/me response. The server remains authoritative;
- * this only prevents the provider from advertising a 1M window on a 96k plan.
+ * this only prevents the provider from advertising a 1M window on a 160k plan.
  */
 export const PLAN_CONTEXT_CAPS: Record<CloudPlanId, number> = {
 	free: 0,
-	starter: 96_000,
-	pro: 200_000,
-	max: 400_000,
+	pro: 160_000,
 }
 
 /**
  * The body model is what the server resolves. Aliases are per-request, so the
  * selected routing mode must be sent instead of a fixed `vdev-auto`.
  * Manual ids are catalog ids (e.g. `ds-pro`), never upstream OpenRouter ids.
+ * The premium picker is DEEP-only; AUTO always uses the alias.
  */
 export function cloudModelId(routingMode: string, manualModel?: string | null): string {
 	const manual = (manualModel ?? "").trim()
-	if (manual) {
+	if (routingMode === "deep" && manual) {
 		return `vdev/manual:${manual}`
 	}
 	return routingMode === "deep" ? "vdev-deep" : "vdev-auto"
@@ -51,6 +60,9 @@ export interface CloudUsageView {
 	/** Deprecated in Option 3; present only for older APIs. */
 	weekly?: CloudUsageWindowView
 	monthly: CloudUsageWindowView
+	topupBalanceUsd: number
+	topupPurchasedUsd: number
+	topupUsedUsd: number
 	windowsEnabled?: string[]
 }
 
@@ -60,6 +72,7 @@ export interface CloudMeView {
 	device: { id: string } | null
 	via?: string
 	contextCapTokens: number
+	topupBalanceUsd?: number
 	limits?: {
 		devices: number
 		concurrency: number
@@ -82,6 +95,7 @@ export interface CloudPlanView {
 		fiveHourUsd: number
 		monthlyUsd: number
 		estimatedHours: { fiveHour: number; monthly: number }
+		estimatedHoursDeep?: { fiveHour: number; monthly: number }
 	}
 }
 
@@ -226,10 +240,11 @@ export class CloudApi {
 				email: String(json.user?.email ?? ""),
 				name: String(json.user?.name ?? ""),
 			},
-			plan: String(json.plan ?? "free") as CloudPlanId,
+			plan: normalizeCloudPlanId(json.plan),
 			device: json.device?.id ? { id: String(json.device.id) } : null,
 			via: json.via ? String(json.via) : undefined,
 			contextCapTokens: Number(json.context_cap_tokens ?? json.limits?.context_cap_tokens ?? 0),
+			topupBalanceUsd: Number(json.topup_balance_usd ?? 0),
 			limits: json.limits
 				? {
 						devices: Number(json.limits.devices ?? 0),
@@ -248,6 +263,9 @@ export class CloudApi {
 			fiveHour: mapWindow(json.windows?.five_hour),
 			weekly: json.windows?.weekly ? mapWindow(json.windows.weekly) : undefined,
 			monthly: mapWindow(json.windows?.monthly),
+			topupBalanceUsd: Number(json.topup?.balance_usd ?? 0),
+			topupPurchasedUsd: Number(json.topup?.purchased_usd ?? 0),
+			topupUsedUsd: Number(json.topup?.used_usd ?? 0),
 			windowsEnabled: Array.isArray(json.windows_enabled) ? json.windows_enabled.map(String) : ["five_hour", "monthly"],
 		}
 	}
@@ -287,6 +305,14 @@ export class CloudApi {
 							fiveHour: Number(plan.usage.estimatedHours?.fiveHour ?? 0),
 							monthly: Number(plan.usage.estimatedHours?.monthly ?? 0),
 						},
+						...(plan.usage.estimatedHoursDeep
+							? {
+									estimatedHoursDeep: {
+										fiveHour: Number(plan.usage.estimatedHoursDeep.fiveHour ?? 0),
+										monthly: Number(plan.usage.estimatedHoursDeep.monthly ?? 0),
+									},
+								}
+							: {}),
 					}
 				: undefined,
 		}))
@@ -351,7 +377,7 @@ function mapTokens(json: any): CloudTokensView {
 			email: String(json.user?.email ?? ""),
 			name: String(json.user?.name ?? ""),
 		},
-		plan: String(json.plan ?? "free") as CloudPlanId,
+		plan: normalizeCloudPlanId(json.plan),
 	}
 }
 

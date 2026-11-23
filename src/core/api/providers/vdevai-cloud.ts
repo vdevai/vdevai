@@ -21,10 +21,10 @@ const CLOUD_MODEL_FALLBACK = "vdev-auto"
 
 /**
  * VdevAI Cloud provider. The local client only knows the stable alias; the API
- * resolves AUTO/DEEP, quotas, fallbacks and provider keys server-side.
+ * resolves AI-AUTO/DEEP, quotas, fallbacks and provider keys server-side.
  *
- * Max adds an optional manual catalog id (`vdev/manual:<id>`); the server still
- * enforces the plan allowlist.
+ * Pro adds a DEEP-only premium manual catalog id (`vdev/manual:<id>`); the
+ * server still enforces the plan and mode allowlists.
  *
  * Uses the existing OpenAI-compatible handler so streaming, tool calls and
  * usage chunks stay identical to every other OpenAI-format provider.
@@ -36,7 +36,10 @@ export class VdevCloudHandler implements ApiHandler {
 	private fallbackActive = false
 	private fallbackHandler?: ApiHandler
 
-	constructor(private readonly mode: Mode) {}
+	constructor(
+		private readonly mode: Mode,
+		private readonly sessionId?: string,
+	) {}
 
 	private routingMode(): "auto" | "deep" {
 		try {
@@ -79,6 +82,7 @@ export class VdevCloudHandler implements ApiHandler {
 				"X-VdevAI-Agent-Mode": this.mode,
 				"X-VdevAI-Routing": this.routingMode(),
 				"X-VdevAI-Client": "vscode",
+				...(this.sessionId ? { "X-VdevAI-Session-Id": this.sessionId } : {}),
 			},
 		})
 	}

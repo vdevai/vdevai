@@ -14,7 +14,7 @@ import { useExtensionState } from "@/context/ExtensionStateContext"
 import { UI_BRAND } from "@/custom/brand"
 import { RoutingModeSelector } from "@/custom/cloud/RoutingModeSelector"
 import { UsageMeter } from "@/custom/cloud/UsageMeter"
-import { estimateHoursRemaining, PLAN_MODES, useCloud } from "@/custom/cloud/useCloud"
+import { estimateHoursRemaining, getAvailableModes, useCloud } from "@/custom/cloud/useCloud"
 
 interface CloudSectionProps {
 	renderSectionHeader?: (tabId: string) => JSX.Element | null
@@ -22,11 +22,22 @@ interface CloudSectionProps {
 
 /** Settings → Plan & Usage: sign-in, quota and routing mode. */
 export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
-	const { state, plans, busy, error, startLogin, signOut, setRoutingMode, setManualModel, createCheckout, createPortal } =
-		useCloud()
+	const {
+		state,
+		plans,
+		catalogStale,
+		busy,
+		error,
+		startLogin,
+		signOut,
+		setRoutingMode,
+		setManualModel,
+		createCheckout,
+		createPortal,
+	} = useCloud()
 	const login = state.login
 	const plan = plans.find((candidate) => candidate.id === state.plan)
-	const availableModes = plan?.modes ?? PLAN_MODES[state.plan] ?? []
+	const availableModes = getAvailableModes(state.plan, plan?.modes)
 	const { apiConfiguration, mode, navigateToSettings } = useExtensionState()
 	const { selectedProvider } = normalizeApiConfiguration(apiConfiguration, mode)
 	const selectedProviderLabel =
@@ -42,7 +53,7 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 						<div>
 							<div className="font-medium">VdevAI Cloud</div>
 							<p className="text-xs text-description mt-1 mb-0">
-								Server-side AUTO / DEEP routing, quotas and provider failover. The free BYOK/local plan is
+								Server-side AI-AUTO + DEEP routing, quotas and provider failover. The free BYOK/local plan is
 								unchanged.
 							</p>
 						</div>
@@ -77,6 +88,24 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 					)}
 
 					{error && <p className="text-xs text-red-400 m-0">{error}</p>}
+
+					{catalogStale && (
+						<Alert
+							className="mb-0"
+							data-testid="cloud-catalog-stale"
+							icon={<CloudIcon className="size-4" />}
+							isDismissible={false}
+							title="Cloud API update required"
+							variant="warning">
+							<AlertDescription>
+								<p className="m-0 text-xs">
+									This build expects the Pro-only Cloud catalog, but the API is still returning retired plans.
+									Redeploy <strong>api.vdevai.com</strong> to enable the $7.99 Pro plan (AI-AUTO + DEEP) and
+									credit packs.
+								</p>
+							</AlertDescription>
+						</Alert>
+					)}
 
 					{!state.signedIn && (
 						<div className="flex flex-col gap-3">
@@ -116,6 +145,7 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 										Plan: {plan?.label ?? state.plan}
 										{plan?.priceUsd ? ` · $${plan.priceUsd.toFixed(2)}/mo` : ""}
 									</div>
+									<div className="text-description">Prices exclude applicable VAT/sales tax.</div>
 								</div>
 								<button
 									className="vdev-secondary-btn px-3 py-1.5 text-xs font-semibold"
@@ -131,15 +161,42 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 							<div className="flex flex-col gap-3">
 								<div className="font-medium text-sm">Usage</div>
 								<UsageMeter
-									hoursRemaining={estimateHoursRemaining(state.usage?.fiveHour?.remainingUsd, state.plan, 5)}
+									hoursRemaining={estimateHoursRemaining(
+										state.usage?.fiveHour?.remainingUsd,
+										state.plan,
+										5,
+										state.routingMode,
+									)}
 									label="5-hour window"
 									window={state.usage?.fiveHour}
 								/>
 								<UsageMeter
-									hoursRemaining={estimateHoursRemaining(state.usage?.monthly?.remainingUsd, state.plan)}
+									hoursRemaining={estimateHoursRemaining(
+										state.usage?.monthly?.remainingUsd,
+										state.plan,
+										Number.POSITIVE_INFINITY,
+										state.routingMode,
+									)}
 									label="This month"
 									window={state.usage?.monthly}
 								/>
+								{state.plan !== "free" ? (
+									<div className="rounded-md border border-border-panel px-3 py-2 text-xs">
+										<div className="flex items-center justify-between gap-2">
+											<span className="font-medium">AI credit</span>
+											<span className="font-mono">
+												${Number(state.usage?.topupBalanceUsd ?? 0).toFixed(2)}
+											</span>
+										</div>
+										<p className="text-description mt-1 mb-0">
+											Non-expiring add-on. Packs from $5 to $20 (a $10 pack adds $3.60). No hourly or
+											monthly cap; an active Pro subscription is required.
+										</p>
+										<a className="mt-1 inline-block underline" href={`${UI_BRAND.cloudAppUrl}/usage`}>
+											Buy AI credit
+										</a>
+									</div>
+								) : null}
 								<p className="text-xs text-description m-0">
 									If the cloud allowance runs out, your task continues on your free BYOK / Ollama rotation until
 									the window resets.
@@ -152,19 +209,19 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 								<div className="font-medium text-sm">Routing mode</div>
 								<RoutingModeSelector
 									availableModes={availableModes}
-									disabled={busy}
+									disabled={busy || catalogStale}
 									onChange={(mode) => void setRoutingMode(mode)}
 									value={state.routingMode || "auto"}
 								/>
-								{plan?.manualOverride && (
+								{plan?.manualOverride && state.routingMode === "deep" && (
 									<label className="flex flex-col gap-1">
-										<span className="text-xs font-medium">Manual model override</span>
+										<span className="text-xs font-medium">Premium model override</span>
 										<select
 											className="w-full rounded border border-border-panel bg-(--vscode-dropdown-background) px-2 py-1.5 text-xs text-(--vscode-dropdown-foreground)"
 											disabled={busy}
 											onChange={(event) => void setManualModel(event.target.value)}
 											value={state.manualModel ?? ""}>
-											<option value="">Automatic ({state.routingMode.toUpperCase()})</option>
+											<option value="">Automatic (DEEP · DeepSeek V4 Pro)</option>
 											{(state.manualModels ?? []).map((model) => (
 												<option key={model.id} value={model.id}>
 													{model.label}
@@ -173,8 +230,7 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 											))}
 										</select>
 										<span className="text-xs text-description">
-											Overrides the routing mode for every request. Max only; the server still enforces the
-											allowlist.
+											DEEP mode only. The server still enforces the premium allowlist.
 										</span>
 									</label>
 								)}
@@ -194,7 +250,7 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 											.map((candidate) => (
 												<VSCodeButton
 													appearance="secondary"
-													disabled={busy}
+													disabled={busy || catalogStale}
 													key={candidate.id}
 													onClick={() => void createCheckout(candidate.id)}>
 													{candidate.label} ${candidate.priceUsd.toFixed(2)}

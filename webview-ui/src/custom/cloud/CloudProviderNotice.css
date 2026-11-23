@@ -1,0 +1,43 @@
+/*
+ * Cloud plan / provider notice styling. Uses VS Code theme variables so it
+ * blends with light and dark themes instead of a fixed grey.
+ */
+
+/* Doubled selector so it beats the Alert variant's `bg-*` / `border-*`
+ * utilities regardless of stylesheet order. */
+.vd-cloud-notice.vd-cloud-notice {
+	background: color-mix(in srgb, var(--vscode-focusBorder) 9%, var(--vscode-editor-background));
+	border-color: color-mix(in srgb, var(--vscode-focusBorder) 35%, transparent);
+}
+
+/* Absolutely positioned so it sits on the same line as the title, regardless
+ * of how many lines the body wraps to. */
+.vd-cloud-notice-close {
+	position: absolute;
+	top: 5px;
+	right: 5px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	cursor: pointer;
+	transition:
+		background 120ms ease,
+		color 120ms ease;
+}
+
+.vd-cloud-notice-close:hover {
+	background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+	color: var(--vscode-foreground);
+}
+
+.vd-cloud-notice-close:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: 1px;
+}

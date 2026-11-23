@@ -1483,15 +1483,17 @@ export const omnirouteModelInfo: OpenAiCompatibleModelInfo = {
  * usage and cost are recorded by the API; the extension shows quota from
  * `/v1/me/usage`, not per-chunk pricing.
  */
-export const VDEV_CLOUD_MAX_CONTEXT = 400_000
+export const VDEV_CLOUD_MAX_CONTEXT = 160_000
+/** Cline compacts at 80% of the server's 160k hard cap. */
+export const VDEV_CLOUD_CLIENT_CONTEXT = 128_000
 
 export const vdevCloudModelInfo: OpenAiCompatibleModelInfo = {
 	...openAiModelInfoSaneDefaults,
 	name: "VdevAI Cloud",
 	maxTokens: 12_000,
 	// The largest paid-plan working context. The handler narrows this to the
-	// actual plan cap (96k / 200k / 400k) so Cline compacts before the server
-	// rejects a request with CONTEXT_TOO_LARGE.
+	// actual plan cap (160k for every paid plan) so Cline compacts before the
+	// server rejects a request with CONTEXT_TOO_LARGE.
 	contextWindow: VDEV_CLOUD_MAX_CONTEXT,
 	supportsTools: true,
 	inputPrice: 0,
@@ -1502,7 +1504,7 @@ export function vdevCloudModelInfoFor(contextCapTokens?: number): OpenAiCompatib
 	const cap = contextCapTokens && contextCapTokens > 0 ? contextCapTokens : VDEV_CLOUD_MAX_CONTEXT
 	return {
 		...vdevCloudModelInfo,
-		contextWindow: Math.min(cap, VDEV_CLOUD_MAX_CONTEXT),
+		contextWindow: Math.min(VDEV_CLOUD_CLIENT_CONTEXT, Math.max(0, cap * 0.8)),
 		maxTokens: Math.min(vdevCloudModelInfo.maxTokens ?? 12_000, 12_000),
 	}
 }

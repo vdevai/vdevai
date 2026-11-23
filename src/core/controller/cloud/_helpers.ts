@@ -36,6 +36,9 @@ export function toCloudState(view: CloudStateView): CloudState {
 						fiveHour: toWindow(view.usage.fiveHour),
 						...(view.usage.weekly ? { weekly: toWindow(view.usage.weekly) } : {}),
 						monthly: toWindow(view.usage.monthly),
+						topupBalanceUsd: view.usage.topupBalanceUsd,
+						topupPurchasedUsd: view.usage.topupPurchasedUsd,
+						topupUsedUsd: view.usage.topupUsedUsd,
 					}),
 				}
 			: {}),

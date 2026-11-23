@@ -8,12 +8,12 @@ import * as vscode from "vscode"
 import { CloudAuthManager } from "@/custom/cloud/CloudAuthManager"
 import type { Controller } from ".."
 
-const PLANS = new Set(["starter", "pro", "max"])
+const PLANS = new Set(["pro"])
 
 export async function createCheckout(_c: Controller, r: StringRequest): Promise<ProtoString> {
 	const plan = (r.value ?? "").toLowerCase()
 	if (!PLANS.has(plan)) {
-		throw new Error("Unknown plan. Use starter, pro or max.")
+		throw new Error("Unknown plan. Use pro.")
 	}
 
 	const manager = CloudAuthManager.peek()

@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk"
 import type { ToolUse } from "@core/assistant-message"
+import { markIndexingFinished } from "@core/controller/projectIntelligence/_helpers"
 import { getHookModelContext } from "@core/hooks/hook-model-context"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import * as NotificationHook from "@core/hooks/notification-hook"
@@ -11,6 +12,15 @@ import { findLastIndex } from "@shared/array"
 import { COMPLETION_RESULT_CHANGES_FLAG } from "@shared/ExtensionMessage"
 import { Logger } from "@shared/services/Logger"
 import { ClineDefaultTool } from "@shared/tools"
+import {
+	extractPiInit,
+	extractPiUpdate,
+	invalidateProjectIntelligenceStatusCache,
+	isProjectIntelligenceInitTask,
+	recordProjectIntelligenceCompletion,
+	stripPiUpdateFromPartial,
+	writeProjectIntelligenceFiles,
+} from "@/custom/project-intelligence"
 import type { ToolResponse } from "../../index"
 import { showNotificationForApproval } from "../../utils"
 import { buildUserFeedbackContent } from "../../utils/buildUserFeedbackContent"
@@ -47,7 +57,11 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 	 * Handle partial block streaming for attempt_completion
 	 */
 	async handlePartialBlock(block: ToolUse, uiHelpers: StronglyTypedUIHelpers): Promise<void> {
-		const result = uiHelpers.removeClosingTag(block, "result", block.params.result)
+		const rawResult = uiHelpers.removeClosingTag(block, "result", block.params.result)
+		// Never flash `<pi_update>` / `<pi_init>` in the completion UI.
+		const result = stripPiUpdateFromPartial(rawResult)
+			?.replace(/<pi_init>[\s\S]*$/i, "")
+			.trimEnd()
 		if (result) {
 			await uiHelpers.say("completion_result", result, undefined, undefined, block.partial)
 		}
@@ -55,7 +69,7 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 	}
 
 	async execute(config: TaskConfig, block: ToolUse): Promise<ToolResponse> {
-		const result: string | undefined = block.params.result
+		let result: string | undefined = block.params.result
 		const command: string | undefined = block.params.command
 
 		// Validate required parameters
@@ -63,6 +77,19 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 			config.taskState.consecutiveMistakeCount++
 			return await config.callbacks.sayAndCreateMissingParamError(this.name, "result")
 		}
+
+		// Project Intelligence: strip the optional structured blocks before the
+		// result is shown, saved or fed back to the model.
+		const piInitExtraction = extractPiInit(result)
+		const piUpdateExtraction = extractPiUpdate(piInitExtraction.text)
+		const piInitFiles = piInitExtraction.files
+		const piUpdate = piUpdateExtraction.update
+		result = piUpdateExtraction.text
+		if (!result && piInitFiles) {
+			// The indexing task may return only the payload.
+			result = "Project Intelligence index updated."
+		}
+		block.params.result = result
 
 		config.taskState.consecutiveMistakeCount = 0
 
@@ -100,6 +127,25 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 				return formatResponse.toolDenied()
 			}
 			throw error
+		}
+
+		// Project Intelligence: only the read-only indexing task may write the
+		// `.project-ai/` files from a `<pi_init>` payload (budget-capped + atomic).
+		if (piInitFiles) {
+			const firstTaskText = config.messageState.getClineMessages().find((message) => message.say === "task")?.text
+			if (isProjectIntelligenceInitTask(firstTaskText)) {
+				try {
+					await writeProjectIntelligenceFiles(config.cwd, {
+						overview: piInitFiles.overview,
+						patterns: piInitFiles.patterns,
+						progress: piInitFiles.progress,
+					})
+					invalidateProjectIntelligenceStatusCache(config.cwd)
+					markIndexingFinished(config.cwd)
+				} catch (error) {
+					Logger.warn("[ProjectIntelligence] Failed to write indexed files:", error)
+				}
+			}
 		}
 
 		// Show notification if enabled
@@ -203,6 +249,25 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 			await config.callbacks.saveCheckpoint(true, completionMessageTs)
 			await addNewChangesFlagToLastCompletionResultMessage()
 			telemetryService.captureTaskCompleted(config.ulid, getTaskCompletionTelemetry(config))
+		}
+
+		// Project Intelligence: merge milestones/decisions into `.project-ai/`
+		// locally (no extra LLM request). Never blocks completion.
+		try {
+			const firstTaskText = config.messageState.getClineMessages().find((message) => message.say === "task")?.text
+			const piEnabled = config.services.stateManager.getGlobalSettingsKey("projectIntelligenceEnabled") ?? true
+			if (piEnabled && !isProjectIntelligenceInitTask(firstTaskText)) {
+				await recordProjectIntelligenceCompletion({
+					cwd: config.cwd,
+					update: piUpdate,
+					taskProgress: block.params.task_progress,
+					title: firstTaskText?.split("\n")[0]?.slice(0, 140),
+					messages: config.messageState.getClineMessages(),
+				})
+				invalidateProjectIntelligenceStatusCache(config.cwd)
+			}
+		} catch (error) {
+			Logger.warn("[ProjectIntelligence] Completion update failed (non-fatal):", error)
 		}
 
 		// we already sent completion_result says, an empty string asks relinquishes control over button and field

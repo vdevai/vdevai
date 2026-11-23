@@ -110,6 +110,8 @@ export interface ExtensionState {
 	doubleCheckCompletionEnabled?: boolean
 	lazyTeammateModeEnabled?: boolean
 	showFeatureTips?: boolean
+	/** VdevAI: inject the compact `.project-ai` snapshot on the first turn of a task. */
+	projectIntelligenceEnabled?: boolean
 	ollamaEnabled?: boolean
 	failoverRetryCount?: number
 	banners?: BannerCardData[]

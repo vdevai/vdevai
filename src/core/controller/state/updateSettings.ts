@@ -375,6 +375,11 @@ export async function updateSettings(controller: Controller, request: UpdateSett
 			controller.stateManager.setGlobalState("showFeatureTips", request.showFeatureTips)
 		}
 
+		// VdevAI: Project Intelligence toggle (no plan branching; on by default).
+		if (request.projectIntelligenceEnabled !== undefined) {
+			controller.stateManager.setGlobalState("projectIntelligenceEnabled", request.projectIntelligenceEnabled)
+		}
+
 		// Post updated state to webview
 		await controller.postStateToWebview()
 

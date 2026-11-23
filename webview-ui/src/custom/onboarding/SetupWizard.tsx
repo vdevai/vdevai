@@ -157,7 +157,7 @@ export const SetupWizard = () => {
 
 						<div className="vd-onb-pro-hint">
 							<span className="vd-onb-pill vd-onb-pill--indigo">Pro Hint</span> Prefer zero key setup?{" "}
-							<strong>VdevAI Cloud</strong> unlocks AUTO / DEEP routing from $6.99/mo.
+							<strong>VdevAI Cloud</strong> adds hosted AI-AUTO and DEEP routing from $7.99/mo.
 						</div>
 					</div>
 				)}
@@ -306,7 +306,7 @@ export const SetupWizard = () => {
 
 						<div className="vd-onb-pro-hint">
 							<strong>Pro Plan Note:</strong> Prefer zero key setup? Upgrade anytime in{" "}
-							<strong>Settings → Plan &amp; Usage</strong> for managed AUTO / DEEP models.
+							<strong>Settings → Plan &amp; Usage</strong> for managed AI-AUTO and DEEP models.
 						</div>
 
 						<div className="vd-onb-actions">

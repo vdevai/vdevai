@@ -889,6 +889,7 @@ export class Controller {
 		const doubleCheckCompletionEnabled = this.stateManager.getGlobalSettingsKey("doubleCheckCompletionEnabled")
 		const lazyTeammateModeEnabled = this.stateManager.getGlobalSettingsKey("lazyTeammateModeEnabled")
 		const showFeatureTips = this.stateManager.getGlobalSettingsKey("showFeatureTips")
+		const projectIntelligenceEnabled = this.stateManager.getGlobalSettingsKey("projectIntelligenceEnabled") ?? true
 		const ollamaEnabled = this.stateManager.getGlobalSettingsKey("ollamaEnabled")
 		const failoverRetryCount = this.stateManager.getGlobalSettingsKey("failoverRetryCount")
 
@@ -1003,6 +1004,7 @@ export class Controller {
 			doubleCheckCompletionEnabled,
 			lazyTeammateModeEnabled,
 			showFeatureTips,
+			projectIntelligenceEnabled,
 			ollamaEnabled,
 			failoverRetryCount,
 			banners,

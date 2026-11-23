@@ -85,6 +85,16 @@ export class ExecuteCommandToolHandler implements IFullyManagedTool {
 	}
 
 	async execute(config: TaskConfig, block: ToolUse): Promise<ToolResponse> {
+		// Project Intelligence indexing is a read-only task: shell output (e.g. a
+		// recursive listing that includes node_modules) can blow a free-tier TPM
+		// budget, so commands are refused here and the model is steered to
+		// list_files/read_file instead.
+		if (config.taskState.projectIntelligenceIndexing) {
+			return formatResponse.toolError(
+				"Command execution is disabled while indexing Project Intelligence. Use list_files (depth 1) and read_file, then call attempt_completion with the <pi_init> block.",
+			)
+		}
+
 		let command: string | undefined = block.params.command
 		const requiresApprovalRaw: string | undefined = block.params.requires_approval
 		const requiresApprovalPerLLM = requiresApprovalRaw?.toLowerCase() === "true"

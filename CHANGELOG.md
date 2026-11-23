@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.3.0] - 2026-11-23
+
+### Changed
+
+- VdevAI Cloud has a **single paid plan: Pro at $7.99/month**. It includes both AI-AUTO and DEEP.
+- Pro limits: **$0.75 5-hour burst / $2.84 monthly**, 1 device and 1 concurrent Cloud task.
+- DEEP now defaults to **DeepSeek V4 Pro** (`deepseek/deepseek-v4-pro`) at ~**$0.24/active hour** (~11.8h/month).
+- The **premium model picker is available on Pro and only in DEEP mode**; choosing AI-AUTO always uses the alias.
+- Retired Starter/Max subscriptions are normalized to Pro entitlements instead of being downgraded.
+
+### Added
+
+- Four non-expiring AI credit packs in $5 steps: **$5 → $1.72**, **$10 → $3.60**, **$15 → $5.48**, **$20 → $7.36**.
+- Dashboard credit slider (defaults to $10) and GPT-6.1 Terra in the premium DEEP picker.
+
+### Notes
+
+- Credit packs keep **no hourly or monthly cap** and never expire; an active Pro subscription is required to buy or spend them.
+
+## [0.2.0] - 2026-11-23
+
+### Changed
+
+- Cloud prices are now **Starter $7.99**, **Pro $17.99** and **Max $27.99** per month.
+- Monthly AI budgets are **$2.84 / $6.60 / $10.36**; 5-hour bursts are **$0.75 / $1.75 / $2.75**.
+- All paid plans use a unified **160k server / 128k client context window**.
+- AUTO routes **DeepSeek V4.1 Flash** for both PLAN and ACT on every paid plan.
+- Max DEEP routes **Claude Sonnet 5.5**, with GPT-5.6 Terra as a fallback.
+- Estimated active hours are now **26.8h / 62.3h / 97.7h** for AUTO; Max DEEP is ~11.8h/month.
+
+### Added
+
+- Optional **$10 AI credit pack** ($3.60 non-expiring credit) with a drawdown ledger.
+- Preflight quota reservations to prevent concurrent overspend.
+- OpenRouter `session_id` / `prompt_cache_key` sticky routing and exact provider tags.
+- Anthropic `cache_control` breakpoints for DEEP caching.
+- Mode-aware "estimated hours" in the sidebar and dashboard.
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

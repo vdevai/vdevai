@@ -1,6 +1,7 @@
 import React from "react"
 import ChatTextArea from "@/components/chat/ChatTextArea"
 import QuotedMessagePreview from "@/components/chat/QuotedMessagePreview"
+import { PiInitBanner } from "@/custom/project-intelligence/PiInitBanner"
 import { ChatState, MessageHandlers, ScrollBehavior } from "../../types/chatTypes"
 
 interface InputSectionProps {
@@ -53,6 +54,9 @@ export const InputSection: React.FC<InputSectionProps> = ({
 					/>
 				</div>
 			)}
+
+			{/* First-time existing repository: non-blocking, dismissible, never auto-runs. */}
+			<PiInitBanner />
 
 			<ChatTextArea
 				activeQuote={activeQuote}

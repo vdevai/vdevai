@@ -42,7 +42,9 @@
 		"groq",
 		"gemini",
 		"free",
-		"privacy"
+		"privacy",
+		"project-intelligence",
+		"context"
 	],
 	"activationEvents": [
 		"onLanguage",
@@ -180,7 +182,7 @@
 				"command": "vdevai.generateGitCommitMessage",
 				"title": "Generate Commit Message with VdevAI",
 				"category": "VdevAI",
-				"icon": "$(cline-icon)"
+				"icon": "$(git-commit)"
 			},
 			{
 				"command": "vdevai.abortGitCommitMessage",

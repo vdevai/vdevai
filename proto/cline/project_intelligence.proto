@@ -1,0 +1,47 @@
+/*
+ * Copyright 2026 VdevAI contributors
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ */
+
+syntax = "proto3";
+
+package cline;
+
+import "cline/common.proto";
+
+option go_package = "github.com/cline/grpc-go/cline";
+option java_multiple_files = true;
+option java_package = "bot.cline.proto";
+
+// Repository-scoped `.project-ai/` snapshot. Everything here is derived from
+// local files; no network calls and no LLM requests are made by these RPCs.
+
+message ProjectIntelligenceFile {
+  string name = 1; // overview | patterns | progress
+  string file_name = 2; // overview.md, ...
+  int32 chars = 3;
+  int64 updated_at = 4;
+}
+
+message ProjectIntelligenceStatus {
+  bool enabled = 1;
+  bool is_project = 2;
+  bool initialized = 3;
+  bool banner_dismissed = 4;
+  bool indexing = 5;
+  repeated ProjectIntelligenceFile files = 6;
+  int32 total_chars = 7;
+  int32 char_budget = 8;
+  string workspace_root = 9;
+}
+
+message InitializeProjectIntelligenceRequest {
+  // When true, keep existing facts and enrich them instead of a fresh index.
+  bool refresh = 1;
+}
+
+service ProjectIntelligenceService {
+  rpc getProjectIntelligenceStatus(EmptyRequest) returns (ProjectIntelligenceStatus);
+  rpc initializeProjectIntelligence(InitializeProjectIntelligenceRequest) returns (ProjectIntelligenceStatus);
+  rpc dismissProjectIntelligenceBanner(EmptyRequest) returns (Empty);
+}

@@ -1,5 +1,13 @@
 import type { ApiProviderInfo } from "@/core/api"
+import { buildProjectIntelligenceInitPrompt } from "@/custom/project-intelligence"
 import { getDeepPlanningPrompt } from "./commands/deep-planning"
+
+/**
+ * `/init-pi` — repository-scoped Project Intelligence indexing.
+ * The prompt is shared with the one-click Initialize action.
+ */
+export const initPiToolResponse = () =>
+	`<explicit_instructions type="init-pi">\n${buildProjectIntelligenceInitPrompt()}\n</explicit_instructions>\n\n`
 
 export const newTaskToolResponse = (willUseNativeTools: boolean) => {
 	const xmlExample = `

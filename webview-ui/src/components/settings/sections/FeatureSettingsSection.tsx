@@ -35,6 +35,14 @@ interface FeatureToggle {
 
 const agentFeatures: FeatureToggle[] = [
 	{
+		id: "project-intelligence",
+		label: "Project Intelligence",
+		description:
+			"Inject a compact .project-ai/ snapshot on the first turn of every task (cache-safe, ~1.5k tokens) and refresh it locally when tasks finish. Included on every plan.",
+		stateKey: "projectIntelligenceEnabled",
+		settingKey: "projectIntelligenceEnabled",
+	},
+	{
 		id: "subagents",
 		label: "Subagents",
 		description: "Let VdevAI run focused subagents in parallel to explore the codebase for you.",
@@ -229,6 +237,7 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		doubleCheckCompletionEnabled,
 		lazyTeammateModeEnabled,
 		showFeatureTips,
+		projectIntelligenceEnabled,
 	} = useExtensionState()
 
 	const handleFocusChainIntervalChange = useCallback(
@@ -243,6 +252,7 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 	// State lookup for mapped features
 	const featureState: Record<string, boolean | undefined> = {
 		showFeatureTips,
+		projectIntelligenceEnabled,
 		enableCheckpointsSetting,
 		strictPlanModeEnabled,
 		hooksEnabled,

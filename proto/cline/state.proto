@@ -295,6 +295,7 @@ message Settings {
   optional int32 failover_retry_count = 189;
   optional string cloud_routing_mode = 190;
   optional string cloud_manual_model = 191;
+  optional bool project_intelligence_enabled = 192;
 }
 
 message State {
@@ -445,6 +446,8 @@ message UpdateSettingsRequest {
   optional int32 ui_font_size = 47;
   // VdevAI: attempts per key before rotating to the next key (1 = fastest).
   optional int32 failover_retry_count = 48;
+  // VdevAI: Project Intelligence (.project-ai) injection toggle (on by default).
+  optional bool project_intelligence_enabled = 49;
 }
 
 message UpdateTerminalConnectionTimeoutRequest {

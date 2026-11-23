@@ -83,11 +83,12 @@ export const CloudAccountView = () => {
 									{plan?.priceUsd ? ` · $${plan.priceUsd.toFixed(2)}/mo` : ""}
 								</span>
 							</div>
+							<div className="vd-account-sub">Prices exclude applicable VAT/sales tax.</div>
 							<div className="vd-account-identity">
 								<span className="vd-account-avatar">{initials || "V"}</span>
 								<div className="min-w-0">
 									<div className="vd-account-email">{state.email || state.name || "VdevAI Cloud account"}</div>
-									<div className="vd-account-sub">VdevAI Cloud · AUTO / DEEP routing</div>
+									<div className="vd-account-sub">VdevAI Cloud · AI-AUTO + DEEP routing</div>
 								</div>
 							</div>
 						</section>
@@ -103,17 +104,33 @@ export const CloudAccountView = () => {
 									<span className="vd-account-healthy">Active</span>
 								</div>
 								<UsageRow
-									hoursRemaining={estimateHoursRemaining(state.usage?.fiveHour?.remainingUsd, state.plan, 5)}
+									hoursRemaining={estimateHoursRemaining(
+										state.usage?.fiveHour?.remainingUsd,
+										state.plan,
+										5,
+										state.routingMode,
+									)}
 									label="5-hour window"
 									tone="indigo"
 									window={state.usage?.fiveHour}
 								/>
 								<UsageRow
-									hoursRemaining={estimateHoursRemaining(state.usage?.monthly?.remainingUsd, state.plan)}
+									hoursRemaining={estimateHoursRemaining(
+										state.usage?.monthly?.remainingUsd,
+										state.plan,
+										Number.POSITIVE_INFINITY,
+										state.routingMode,
+									)}
 									label="This month"
 									tone="sky"
 									window={state.usage?.monthly}
 								/>
+								{state.plan !== "free" ? (
+									<div className="vd-account-usage-reset">
+										AI credit: ${Number(state.usage?.topupBalanceUsd ?? 0).toFixed(2)} non-expiring ·{" "}
+										<a href={`${UI_BRAND.cloudAppUrl}/usage`}>Buy AI credit</a>
+									</div>
+								) : null}
 							</section>
 
 							<div className="vd-account-actions">
@@ -148,7 +165,7 @@ export const CloudAccountView = () => {
 					<>
 						<section className="vd-account-hero vd-account-hero--signed-out">
 							<span className="vd-account-eyebrow">
-								<span className="vd-account-dot" /> SELF-HOSTED ENVIRONMENT
+								<span className="vd-account-dot" /> VDEVAI CLOUD · NOT CONNECTED
 							</span>
 							<div className="vd-account-brand-mark">
 								<span>&lt;/&gt;</span>
@@ -168,7 +185,7 @@ export const CloudAccountView = () => {
 								{login ? (
 									<div className="vd-account-login">
 										<div className="vd-account-login-code">{login.userCode}</div>
-										<p>Enter this code on the sign-in page, or open it directly.</p>
+										<p>Open the sign-in page to approve this device — the code is already filled in.</p>
 										<a
 											className="vd-account-btn vd-account-btn--primary"
 											href={login.verificationUriComplete || login.verificationUri}>

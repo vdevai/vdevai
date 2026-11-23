@@ -189,8 +189,8 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 											</span>
 										</div>
 										<p className="text-description mt-1 mb-0">
-											Non-expiring add-on. Packs from $5 to $20 (a $10 pack adds $3.60). No hourly or
-											monthly cap; an active Pro subscription is required.
+											Non-expiring add-on. $5 → $1.72 · $10 → $3.60 · $15 → $5.48 · $20 → $7.36. No hourly
+											or monthly cap; an active Pro subscription is required.
 										</p>
 										<a className="mt-1 inline-block underline" href={`${UI_BRAND.cloudAppUrl}/usage`}>
 											Buy AI credit

@@ -168,42 +168,48 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 								<div className="font-medium text-sm">Usage</div>
 								<UsageMeter label="5-hour sprint" window={state.usage?.fiveHour} />
 								<UsageMeter label="This month" window={state.usage?.monthly} />
-								{state.plan !== "free" ? (
-									<div className="rounded-md border border-border-panel px-3 py-2 text-xs">
-										<div className="flex items-center justify-between gap-2">
-											<span className="font-medium">VdevAI Credits balance</span>
-											<span className="font-mono">
-												{formatCredits(creditsForTopupUsd(state.usage?.topupBalanceUsd))} Credits
-											</span>
-										</div>
-										<p className="text-description mt-1 mb-0">
-											Non-expiring add-ons, no sprint caps. An active Pro subscription is required.
-										</p>
-										<div className="mt-2 flex flex-col gap-1">
-											<div className="flex items-center justify-between gap-2">
-												<span className="text-description">${addonPack} pack</span>
-												<span className="font-mono">
-													+{formatCredits(addonCredits(addonPack))} Credits
-												</span>
-											</div>
-											<input
-												aria-label="VdevAI Credits pack amount"
-												className="w-full accent-(--vscode-button-background)"
-												max={20}
-												min={5}
-												onChange={(event) => setAddonPack(Number(event.target.value))}
-												step={5}
-												type="range"
-												value={addonPack}
-											/>
-										</div>
-										<a
-											className="mt-1 inline-block underline"
-											href={`${UI_BRAND.cloudAppUrl}/usage?pack=${addonPack}`}>
-											Buy ${addonPack} pack · +{formatCredits(addonCredits(addonPack))} Credits
-										</a>
+								{state.plan !== "free" ? null : (
+									<div className="text-[11px] text-description">Add-ons require an active Pro plan.</div>
+								)}
+								<div className="rounded-md border border-border-panel px-3 py-2 text-xs">
+									<div className="flex items-center justify-between gap-2">
+										<span className="font-medium">VdevAI Credits balance</span>
+										<span className="font-mono">
+											{formatCredits(creditsForTopupUsd(state.usage?.topupBalanceUsd))} Credits
+										</span>
 									</div>
-								) : null}
+									<p className="text-description mt-1 mb-0">
+										Non-expiring add-ons, no sprint caps. An active Pro subscription is required.
+									</p>
+									<div className="mt-2 flex flex-col gap-1">
+										<div className="flex items-center justify-between gap-2">
+											<span className="text-description">${addonPack} pack</span>
+											<span className="font-mono">+{formatCredits(addonCredits(addonPack))} Credits</span>
+										</div>
+										<input
+											aria-label="VdevAI Credits pack amount"
+											className="w-full accent-(--vscode-button-background)"
+											disabled={state.plan === "free"}
+											max={20}
+											min={5}
+											onChange={(event) => setAddonPack(Number(event.target.value))}
+											step={5}
+											type="range"
+											value={addonPack}
+										/>
+									</div>
+									<a
+										className="mt-1 inline-block underline"
+										href={
+											state.plan === "free"
+												? `${UI_BRAND.cloudAppUrl}/plans`
+												: `${UI_BRAND.cloudAppUrl}/usage?pack=${addonPack}`
+										}>
+										{state.plan === "free"
+											? "Choose Pro to buy credits"
+											: `Buy $${addonPack} pack · +${formatCredits(addonCredits(addonPack))} Credits`}
+									</a>
+								</div>
 								<p className="text-xs text-description m-0">
 									If the cloud credits run out, your task continues on your free BYOK / Ollama rotation until
 									the sprint resets.

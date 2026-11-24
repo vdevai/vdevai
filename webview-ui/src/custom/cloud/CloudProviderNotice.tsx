@@ -108,6 +108,114 @@ export const CloudProviderNotice = ({ cloud, className, context = "chat" }: Clou
 		)
 	}
 
+	// Free trial: signed in but the one-time GitHub grant has not been claimed.
+	if (cloud.status === "trial-available") {
+		return (
+			<Alert
+				className={alertClassName}
+				data-testid="cloud-provider-trial-available"
+				icon={<SparklesIcon className="size-4" />}
+				isDismissible={false}
+				title="Unlock 10 free VdevAI Credits"
+				variant="warning">
+				<AlertDescription>
+					<p className="m-0 text-xs">
+						Sign in with a GitHub account that is at least 30 days old to claim{" "}
+						<strong>10 one-time VdevAI Credits</strong> (AI-AUTO only, 64k context). Or keep your own BYOK / local
+						models — free forever.
+					</p>
+					{cloud.error && <p className="m-0 mt-1 text-xs text-red-400">{cloud.error}</p>}
+					<div className="mt-2 flex flex-wrap gap-2">
+						<button
+							className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
+							disabled={cloud.busy}
+							onClick={() => void cloud.claimTrial()}
+							type="button">
+							Claim 10 free credits
+						</button>
+						{context === "chat" && (
+							<VSCodeButton appearance="secondary" onClick={cloud.openProviderSettings}>
+								Use my own keys
+							</VSCodeButton>
+						)}
+					</div>
+				</AlertDescription>
+				{closeButton}
+			</Alert>
+		)
+	}
+
+	// Free trial active: AUTO-only hosted routing while credits remain.
+	if (cloud.status === "trial-active") {
+		const remaining = cloud.trial?.remainingCredits ?? 0
+		return (
+			<Alert
+				className={alertClassName}
+				data-testid="cloud-provider-trial-active"
+				icon={<CloudIcon className="size-4" />}
+				isDismissible={false}
+				title={`Free trial active — ${remaining} VdevAI Credits`}
+				variant="default">
+				<AlertDescription>
+					<p className="m-0 text-xs">
+						AI-AUTO only · 64k context · credits never reset.{" "}
+						{cloud.trialPoolBusy
+							? "Today's shared free pool is full — your credits unlock at 00:00 UTC."
+							: "Upgrade to Pro for 1,000 monthly credits and DEEP."}
+					</p>
+					{cloud.error && <p className="m-0 mt-1 text-xs text-red-400">{cloud.error}</p>}
+					<div className="mt-2 flex flex-wrap gap-2">
+						<button
+							className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
+							disabled={cloud.busy}
+							onClick={() => void cloud.switchToCloud()}
+							type="button">
+							Use VdevAI Cloud
+						</button>
+						<VSCodeButton appearance="secondary" onClick={cloud.openUpgradePage}>
+							Upgrade to Pro
+						</VSCodeButton>
+					</div>
+				</AlertDescription>
+				{closeButton}
+			</Alert>
+		)
+	}
+
+	// Free trial exhausted: keep BYOK/local, offer Pro.
+	if (cloud.status === "trial-exhausted") {
+		return (
+			<Alert
+				className={alertClassName}
+				data-testid="cloud-provider-trial-exhausted"
+				icon={<SparklesIcon className="size-4" />}
+				isDismissible={false}
+				title="Your 10 free VdevAI Credits are used up"
+				variant="warning">
+				<AlertDescription>
+					<p className="m-0 text-xs">
+						Upgrade to Pro ($7.99/mo for 1,000 VdevAI Credits + DEEP mode) or keep using your own BYOK / local models
+						— that stays free forever.
+					</p>
+					<div className="mt-2 flex flex-wrap gap-2">
+						<button
+							className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
+							onClick={cloud.openUpgradePage}
+							type="button">
+							See Pro
+						</button>
+						{context === "chat" && (
+							<VSCodeButton appearance="secondary" onClick={cloud.openProviderSettings}>
+								Use my own keys
+							</VSCodeButton>
+						)}
+					</div>
+				</AlertDescription>
+				{closeButton}
+			</Alert>
+		)
+	}
+
 	// Cloud selected + signed in, but the account is still Free: cloud routing is
 	// not included, so offer the upgrade instead of failing at request time.
 	if (cloud.status === "cloud-needs-upgrade") {

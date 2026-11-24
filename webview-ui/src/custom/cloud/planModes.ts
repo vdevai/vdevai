@@ -11,7 +11,9 @@
  * them to Pro.
  */
 export const PLAN_MODES: Record<string, string[]> = {
-	free: [],
+	// Free keeps BYOK/local forever and adds AUTO-only access while the one-time
+	// GitHub-gated trial credits last.
+	free: ["auto"],
 	pro: ["auto", "deep"],
 	starter: ["auto"],
 	max: ["auto", "deep"],
@@ -43,13 +45,13 @@ export interface CloudPlanDisplay {
 export const CURRENT_CLOUD_PLANS: CloudPlanDisplay[] = [
 	{
 		id: "free",
-		label: "Free (BYOK)",
+		label: "Free",
 		priceUsd: 0,
-		modes: [],
+		modes: ["auto"],
 		manualOverride: false,
 		devices: 1,
-		concurrency: 0,
-		contextCapTokens: 0,
+		concurrency: 1,
+		contextCapTokens: 64_000,
 	},
 	{
 		id: "pro",

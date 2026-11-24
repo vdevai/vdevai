@@ -15,7 +15,24 @@ import { UI_BRAND } from "@/custom/brand"
 import { useCloud } from "@/custom/cloud/useCloud"
 import { WebServiceClient } from "@/services/grpc-client"
 
-export type CloudProviderAlignment = "checking" | "aligned" | "signin-required" | "not-using-cloud" | "cloud-needs-upgrade"
+export type CloudProviderAlignment =
+	| "checking"
+	| "aligned"
+	| "signin-required"
+	| "not-using-cloud"
+	| "cloud-needs-upgrade"
+	| "trial-available"
+	| "trial-active"
+	| "trial-exhausted"
+
+export interface CloudTrialState {
+	enabled: boolean
+	claimed: boolean
+	grantedCredits: number
+	remainingCredits: number
+	dailyRemainingUsd: number
+	contextCapTokens: number
+}
 
 export function resolveCloudProviderAlignment(input: {
 	ready: boolean
@@ -23,6 +40,7 @@ export function resolveCloudProviderAlignment(input: {
 	signedIn: boolean
 	/** True when the signed-in account has no paid subscription. */
 	planIsFree?: boolean
+	trial?: CloudTrialState
 }): CloudProviderAlignment {
 	if (!input.ready) {
 		return "checking"
@@ -30,9 +48,13 @@ export function resolveCloudProviderAlignment(input: {
 	if (input.isCloudSelected && !input.signedIn) {
 		return "signin-required"
 	}
-	// Cloud selected, signed in, but Free: routing is not included, so we ask
-	// for an upgrade instead of silently 401-ing on the first task.
 	if (input.isCloudSelected && input.signedIn && input.planIsFree) {
+		if (input.trial?.enabled) {
+			if (!input.trial.claimed) {
+				return "trial-available"
+			}
+			return input.trial.remainingCredits > 0 ? "trial-active" : "trial-exhausted"
+		}
 		return "cloud-needs-upgrade"
 	}
 	if (input.signedIn && !input.isCloudSelected) {
@@ -50,10 +72,14 @@ export interface CloudProviderState {
 	signedIn: boolean
 	email?: string
 	plan: string
+	trial?: CloudTrialState
+	/** True when today's shared trial pool is exhausted (credits unlock at 00:00 UTC). */
+	trialPoolBusy: boolean
 	error?: string
 	login?: ReturnType<typeof useCloud>["state"]["login"]
 	busy: boolean
 	startLogin: ReturnType<typeof useCloud>["startLogin"]
+	claimTrial: ReturnType<typeof useCloud>["claimTrial"]
 	switchToCloud: () => Promise<void>
 	openCloudSettings: () => void
 	openProviderSettings: () => void
@@ -81,7 +107,18 @@ export function useCloudProviderState(options: { autoRefresh?: boolean; mode?: M
 	const isCloudSelected = selectedProvider === "vdevai-cloud"
 	const signedIn = cloud.state.signedIn
 	const planIsFree = (cloud.state.plan ?? "free") === "free"
-	const status = resolveCloudProviderAlignment({ ready: cloud.ready, isCloudSelected, signedIn, planIsFree })
+	const trial: CloudTrialState | undefined = cloud.state.usage
+		? {
+				enabled: Boolean(cloud.state.usage.trialEnabled),
+				claimed: Boolean(cloud.state.usage.trialClaimed),
+				grantedCredits: Number(cloud.state.usage.trialGrantedCredits ?? 0),
+				remainingCredits: Number(cloud.state.usage.trialRemainingCredits ?? 0),
+				dailyRemainingUsd: Number(cloud.state.usage.trialDailyRemainingUsd ?? 0),
+				contextCapTokens: Number(cloud.state.usage.trialContextCapTokens ?? 0),
+			}
+		: undefined
+	const trialPoolBusy = Boolean(trial?.enabled && signedIn && trial.dailyRemainingUsd <= 0)
+	const status = resolveCloudProviderAlignment({ ready: cloud.ready, isCloudSelected, signedIn, planIsFree, trial })
 
 	const switchToCloud = useCallback(async () => {
 		await handleModeFieldChange(
@@ -113,10 +150,13 @@ export function useCloudProviderState(options: { autoRefresh?: boolean; mode?: M
 		signedIn,
 		email: cloud.state.email,
 		plan: cloud.state.plan,
+		trial,
+		trialPoolBusy,
 		error: cloud.error,
 		login: cloud.state.login,
 		busy: cloud.busy,
 		startLogin: cloud.startLogin,
+		claimTrial: cloud.claimTrial,
 		switchToCloud,
 		openCloudSettings,
 		openProviderSettings,

@@ -39,6 +39,12 @@ export function toCloudState(view: CloudStateView): CloudState {
 						topupBalanceUsd: view.usage.topupBalanceUsd,
 						topupPurchasedUsd: view.usage.topupPurchasedUsd,
 						topupUsedUsd: view.usage.topupUsedUsd,
+						trialEnabled: Boolean(view.trial?.enabled),
+						trialClaimed: Boolean(view.trial?.claimed),
+						trialGrantedCredits: view.trial?.grantedCredits ?? 0,
+						trialRemainingCredits: view.trial?.remainingCredits ?? 0,
+						trialDailyRemainingUsd: view.trial?.dailyRemainingUsd ?? 0,
+						trialContextCapTokens: view.trial?.contextCapTokens ?? 0,
 					}),
 				}
 			: {}),

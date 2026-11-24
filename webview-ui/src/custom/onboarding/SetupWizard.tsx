@@ -6,11 +6,13 @@
 import { BooleanRequest } from "@shared/proto/cline/common"
 import { ArrowRightIcon, CheckCircle2Icon, MonitorIcon, RefreshCwIcon } from "lucide-react"
 import { useEffect, useState } from "react"
+import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import { updateSetting } from "@/components/settings/utils/settingsHandlers"
 import { useApiConfigurationHandlers } from "@/components/settings/utils/useApiConfigurationHandlers"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { getProviderPreset, PROVIDER_PRESETS } from "@/custom/brand"
+import { getProviderPreset, PROVIDER_PRESETS, UI_BRAND } from "@/custom/brand"
 import { VdevHeroCard } from "@/custom/brand/VdevHeroCard"
+import { useCloud } from "@/custom/cloud/useCloud"
 import { useOmniRoute } from "@/custom/omniroute/useOmniRoute"
 import { KeyRotationBoard } from "@/custom/onboarding/KeyRotationBoard"
 import { StateServiceClient } from "@/services/grpc-client"
@@ -21,6 +23,7 @@ const SPINNER_FRAMES = ["-", "\\", "|", "/"]
 
 export const SetupWizard = () => {
 	const { keys, refresh } = useOmniRoute()
+	const cloud = useCloud({ autoRefresh: false })
 	const { ollamaEnabled, failoverRetryCount, apiConfiguration } = useExtensionState()
 	const { handleFieldsChange } = useApiConfigurationHandlers()
 	const [step, setStep] = useState(0)
@@ -188,6 +191,72 @@ export const SetupWizard = () => {
 						<div className="vd-onb-keyboard">
 							<KeyRotationBoard onChange={() => void refresh()} />
 						</div>
+
+						{cloud.state.usage?.trialEnabled && (
+							<div className="vd-onb-card" data-testid="onboarding-trial-card">
+								<div className="vd-onb-feature">
+									<span className="vd-onb-feature-icon vd-onb-feature-icon--green">
+										<CheckCircle2Icon className="size-3.5" />
+									</span>
+									<div>
+										<h3>Try hosted AI-AUTO free — 10 VdevAI Credits</h3>
+										<p>
+											Sign in with a GitHub account that is at least 30 days old to unlock{" "}
+											<strong>10 one-time VdevAI Credits</strong> (AUTO only, 64k context). Or skip and keep
+											using your own keys.
+										</p>
+									</div>
+								</div>
+
+								{cloud.state.error && <p className="vd-onb-caption text-red-400">{cloud.state.error}</p>}
+
+								{!cloud.state.signedIn ? (
+									<div className="vd-onb-actions">
+										<button
+											className="vd-onb-primary"
+											disabled={cloud.busy}
+											onClick={() => void cloud.startLogin()}
+											type="button">
+											Sign in with GitHub
+										</button>
+										{cloud.state.login && (
+											<span className="vd-onb-caption">
+												Code: <strong className="font-mono">{cloud.state.login.userCode}</strong>
+											</span>
+										)}
+									</div>
+								) : (cloud.state.usage?.trialRemainingCredits ?? 0) > 0 ? (
+									<div className="vd-onb-actions">
+										<span className="vd-onb-pill vd-onb-pill--green">
+											{cloud.state.usage?.trialRemainingCredits} / {cloud.state.usage?.trialGrantedCredits}{" "}
+											Credits · AUTO only
+										</span>
+										{!cloud.state.usage?.trialClaimed && (
+											<button
+												className="vd-onb-primary"
+												disabled={cloud.busy}
+												onClick={() => void cloud.claimTrial()}
+												type="button">
+												Claim 10 free credits
+											</button>
+										)}
+										{cloud.state.usage && cloud.state.usage.trialDailyRemainingUsd <= 0 && (
+											<span className="vd-onb-caption">
+												Today&apos;s shared free pool is full — credits unlock at 00:00 UTC.
+											</span>
+										)}
+									</div>
+								) : (
+									<div className="vd-onb-actions">
+										<span className="vd-onb-caption">
+											Free credits used up. Upgrade for 1,000 monthly credits + DEEP, or keep using your own
+											keys.
+										</span>
+										<VSCodeButtonLink href={`${UI_BRAND.cloudAppUrl}/plans`}>See Pro</VSCodeButtonLink>
+									</div>
+								)}
+							</div>
+						)}
 
 						<p className="vd-onb-caption">
 							Configure or reorder anytime in <strong>Settings → AI Key Rotation</strong>.

@@ -17,6 +17,7 @@ import {
 	type CloudPlanView,
 	type CloudRoutingMode,
 	type CloudTokensView,
+	type CloudTrialView,
 	type CloudUsageView,
 	type DeviceChallengeView,
 	normalizeCloudPlanId,
@@ -30,6 +31,7 @@ export interface CloudStateView {
 	plan: CloudPlanId
 	routingMode: CloudRoutingMode
 	usage?: CloudUsageView
+	trial?: CloudTrialView
 	manualModel?: string
 	manualModels?: CloudManualModelView[]
 	error?: string
@@ -65,6 +67,7 @@ export class CloudAuthManager {
 	private accessExpiresAt = 0
 	private profile?: CachedProfile
 	private usage?: CloudUsageView
+	private trial?: CloudTrialView
 	private contextCapTokens = 0
 	private manualModels: CloudManualModelView[] = []
 	private lastModelsFetchAt = 0
@@ -199,13 +202,37 @@ export class CloudAuthManager {
 			})
 			await this.storeTokens(tokens)
 			this.pendingLogin = undefined
+			// Claim the one-time GitHub-gated trial grant (idempotent). A failure
+			// (no GitHub link, account too new, velocity) is surfaced via state.
+			await this.claimTrial().catch((error) => {
+				Logger.warn("[VdevAI Cloud] Trial claim failed", error)
+			})
 			this.usage = await this.api.getUsage(this.accessToken!).catch(() => undefined)
+			this.trial = this.usage?.trial ?? this.trial
 			this.lastStateFetchAt = Date.now()
 			return this.getState({ force: true })
 		} catch (error) {
 			this.lastError = error instanceof Error ? error.message : String(error)
 			return this.getState({ force: false })
 		}
+	}
+
+	/**
+	 * Claim the one-time trial credits. Safe to call repeatedly: the server is
+	 * idempotent and returns the existing balance with `alreadyClaimed`.
+	 */
+	public async claimTrial(): Promise<CloudStateView> {
+		if (!(this.refreshToken || this.accessToken)) {
+			return this.getState({ force: false })
+		}
+		try {
+			const token = await this.getAccessToken()
+			await this.api.claimTrial(token, this.deviceId)
+			this.lastError = undefined
+		} catch (error) {
+			this.lastError = error instanceof Error ? error.message : String(error)
+		}
+		return this.getState({ force: true })
 	}
 
 	public async getAccessToken(): Promise<string> {
@@ -284,6 +311,7 @@ export class CloudAuthManager {
 				}
 				this.contextCapTokens = me.contextCapTokens || PLAN_CONTEXT_CAPS[plan] || 0
 				this.usage = await this.api.getUsage(token)
+				this.trial = me.trial ?? this.usage?.trial ?? this.trial
 				const manualAllowed = me.limits?.manualOverride ?? plan !== "free"
 				if (manualAllowed && routingMode === "deep") {
 					if (options.force || Date.now() - this.lastModelsFetchAt > 300_000) {
@@ -319,6 +347,7 @@ export class CloudAuthManager {
 			plan: normalizeCloudPlanId(this.profile?.plan),
 			routingMode,
 			usage: this.usage,
+			trial: this.trial,
 			manualModel: this.getManualModel(),
 			manualModels: this.manualModels,
 			error: this.lastError,

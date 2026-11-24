@@ -183,6 +183,8 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 		[run],
 	)
 
+	const claimTrial = useCallback(() => run(async () => CloudServiceClient.claimCloudTrial(EmptyRequest.create())), [run])
+
 	const createCheckout = useCallback(async (plan: string) => {
 		setBusy(true)
 		try {
@@ -221,6 +223,7 @@ export function useCloud(options: { autoRefresh?: boolean } = {}) {
 		refresh,
 		loadPlans,
 		startLogin,
+		claimTrial,
 		signOut,
 		setRoutingMode,
 		setManualModel,

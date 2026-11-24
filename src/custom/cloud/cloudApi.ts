@@ -54,6 +54,21 @@ export interface CloudUsageWindowView {
 	estimatedHoursRemaining?: number
 }
 
+export interface CloudTrialView {
+	enabled: boolean
+	claimed: boolean
+	grantedCredits: number
+	remainingCredits: number
+	grantedUsd: number
+	usedUsd: number
+	remainingUsd: number
+	dailyCapUsd: number
+	dailyRemainingUsd: number
+	contextCapTokens: number
+	mode: string
+	claimedAt?: string
+}
+
 export interface CloudUsageView {
 	plan: string
 	fiveHour: CloudUsageWindowView
@@ -64,6 +79,19 @@ export interface CloudUsageView {
 	topupPurchasedUsd: number
 	topupUsedUsd: number
 	windowsEnabled?: string[]
+	/** One-time free-trial ledger (AUTO only). */
+	trial?: CloudTrialView
+}
+
+export interface CloudClaimTrialResult {
+	granted: boolean
+	alreadyClaimed: boolean
+	credits: number
+	remainingCredits: number
+	contextCapTokens: number
+	mode: string
+	dailyRemainingUsd: number
+	reason?: string
 }
 
 export interface CloudMeView {
@@ -79,6 +107,7 @@ export interface CloudMeView {
 		contextCapTokens: number
 		manualOverride: boolean
 	}
+	trial?: CloudTrialView
 }
 
 export interface CloudPlanView {
@@ -253,6 +282,7 @@ export class CloudApi {
 						manualOverride: Boolean(json.limits.manual_override),
 					}
 				: undefined,
+			trial: mapTrial(json.trial),
 		}
 	}
 
@@ -267,6 +297,26 @@ export class CloudApi {
 			topupPurchasedUsd: Number(json.topup?.purchased_usd ?? 0),
 			topupUsedUsd: Number(json.topup?.used_usd ?? 0),
 			windowsEnabled: Array.isArray(json.windows_enabled) ? json.windows_enabled.map(String) : ["five_hour", "monthly"],
+			trial: mapTrial(json.trial),
+		}
+	}
+
+	/** Claims the one-time GitHub-gated trial grant for the signed-in account. */
+	async claimTrial(accessToken: string, deviceId?: string): Promise<CloudClaimTrialResult> {
+		const json = await this.request<any>(
+			"/v1/trial/claim",
+			{ method: "POST", body: JSON.stringify(deviceId ? { device_id: deviceId } : {}) },
+			accessToken,
+		)
+		return {
+			granted: Boolean(json.granted),
+			alreadyClaimed: Boolean(json.alreadyClaimed),
+			credits: Number(json.credits ?? 0),
+			remainingCredits: Number(json.remainingCredits ?? 0),
+			contextCapTokens: Number(json.contextCapTokens ?? 0),
+			mode: String(json.mode ?? "auto"),
+			dailyRemainingUsd: Number(json.dailyRemainingUsd ?? 0),
+			...(json.reason ? { reason: String(json.reason) } : {}),
 		}
 	}
 
@@ -391,5 +441,25 @@ function mapWindow(window: any): CloudUsageWindowView {
 		percent: Number(window?.percent ?? 0),
 		enabled: window?.enabled !== false,
 		estimatedHoursRemaining: Number(window?.estimated_hours_remaining ?? 0),
+	}
+}
+
+function mapTrial(json: any): CloudTrialView | undefined {
+	if (!json || typeof json !== "object") {
+		return undefined
+	}
+	return {
+		enabled: Boolean(json.enabled),
+		claimed: Boolean(json.claimed),
+		grantedCredits: Number(json.granted_credits ?? 0),
+		remainingCredits: Number(json.remaining_credits ?? 0),
+		grantedUsd: Number(json.granted_usd ?? 0),
+		usedUsd: Number(json.used_usd ?? 0),
+		remainingUsd: Number(json.remaining_usd ?? 0),
+		dailyCapUsd: Number(json.daily_cap_usd ?? 0),
+		dailyRemainingUsd: Number(json.daily_remaining_usd ?? 0),
+		contextCapTokens: Number(json.context_cap_tokens ?? 0),
+		mode: String(json.mode ?? "auto"),
+		...(json.claimed_at ? { claimedAt: String(json.claimed_at) } : {}),
 	}
 }

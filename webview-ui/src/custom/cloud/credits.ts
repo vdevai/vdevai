@@ -9,6 +9,11 @@
  */
 export const CREDIT_USD = 2.84 / 1000
 
+/** One-time free-trial grant shown on the Free plan. */
+export const TRIAL_CREDITS = 10
+/** Trial working-context cap (server-enforced). */
+export const TRIAL_CONTEXT_TOKENS = 64_000
+
 export const ADDON_CREDITS: Record<number, number> = {
 	5: 600,
 	10: 1250,
@@ -27,7 +32,8 @@ export function creditsFromUsd(usd: number | undefined | null): number {
 	if (!usd || !Number.isFinite(usd) || usd <= 0) {
 		return 0
 	}
-	return Math.round(usd / CREDIT_USD)
+	// Floor to match the server: $0.030 is 10 Credits, $0.020 is 7 Credits.
+	return Math.floor(usd / CREDIT_USD + 1e-9)
 }
 
 export function addonCredits(grossUsd: number): number {

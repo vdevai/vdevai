@@ -116,8 +116,8 @@ export class VdevCloudHandler implements ApiHandler {
 		}
 	}
 
-	private announceFallback(): void {
-		this.onStatus?.("VdevAI Credits exhausted — switched to your free BYOK / Ollama rotation until reset.")
+	private announceFallback(message: string): void {
+		this.onStatus?.(message)
 	}
 
 	async *createMessage(
@@ -143,17 +143,17 @@ export class VdevCloudHandler implements ApiHandler {
 				yield chunk
 			}
 		} catch (error) {
-			if (!emitted && isQuotaExceeded(error)) {
+			if (!emitted && (isQuotaExceeded(error) || isTrialPoolFull(error))) {
 				const fallback = await this.buildFallbackHandler()
 				if (fallback) {
-					// A quota failure happens before the first byte, so retrying the
+					// A quota/pool failure happens before the first byte, so retrying the
 					// same request on the free pool cannot duplicate tool calls.
 					this.fallbackActive = true
-					this.announceFallback()
+					this.announceFallback(isTrialPoolFull(error) ? trialPoolMessage() : quotaMessage(error))
 					yield* fallback.createMessage(systemPrompt, messages, tools as unknown as OpenAITool[])
 					return
 				}
-				throw new Error(quotaMessage(error))
+				throw new Error(isTrialPoolFull(error) ? trialPoolMessage() : quotaMessage(error))
 			}
 
 			if (emitted || !isUnauthorized(error)) {
@@ -218,5 +218,22 @@ function quotaMessage(error: unknown): string {
 	const candidate = error as { error?: { message?: string }; message?: string }
 	const detail = candidate?.error?.message ?? candidate?.message
 	const suffix = detail ? ` ${detail}` : ""
-	return `VdevAI Credits reached.${suffix} Add your own key or enable Ollama in Settings, or wait for the sprint to reset.`
+	return `Your 10 free VdevAI Credits are used up. Upgrade to Pro ($7.99/mo for 1,000 VdevAI Credits + DEEP mode) or connect your own BYOK key.${suffix}`
+}
+
+/** Shared free-trial pool is exhausted for today (429 TRIAL_DAILY_CAP). */
+function isTrialPoolFull(error: unknown): boolean {
+	const candidate = error as { status?: number; code?: string; error?: { code?: string } }
+	if (candidate?.code === "TRIAL_DAILY_CAP" || candidate?.error?.code === "TRIAL_DAILY_CAP") {
+		return true
+	}
+	return candidate?.status === 429 && /TRIAL_DAILY_CAP|shared free trial pool/i.test(errorMessage(error))
+}
+
+function trialPoolMessage(): string {
+	return "Today's shared free trial pool is full — your 10 VdevAI Credits are safe and unlock automatically at 00:00 UTC. To keep coding right now, connect your own BYOK / local model or upgrade to Pro ($7.99/mo)."
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error)
 }

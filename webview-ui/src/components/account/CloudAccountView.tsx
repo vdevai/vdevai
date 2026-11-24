@@ -46,7 +46,7 @@ function UsageRow({
 }
 
 export const CloudAccountView = () => {
-	const { state, plans, busy, error, startLogin, signOut, createPortal } = useCloud()
+	const { state, plans, busy, error, startLogin, signOut, createPortal, claimTrial } = useCloud()
 	const plan = plans.find((candidate) => candidate.id === state.plan)
 	const login = state.login
 	const initials = (state.name || state.email || "V")
@@ -111,6 +111,37 @@ export const CloudAccountView = () => {
 									</div>
 								) : null}
 							</section>
+
+							{state.plan === "free" && state.usage?.trialEnabled ? (
+								<section className="vd-account-card" data-testid="account-trial-card">
+									<div className="vd-account-card-head">
+										<div>
+											<h2>Free trial credits</h2>
+											<p>One-time · AI-AUTO · 64k context</p>
+										</div>
+										<span className="vd-account-healthy">{state.usage.trialRemainingCredits ?? 0} left</span>
+									</div>
+									<div className="vd-account-usage-reset">
+										{state.usage.trialClaimed
+											? `${state.usage.trialRemainingCredits ?? 0} / ${state.usage.trialGrantedCredits ?? 10} VdevAI Credits remaining — they never reset.`
+											: "Sign in with GitHub (30+ days old) to claim 10 free credits. Your own keys keep working either way."}
+									</div>
+									{(state.usage.trialDailyRemainingUsd ?? 1) <= 0 ? (
+										<div className="vd-account-usage-reset">Free pool busy · unlocks at 00:00 UTC.</div>
+									) : null}
+									{!state.usage.trialClaimed ? (
+										<div className="vd-account-actions">
+											<button
+												className="vd-account-btn vd-account-btn--primary"
+												disabled={busy}
+												onClick={() => void claimTrial()}
+												type="button">
+												Claim 10 free credits
+											</button>
+										</div>
+									) : null}
+								</section>
+							) : null}
 
 							<div className="vd-account-actions">
 								{state.plan === "free" ? (

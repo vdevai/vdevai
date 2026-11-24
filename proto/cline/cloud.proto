@@ -30,6 +30,14 @@ message CloudUsage {
   double topup_balance_usd = 5;
   double topup_purchased_usd = 6;
   double topup_used_usd = 7;
+  // One-time free-trial ledger. `trial_enabled` is false when the trial is
+  // switched off server-side; credits never reset.
+  bool trial_enabled = 8;
+  bool trial_claimed = 9;
+  int32 trial_granted_credits = 10;
+  int32 trial_remaining_credits = 11;
+  double trial_daily_remaining_usd = 12;
+  int32 trial_context_cap_tokens = 13;
 }
 
 message DeviceLoginChallenge {
@@ -84,6 +92,8 @@ service CloudService {
   rpc setRoutingMode(StringRequest) returns (CloudState);
   rpc setManualModel(StringRequest) returns (CloudState);
   rpc getCloudPlans(EmptyRequest) returns (CloudPlans);
+  /** Claims the one-time GitHub-gated trial grant for the signed-in account. */
+  rpc claimCloudTrial(EmptyRequest) returns (CloudState);
   rpc createCheckout(StringRequest) returns (String);
   rpc createPortal(EmptyRequest) returns (String);
 }

@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest"
 import { getAvailableModes, PLAN_MODES, reconcileCloudPlans } from "../planModes"
 
 describe("cloud plan routing modes", () => {
-	it("gives AI-AUTO and DEEP to Pro", () => {
+	it("gives AI-AUTO and DEEP to Pro, AUTO only to Free", () => {
 		expect(PLAN_MODES.pro).toEqual(["auto", "deep"])
-		expect(PLAN_MODES.free).toEqual([])
+		expect(PLAN_MODES.free).toEqual(["auto"])
 	})
 
 	it("intersects the server catalog with the plan entitlement", () => {
 		expect(getAvailableModes("pro", ["auto", "deep"])).toEqual(["auto", "deep"])
 		expect(getAvailableModes("pro", ["auto"])).toEqual(["auto"])
-		expect(getAvailableModes("free", ["auto", "deep"])).toEqual([])
+		expect(getAvailableModes("free", ["auto", "deep"])).toEqual(["auto"])
 	})
 
-	it("offers nothing on the free plan", () => {
-		expect(getAvailableModes("free")).toEqual([])
-		expect(getAvailableModes(undefined, ["auto"])).toEqual([])
+	it("offers AI-AUTO on the free trial", () => {
+		expect(getAvailableModes("free")).toEqual(["auto"])
+		expect(getAvailableModes(undefined, ["auto"])).toEqual(["auto"])
 	})
 
 	it("falls back to the plan entitlement when the server sends no modes", () => {

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -eu #x
 
-# This installs the cline-core app to the user's home directory,
+# This installs the VdevAI core app to the user's home directory,
 # and starts the service.
 
 if [[ "${1:-}" == "-h" ]]; then
     ./scripts/test-hostbridge-server.ts &
 fi
 
-CORE_DIR=~/.cline/core
+CORE_DIR=~/.vdevai/core
 INSTALL_DIR=$CORE_DIR/dev-instance/
-LOG_FILE=~/.cline/cline-core-service.log
+LOG_FILE=~/.vdevai/vdevai-core-service.log
 
 ZIP_FILE=standalone.zip
 ZIP=dist-standalone/${ZIP_FILE}

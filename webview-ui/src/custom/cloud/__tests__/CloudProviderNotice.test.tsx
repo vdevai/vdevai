@@ -160,6 +160,57 @@ describe("CloudProviderNotice", () => {
 		expect(screen.queryByText("Use VdevAI Cloud")).not.toBeInTheDocument()
 	})
 
+	it("shows the active trial and links to the plan page instead of a dead CTA", () => {
+		const cloud = cloudState({
+			status: "trial-active",
+			plan: "free",
+			isCloudSelected: true,
+			selectedProvider: "vdevai-cloud",
+			selectedProviderLabel: "VdevAI Cloud (paid plans)",
+			trial: {
+				enabled: true,
+				claimed: true,
+				grantedCredits: 10,
+				remainingCredits: 10,
+				dailyRemainingUsd: 0.03,
+				contextCapTokens: 64_000,
+			},
+		})
+
+		render(<CloudProviderNotice cloud={cloud} />)
+
+		expect(screen.getByText("Free trial active — 10 VdevAI Credits")).toBeInTheDocument()
+		expect(screen.getByText(/10 of 10 credits left/i)).toBeInTheDocument()
+		// Cloud is already selected here, so offering "Use VdevAI Cloud" was a no-op.
+		expect(screen.queryByText("Use VdevAI Cloud")).not.toBeInTheDocument()
+		fireEvent.click(screen.getByText("Open Plan & Usage"))
+		expect(cloud.openCloudSettings).toHaveBeenCalledTimes(1)
+	})
+
+	it("surfaces why a trial claim was refused", () => {
+		const cloud = cloudState({
+			status: "trial-available",
+			plan: "free",
+			isCloudSelected: true,
+			selectedProvider: "vdevai-cloud",
+			error: "Free trial credits need a GitHub account at least 30 days old.",
+			trial: {
+				enabled: true,
+				claimed: false,
+				grantedCredits: 0,
+				remainingCredits: 0,
+				dailyRemainingUsd: 0,
+				contextCapTokens: 64_000,
+			},
+		})
+
+		render(<CloudProviderNotice cloud={cloud} />)
+
+		expect(screen.getByTestId("cloud-provider-trial-available")).toBeInTheDocument()
+		// The refusal reason is shown verbatim (the body copy also mentions the age rule).
+		expect(screen.getAllByText(/at least 30 days old/i).length).toBeGreaterThan(0)
+	})
+
 	it("asks a Free user to upgrade when VdevAI Cloud is the selected provider", () => {
 		const cloud = cloudState({
 			status: "cloud-needs-upgrade",

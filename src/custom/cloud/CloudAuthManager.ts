@@ -20,6 +20,7 @@ import {
 	type CloudTrialView,
 	type CloudUsageView,
 	type DeviceChallengeView,
+	describeTrialRefusal,
 	normalizeCloudPlanId,
 	PLAN_CONTEXT_CAPS,
 } from "./cloudApi"
@@ -73,6 +74,12 @@ export class CloudAuthManager {
 	private lastModelsFetchAt = 0
 	private pendingLogin?: DeviceChallengeView
 	private lastError?: string
+	/**
+	 * Why the one-time trial grant was refused. Kept separate from `lastError`
+	 * because a successful `/v1/me` refresh would otherwise clear it, leaving the
+	 * user with a silent 0-credit balance and no explanation.
+	 */
+	private claimError?: string
 	private lastStateFetchAt = 0
 
 	private constructor(private readonly context: vscode.ExtensionContext) {
@@ -227,10 +234,12 @@ export class CloudAuthManager {
 		}
 		try {
 			const token = await this.getAccessToken()
-			await this.api.claimTrial(token, this.deviceId)
+			const result = await this.api.claimTrial(token, this.deviceId)
+			// A granted (or previously granted) trial clears any earlier refusal.
+			this.claimError = result.granted || result.alreadyClaimed ? undefined : describeTrialRefusal(result.reason)
 			this.lastError = undefined
 		} catch (error) {
-			this.lastError = error instanceof Error ? error.message : String(error)
+			this.claimError = error instanceof Error ? error.message : String(error)
 		}
 		return this.getState({ force: true })
 	}
@@ -264,6 +273,22 @@ export class CloudAuthManager {
 		this.accessToken = undefined
 		this.accessExpiresAt = 0
 		return this.getAccessToken()
+	}
+
+	/**
+	 * Re-reads the account when the user comes back to the editor — the natural
+	 * moment after a browser checkout. Throttled so toggling windows cannot spam
+	 * `/v1/me`. Returns true when a refresh actually ran.
+	 */
+	public async refreshIfStale(maxAgeMs = 20_000): Promise<boolean> {
+		if (!(this.refreshToken || this.accessToken)) {
+			return false
+		}
+		if (Date.now() - this.lastStateFetchAt < maxAgeMs) {
+			return false
+		}
+		await this.getState({ force: true })
+		return true
 	}
 
 	public async signOut(): Promise<CloudStateView> {
@@ -350,7 +375,7 @@ export class CloudAuthManager {
 			trial: this.trial,
 			manualModel: this.getManualModel(),
 			manualModels: this.manualModels,
-			error: this.lastError,
+			error: this.claimError ?? this.lastError,
 			login: this.pendingLogin,
 		}
 	}
@@ -388,6 +413,7 @@ export class CloudAuthManager {
 		this.manualModels = []
 		this.lastModelsFetchAt = 0
 		this.lastStateFetchAt = 0
+		this.claimError = undefined
 		this.clearManualModel()
 		try {
 			await this.context.secrets.delete(CLOUD.refreshSecretKey)

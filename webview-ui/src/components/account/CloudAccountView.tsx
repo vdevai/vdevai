@@ -6,6 +6,8 @@
 import { CreditCardIcon, ExternalLinkIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react"
 import { UI_BRAND } from "@/custom/brand"
 import { creditsForTopupUsd, creditsFromUsd, formatCredits } from "@/custom/cloud/credits"
+import { TrialUsageMeter } from "@/custom/cloud/TrialUsageMeter"
+import { summarizeTrial } from "@/custom/cloud/trial"
 import { useCloud } from "@/custom/cloud/useCloud"
 
 function formatDate(value: string | undefined): string {
@@ -38,8 +40,7 @@ function UsageRow({
 				<div className={`vd-account-usage-fill vd-account-usage-fill--${tone}`} style={{ width: `${percent}%` }} />
 			</div>
 			<div className="vd-account-usage-reset">
-				Resets {formatDate(window?.resetAt)} · {percent}% used · {window?.requests ?? 0} request
-				{(window?.requests ?? 0) === 1 ? "" : "s"}
+				Resets {formatDate(window?.resetAt)} · {percent}% used
 			</div>
 		</div>
 	)
@@ -48,6 +49,7 @@ function UsageRow({
 export const CloudAccountView = () => {
 	const { state, plans, busy, error, startLogin, signOut, createPortal, claimTrial } = useCloud()
 	const plan = plans.find((candidate) => candidate.id === state.plan)
+	const trial = summarizeTrial(state.usage)
 	const login = state.login
 	const initials = (state.name || state.email || "V")
 		.split(/[\s@.]+/)
@@ -79,7 +81,6 @@ export const CloudAccountView = () => {
 									{plan?.priceUsd ? ` · $${plan.priceUsd.toFixed(2)}/mo` : ""}
 								</span>
 							</div>
-							<div className="vd-account-sub">Prices exclude applicable VAT/sales tax.</div>
 							{state.plan !== "free" ? (
 								<div className="vd-account-sub">1,000 VdevAI Credits / month · 0–100% usage meter</div>
 							) : null}
@@ -102,8 +103,28 @@ export const CloudAccountView = () => {
 									</div>
 									<span className="vd-account-healthy">Active</span>
 								</div>
-								<UsageRow label="5-hour sprint" tone="indigo" window={state.usage?.fiveHour} />
-								<UsageRow label="This month" tone="sky" window={state.usage?.monthly} />
+								{state.plan === "free" ? (
+									trial ? (
+										<>
+											<TrialUsageMeter trial={trial} />
+											{trial.claimed && trial.remaining <= 0 ? (
+												<div className="vd-account-usage-reset" data-testid="trial-used-up">
+													All {trial.granted} free credits are used up. Upgrade to Pro to keep using
+													AI-AUTO/DEEP, or switch back to your own keys.
+												</div>
+											) : null}
+										</>
+									) : (
+										<div className="vd-account-usage-reset">
+											No free trial credits on this account. Your own keys keep working either way.
+										</div>
+									)
+								) : (
+									<>
+										<UsageRow label="5-hour sprint" tone="indigo" window={state.usage?.fiveHour} />
+										<UsageRow label="This month" tone="sky" window={state.usage?.monthly} />
+									</>
+								)}
 								{state.plan !== "free" ? (
 									<div className="vd-account-usage-reset">
 										VdevAI Credits balance: {formatCredits(creditsForTopupUsd(state.usage?.topupBalanceUsd))}{" "}
@@ -112,24 +133,24 @@ export const CloudAccountView = () => {
 								) : null}
 							</section>
 
-							{state.plan === "free" && state.usage?.trialEnabled ? (
+							{state.plan === "free" && trial ? (
 								<section className="vd-account-card" data-testid="account-trial-card">
 									<div className="vd-account-card-head">
 										<div>
 											<h2>Free trial credits</h2>
 											<p>One-time · AI-AUTO · 64k context</p>
 										</div>
-										<span className="vd-account-healthy">{state.usage.trialRemainingCredits ?? 0} left</span>
+										<span className="vd-account-healthy">{trial.remaining} left</span>
 									</div>
 									<div className="vd-account-usage-reset">
-										{state.usage.trialClaimed
-											? `${state.usage.trialRemainingCredits ?? 0} / ${state.usage.trialGrantedCredits ?? 10} VdevAI Credits remaining — they never reset.`
+										{trial.claimed
+											? "Credits never reset · AI-AUTO only · 64k context."
 											: "Sign in with GitHub (30+ days old) to claim 10 free credits. Your own keys keep working either way."}
 									</div>
-									{(state.usage.trialDailyRemainingUsd ?? 1) <= 0 ? (
+									{trial.claimed && trial.dailyRemainingUsd <= 0 ? (
 										<div className="vd-account-usage-reset">Free pool busy · unlocks at 00:00 UTC.</div>
 									) : null}
-									{!state.usage.trialClaimed ? (
+									{!trial.claimed ? (
 										<div className="vd-account-actions">
 											<button
 												className="vd-account-btn vd-account-btn--primary"
@@ -223,7 +244,7 @@ export const CloudAccountView = () => {
 
 								<p className="vd-account-legal">
 									By continuing, you agree to the <a href="https://vdevai.com/terms">Terms of Service</a> and{" "}
-									<a href="https://vdevai.com/privacy">Privacy Policy</a>.
+									<a href="https://vdevai.com/privacy">Privacy Policy</a> and <a href="https://vdevai.com/refund">Refund Policy</a>.
 								</p>
 							</section>
 						</div>

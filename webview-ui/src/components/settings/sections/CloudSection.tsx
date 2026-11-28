@@ -13,8 +13,12 @@ import { normalizeApiConfiguration } from "@/components/settings/utils/providerU
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { UI_BRAND } from "@/custom/brand"
-import { addonCredits, creditsForTopupUsd, formatCredits } from "@/custom/cloud/credits"
+import { addonCredits, ADDON_PACKS, creditsForTopupUsd, formatCredits } from "@/custom/cloud/credits"
+import { FREE_FEATURES, PRO_FEATURES } from "@/custom/cloud/planCopy"
+import { FlavorBadge } from "@/custom/cloud/FlavorBadge"
 import { RoutingModeSelector } from "@/custom/cloud/RoutingModeSelector"
+import { TrialUsageMeter } from "@/custom/cloud/TrialUsageMeter"
+import { summarizeTrial } from "@/custom/cloud/trial"
 import { UsageMeter } from "@/custom/cloud/UsageMeter"
 import { getAvailableModes, useCloud } from "@/custom/cloud/useCloud"
 
@@ -36,12 +40,25 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 		setManualModel,
 		createCheckout,
 		createPortal,
+		claimTrial,
+		refresh,
 	} = useCloud()
 	const login = state.login
 	const plan = plans.find((candidate) => candidate.id === state.plan)
 	const availableModes = getAvailableModes(state.plan, plan?.modes)
+	const trial = summarizeTrial(state.usage)
+	const planFeatures = state.plan === "free" ? FREE_FEATURES : PRO_FEATURES
 	const { apiConfiguration, mode, navigateToSettings } = useExtensionState()
 	const [addonPack, setAddonPack] = useState(10)
+	const [refreshingPlan, setRefreshingPlan] = useState(false)
+	const refreshPlan = async () => {
+		setRefreshingPlan(true)
+		try {
+			await refresh()
+		} finally {
+			setRefreshingPlan(false)
+		}
+	}
 	const { selectedProvider } = normalizeApiConfiguration(apiConfiguration, mode)
 	const selectedProviderLabel =
 		PROVIDERS.list.find((provider) => provider.value === selectedProvider)?.label ?? selectedProvider
@@ -54,7 +71,10 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 				<div className="flex flex-col gap-4 px-1">
 					<div className="flex items-start justify-between gap-3">
 						<div>
-							<div className="font-medium">VdevAI Cloud</div>
+							<div className="font-medium">
+								VdevAI Cloud
+								<FlavorBadge />
+							</div>
 							<p className="text-xs text-description mt-1 mb-0">
 								Server-side AI-AUTO + DEEP routing, quotas and provider failover. The free BYOK/local plan is
 								unchanged.
@@ -151,16 +171,38 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 									{state.plan !== "free" ? (
 										<div className="text-description">1,000 VdevAI Credits / month</div>
 									) : null}
-									<div className="text-description">Prices exclude applicable VAT/sales tax.</div>
+								<ul className="mt-2 mb-0 list-disc pl-4 text-xs text-description">
+									{planFeatures.map((feature) => (<li key={feature}>{feature}</li>))}
+								</ul>
 								</div>
-								<button
-									className="vdev-secondary-btn px-3 py-1.5 text-xs font-semibold"
-									disabled={busy}
-									onClick={() => void signOut()}
-									type="button">
-									Sign out
-								</button>
+								<div className="flex items-center gap-2">
+									<button
+										className="vdev-secondary-btn px-3 py-1.5 text-xs font-semibold"
+										disabled={busy || refreshingPlan}
+										onClick={() => void refreshPlan()}
+										title="Re-read your plan from VdevAI Cloud (use this after paying in the browser)"
+										type="button">
+										{refreshingPlan ? "Refreshing…" : "Refresh plan"}
+									</button>
+									<button
+										className="vdev-secondary-btn px-3 py-1.5 text-xs font-semibold"
+										disabled={busy}
+										onClick={() => void signOut()}
+										type="button">
+										Sign out
+									</button>
+								</div>
 							</div>
+
+							{state.plan === "free" ? (
+								// Checkout completes in the browser and the plan is applied by
+								// the payment webhook, so a fresh upgrade can trail the redirect
+								// by a few seconds. Say that instead of silently looking Free.
+								<p className="m-0 text-[11px] text-description" data-testid="cloud-plan-sync-hint">
+									Paid in the browser and still see Free? Entitlements are applied by the payment webhook —
+									press <strong>Refresh plan</strong>, or reopen this tab in a few seconds.
+								</p>
+							) : null}
 
 							<VSCodeDivider />
 
@@ -168,6 +210,31 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 								<div className="font-medium text-sm">Usage</div>
 								<UsageMeter label="5-hour sprint" window={state.usage?.fiveHour} />
 								<UsageMeter label="This month" window={state.usage?.monthly} />
+								{trial && state.plan === "free" ? (
+									// Free only: on Pro the trial is a spent one-time grant, and a
+									// red 100%-used bar next to the monthly allowance reads as an
+									// error instead of history.
+									<div
+										className="rounded-md border border-border-panel px-3 py-2 text-xs"
+										data-testid="cloud-trial-card">
+										<TrialUsageMeter trial={trial} />
+										<p className="text-description mt-1 mb-0">
+											{`AI-AUTO only · ${(trial.contextCapTokens || 64_000).toLocaleString("en-US")} context · credits never reset. Pro adds 1,000 credits/month and DEEP.`}
+										</p>
+										{trial.claimed && trial.dailyRemainingUsd <= 0 ? (
+											<p className="m-0 mt-1 text-amber-500">
+												Today's shared free pool is full — credits unlock automatically at 00:00 UTC.
+											</p>
+										) : null}
+										{!trial.claimed ? (
+											<div className="mt-2">
+												<VSCodeButton disabled={busy} onClick={() => void claimTrial()}>
+													Claim 10 free credits
+												</VSCodeButton>
+											</div>
+										) : null}
+									</div>
+								) : null}
 								{state.plan !== "free" ? null : (
 									<div className="text-[11px] text-description">Add-ons require an active Pro plan.</div>
 								)}
@@ -190,29 +257,44 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 											aria-label="VdevAI Credits pack amount"
 											className="w-full accent-(--vscode-button-background)"
 											disabled={state.plan === "free"}
-											max={20}
-											min={5}
-											onChange={(event) => setAddonPack(Number(event.target.value))}
-											step={5}
+											max={ADDON_PACKS.length - 1}
+											min={0}
+											onChange={(event) => setAddonPack(ADDON_PACKS[Number(event.target.value)] ?? 10)}
+											step={1}
 											type="range"
-											value={addonPack}
+											value={Math.max(
+												0,
+												ADDON_PACKS.findIndex((usd) => usd === addonPack),
+											)}
 										/>
+										<div className="flex justify-between text-[10px] text-description">
+											{ADDON_PACKS.map((usd) => (
+												<span className={usd === addonPack ? "font-semibold text-foreground" : ""} key={usd}>
+													${usd}
+												</span>
+											))}
+										</div>
 									</div>
 									<a
-										className="mt-1 inline-block underline"
+										className="vdev-brand-btn mt-1 flex w-full px-3 py-2 text-xs font-semibold"
 										href={
 											state.plan === "free"
 												? `${UI_BRAND.cloudAppUrl}/plans`
 												: `${UI_BRAND.cloudAppUrl}/usage?pack=${addonPack}`
+										}
+										title={
+											state.plan === "free"
+												? "Credit packs require an active Pro plan"
+												: `Buy the $${addonPack} pack in the browser — checkout opens in your default browser`
 										}>
 										{state.plan === "free"
 											? "Choose Pro to buy credits"
-											: `Buy $${addonPack} pack · +${formatCredits(addonCredits(addonPack))} Credits`}
+											: `Buy $${addonPack} Pack (+${formatCredits(addonCredits(addonPack))} Credits)`}
 									</a>
 								</div>
 								<p className="text-xs text-description m-0">
-									If the cloud credits run out, your task continues on your free BYOK / Ollama rotation until
-									the sprint resets.
+									Once monthly and add-on credits are used, tasks seamlessly fall back to your free BYOK or
+									local Ollama models.
 								</p>
 							</div>
 

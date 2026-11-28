@@ -51,4 +51,28 @@ describe("RetryExhaustedOptions", () => {
 
 		expect(screen.queryByText("VdevAI Cloud plans")).not.toBeInTheDocument()
 	})
+
+	it("offers an upgrade (not another key) when the free credits are spent", () => {
+		// Regression: a Cloud quota failure used to suggest "Add another key",
+		// which is the wrong product: the user wanted managed routing.
+		cloudState("free")
+		render(
+			<RetryExhaustedOptions errorText="Your 10 free VdevAI Credits are used up. Upgrade to Pro ($7.99/mo for 1,000 VdevAI Credits + DEEP mode) or connect your own BYOK key." />,
+		)
+
+		expect(screen.queryByText("Add another key")).not.toBeInTheDocument()
+		expect(screen.getByTestId("retry-options-credits-exhausted")).toBeInTheDocument()
+		expect(screen.getByText("VdevAI Cloud plans").closest("a")).toHaveAttribute("href", "https://app.vdevai.com/plans")
+
+		fireEvent.click(screen.getByText("Change API provider"))
+		expect(navigateToSettings).toHaveBeenCalledWith("api-config")
+	})
+
+	it("keeps the key option for non-Cloud failures", () => {
+		cloudState("pro")
+		render(<RetryExhaustedOptions errorText="429 rate limit reached — try again later" />)
+
+		expect(screen.getByText("Add another key")).toBeInTheDocument()
+		expect(screen.queryByTestId("retry-options-credits-exhausted")).not.toBeInTheDocument()
+	})
 })

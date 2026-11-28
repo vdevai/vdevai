@@ -210,7 +210,7 @@ export const ConfigViewWrapper: React.FC<ConfigViewWrapperProps> = ({
 			let folderPath: string
 
 			if (isGlobal) {
-				// Global folders are in dataDir (e.g., ~/.cline/)
+				// Global folders are in dataDir (e.g., ~/.vdevai/)
 				const subFolder = folderType === "rules" ? "rules" : folderType
 				folderPath = path.join(dataDir, subFolder)
 			} else {
@@ -220,9 +220,9 @@ export const ConfigViewWrapper: React.FC<ConfigViewWrapperProps> = ({
 				if (!primaryWorkspace) {
 					return
 				}
-				// Local rules/workflows/hooks/skills are in .clinerules or .cline
+				// Local rules/workflows/hooks/skills are in .vdevairules or .cline
 				const subFolder = folderType === "rules" ? "rules" : folderType
-				folderPath = path.join(primaryWorkspace, ".clinerules", subFolder)
+				folderPath = path.join(primaryWorkspace, ".vdevairules", subFolder)
 			}
 
 			// Open folder using platform-specific command

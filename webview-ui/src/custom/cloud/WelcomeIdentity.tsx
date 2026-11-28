@@ -1,0 +1,59 @@
+/*
+ * Copyright 2026 VdevAI contributors
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ */
+
+/**
+ * First name for the welcome line, falling back to the email local-part so a
+ * GitHub profile without a display name still greets the user by identity.
+ */
+export function welcomeDisplayName(name?: string, email?: string): string | undefined {
+	const trimmed = (name ?? "").trim()
+	if (trimmed) {
+		return trimmed.split(/\s+/)[0]
+	}
+	const local = (email ?? "").trim().split("@")[0]
+	return local || undefined
+}
+
+interface WelcomeIdentityProps {
+	signedIn: boolean
+	name?: string
+	email?: string
+	/** Human plan label, e.g. "Free" or "Pro". */
+	plan?: string
+}
+
+/**
+ * Home-page identity line.
+ *
+ * The empty chat used to give no signal about the cloud session at all, so users
+ * could not tell whether they were signed in. This always answers that question:
+ * a greeting with the account identity when signed in, and an explicit
+ * "not signed in" hint otherwise (the key pool keeps working either way).
+ */
+export const WelcomeIdentity = ({ signedIn, name, email, plan }: WelcomeIdentityProps) => {
+	if (!signedIn) {
+		return (
+			<div className="vd-welcome-identity" data-testid="welcome-identity-signed-out">
+				<span className="vd-welcome-identity-dot" data-tone="off" />
+				<span className="vd-welcome-identity-title">Not signed in</span>
+				<span className="vd-welcome-identity-sub">VdevAI Key Rotation keeps working with your own API keys.</span>
+			</div>
+		)
+	}
+
+	const display = welcomeDisplayName(name, email)
+	return (
+		<div className="vd-welcome-identity" data-testid="welcome-identity">
+			<span className="vd-welcome-identity-dot" data-tone="on" />
+			<span className="vd-welcome-identity-title">
+				Welcome{display ? `, ${display}` : " back"}
+				{plan ? <span className="vd-welcome-identity-plan">{plan}</span> : null}
+			</span>
+			{email ? <span className="vd-welcome-identity-sub">Signed in as {email}</span> : null}
+		</div>
+	)
+}
+
+export default WelcomeIdentity

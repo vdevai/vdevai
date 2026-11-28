@@ -9,8 +9,8 @@ import {
 	MAX_UNRETRIEVED_LINES,
 	PROCESS_HOT_TIMEOUT_COMPILING,
 	PROCESS_HOT_TIMEOUT_NORMAL,
-	TRUNCATE_KEEP_LINES,
 } from "@/integrations/terminal/constants"
+import { processOutputLines } from "@/integrations/terminal/processOutput"
 import type { ITerminalProcess, TerminalCompletionDetails, TerminalProcessEvents } from "@/integrations/terminal/types"
 import { Logger } from "@/shared/services/Logger"
 
@@ -307,16 +307,11 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 		const unretrieved = this.fullOutput.slice(this.lastRetrievedIndex)
 		this.lastRetrievedIndex = this.fullOutput.length
 
-		// Truncate if too many lines to prevent context overflow
+		// Bound the output by lines *and* bytes: a single minified line can be
+		// hundreds of KB, and this text lands in environment_details on every
+		// request.
 		const lines = unretrieved.split("\n")
-		if (lines.length > MAX_UNRETRIEVED_LINES) {
-			const first = lines.slice(0, TRUNCATE_KEEP_LINES)
-			const last = lines.slice(-TRUNCATE_KEEP_LINES)
-			const skipped = lines.length - first.length - last.length
-			return this.removeLastLineArtifacts([...first, `\n... (${skipped} lines truncated) ...\n`, ...last].join("\n"))
-		}
-
-		return this.removeLastLineArtifacts(unretrieved)
+		return this.removeLastLineArtifacts(processOutputLines(lines, MAX_UNRETRIEVED_LINES))
 	}
 
 	getCompletionDetails(): TerminalCompletionDetails {

@@ -91,7 +91,10 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 		if (lastRawMessage?.type === "say" && lastRawMessage.say === "api_req_started") {
 			try {
 				const info = JSON.parse(lastRawMessage.text || "{}")
-				if (info.cancelReason === "user_cancelled") {
+				// A failed request is finished: `cost` is never written on the error
+				// path, so the loader used to stay pinned ("VdevAI is on it · 200s")
+				// long after the error row appeared.
+				if (info.cancelReason === "user_cancelled" || info.streamingFailedMessage || info.cancelReason) {
 					return false
 				}
 			} catch {
@@ -130,6 +133,11 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 		if (lastMsg.say === "api_req_started") {
 			try {
 				const info = JSON.parse(lastMsg.text || "{}")
+				// Failed or cancelled requests are not "in progress" even though
+				// `cost` is absent (it is only written when usage is recorded).
+				if (info.streamingFailedMessage || info.cancelReason) {
+					return false
+				}
 				// Still in progress (no cost) and nothing has streamed after it yet
 				return info.cost == null
 			} catch {

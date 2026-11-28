@@ -18,6 +18,18 @@ import { ToolResultUtils } from "../utils/ToolResultUtils"
 // Default timeout for commands in yolo mode and background exec mode
 const DEFAULT_COMMAND_TIMEOUT_SECONDS = 30
 const LONG_RUNNING_COMMAND_TIMEOUT_SECONDS = 300
+/**
+ * Grace period for the `attempt_completion` demo command.
+ *
+ * The completion command runs *after* the result is already shown. Waiting for
+ * it to exit (the previous `undefined` timeout) blocked the completion ask
+ * forever whenever it was a server (`npm run dev`): the chat showed
+ * "Task Completed" *and* "VdevAI is ready to run this command" with a running
+ * terminal, and the task never reached its final ask. Timing out means
+ * "proceed while running": the command keeps running in the terminal while the
+ * task moves on.
+ */
+const COMPLETION_COMMAND_GRACE_SECONDS = 10
 
 const LONG_RUNNING_COMMAND_PATTERNS: RegExp[] = [
 	/\b(npm|pnpm|yarn|bun)\s+(install|ci|build|test)\b/i,
@@ -53,6 +65,17 @@ export function resolveCommandTimeoutSeconds(
 	}
 
 	return isLikelyLongRunningCommand(command) ? LONG_RUNNING_COMMAND_TIMEOUT_SECONDS : DEFAULT_COMMAND_TIMEOUT_SECONDS
+}
+
+/**
+ * Wait budget for the optional `command` attached to `attempt_completion`.
+ *
+ * Always bounded: builds/tests keep their long budget (their output is the
+ * point), while servers and one-shot commands get a short grace so the final
+ * completion ask is never blocked by a process that never exits.
+ */
+export function resolveCompletionCommandTimeoutSeconds(command: string): number {
+	return isLikelyLongRunningCommand(command) ? LONG_RUNNING_COMMAND_TIMEOUT_SECONDS : COMPLETION_COMMAND_GRACE_SECONDS
 }
 
 export class ExecuteCommandToolHandler implements IFullyManagedTool {

@@ -38,18 +38,29 @@ export const CompletionOutputRow = memo(
 	}: CompletionOutputRowProps) => {
 		return (
 			<div>
-				<div className="rounded-sm border border-success/20 overflow-visible bg-success/10 p-2 pt-3">
-					{/* Title */}
-					<div className={cn(headClassNames, "justify-between px-1")}>
-						<div className="flex gap-2 items-center">
-							<CheckIcon className="size-3 text-success" />
-							<span className="text-success font-bold">Task Completed</span>
+				<div
+					className="overflow-hidden rounded-xl border border-(--vscode-panel-border) bg-(--vscode-editorWidget-background)"
+					style={{ borderTop: "3px solid var(--vscode-charts-green, #10b981)" }}>
+					{/* Header — emerald accent so a finished task reads as "done" at a glance */}
+					<div
+						className={cn(
+							headClassNames,
+							"flex items-center justify-between gap-2 border-b border-(--vscode-panel-border) bg-emerald-500/10 px-3 py-2",
+						)}>
+						<div className="flex min-w-0 items-center gap-2">
+							<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-emerald-500 text-white">
+								<CheckIcon className="size-3" />
+							</span>
+							<span className="truncate text-[13px] font-bold text-emerald-600">Task Completed</span>
+							<span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-600">
+								DONE
+							</span>
 						</div>
-						<CopyButton className="text-success" textToCopy={text} />
+						<CopyButton className="text-emerald-600" textToCopy={text} />
 					</div>
 					{/* Content */}
-					<div className="w-full relative border-t-1 border-description/20 rounded-b-sm">
-						<div className="completion-output-content p-2 pt-3 w-full [&_hr]:opacity-20 [&_p:last-child]:mb-0 rounded-sm">
+					<div className="w-full">
+						<div className="completion-output-content p-3 text-[12.5px] [&_hr]:opacity-20 [&_p:last-child]:mb-0">
 							<MarkdownRow markdown={text} />
 							{quoteButtonState.visible && (
 								<QuoteButton left={quoteButtonState.left} onClick={handleQuoteClick} top={quoteButtonState.top} />
@@ -89,7 +100,7 @@ const CompletionOutputActionRow = memo(
 		messageTs: number
 	}) => {
 		return (
-			<div style={{ paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+			<div style={{ paddingTop: 10, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
 				<SuccessButton
 					disabled={seeNewChangesDisabled}
 					onClick={() => {

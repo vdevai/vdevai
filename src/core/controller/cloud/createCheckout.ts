@@ -3,6 +3,7 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
+import { BUILD_FLAVOR, checkCheckoutMode } from "@shared/build/flavor"
 import { String as ProtoString, type StringRequest } from "@shared/proto/cline/common"
 import * as vscode from "vscode"
 import { CloudAuthManager } from "@/custom/cloud/CloudAuthManager"
@@ -25,6 +26,14 @@ export async function createCheckout(_c: Controller, r: StringRequest): Promise<
 	if (!checkoutUrl) {
 		throw new Error("The payment provider did not return a checkout URL")
 	}
+
+	// Catch an environment mismatch before the browser opens: a test-mode
+	// checkout on a production build takes no money and never activates a plan.
+	const modeCheck = checkCheckoutMode(checkoutUrl, BUILD_FLAVOR)
+	if (modeCheck.level === "warn") {
+		void vscode.window.showWarningMessage(`VdevAI: ${modeCheck.message}`)
+	}
+
 	await vscode.env.openExternal(vscode.Uri.parse(checkoutUrl))
 	return ProtoString.create({ value: checkoutUrl })
 }

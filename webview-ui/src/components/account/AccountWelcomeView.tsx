@@ -19,7 +19,7 @@ export const AccountWelcomeView = () => (
 
 		<p className="text-(--vscode-descriptionForeground) text-xs text-center m-0">
 			By continuing, you agree to the <VSCodeLink href="https://vdevai.com/terms">Terms of Service</VSCodeLink> and{" "}
-			<VSCodeLink href="https://vdevai.com/privacy">Privacy Policy.</VSCodeLink>
+			<VSCodeLink href="https://vdevai.com/privacy">Privacy Policy</VSCodeLink> and <VSCodeLink href="https://vdevai.com/refund">Refund Policy</VSCodeLink>.
 		</p>
 	</div>
 )

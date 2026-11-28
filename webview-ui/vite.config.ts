@@ -116,6 +116,9 @@ export default defineConfig({
 	},
 	define: {
 		__PLATFORM__: JSON.stringify(platform),
+		// Mirrors esbuild.mjs: the extension and the webview must agree on the
+		// flavor, otherwise the DEV badge and the API base URL disagree.
+		__VDEVAI_FLAVOR__: JSON.stringify(process?.env?.VDEVAI_FLAVOR === "dev" ? "dev" : "prod"),
 		process: JSON.stringify({
 			platform: JSON.stringify(process?.platform),
 			env: {

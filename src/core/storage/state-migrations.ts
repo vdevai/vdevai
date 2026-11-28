@@ -151,7 +151,7 @@ export async function migrateCustomInstructionsToGlobalRules(context: vscode.Ext
 		if (customInstructions?.trim()) {
 			Logger.log("Migrating custom instructions to global VdevAI rules...")
 
-			// Create global .clinerules directory if it doesn't exist
+			// Create global .vdevairules directory if it doesn't exist
 			const globalRulesDir = await ensureRulesDirectoryExists()
 
 			// Use a fixed filename for custom instructions

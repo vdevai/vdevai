@@ -391,6 +391,10 @@ export function isTextMessagePendingToolCall(textTs: number, allMessages: ClineM
 		if (msg.say === "api_req_started" && msg.text) {
 			try {
 				const info = JSON.parse(msg.text)
+				// A failed/cancelled request is finished even though `cost` is unset.
+				if (info.streamingFailedMessage || info.cancelReason) {
+					return false
+				}
 				// If no cost, the request is still in progress
 				return info.cost == null
 			} catch {

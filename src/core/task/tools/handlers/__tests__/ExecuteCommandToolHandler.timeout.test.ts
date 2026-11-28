@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, it } from "mocha"
-import { isLikelyLongRunningCommand, resolveCommandTimeoutSeconds } from "../ExecuteCommandToolHandler"
+import {
+	isLikelyLongRunningCommand,
+	resolveCommandTimeoutSeconds,
+	resolveCompletionCommandTimeoutSeconds,
+} from "../ExecuteCommandToolHandler"
 
 describe("ExecuteCommandToolHandler timeout policy", () => {
 	it("returns undefined when managed timeout is disabled", () => {
@@ -27,5 +31,26 @@ describe("ExecuteCommandToolHandler timeout policy", () => {
 		assert.equal(isLikelyLongRunningCommand("cargo build --release"), true)
 		assert.equal(isLikelyLongRunningCommand("docker build ."), true)
 		assert.equal(isLikelyLongRunningCommand("pytest -q"), true)
+	})
+})
+
+describe("attempt_completion command wait budget", () => {
+	// Regression: the completion command used to be awaited with no timeout, so a
+	// dev server (`npm run dev`) blocked the final completion ask forever and the
+	// chat showed "Task Completed" together with "ready to run this command".
+	it("never waits unbounded for a server-style command", () => {
+		const timeout = resolveCompletionCommandTimeoutSeconds("npm run dev")
+		assert.equal(typeof timeout, "number")
+		assert.ok(timeout > 0 && timeout <= 30, `expected a short grace period, got ${timeout}`)
+	})
+
+	it("gives builds and tests their long budget (their output is the point)", () => {
+		assert.equal(resolveCompletionCommandTimeoutSeconds("npm run build"), 300)
+		assert.equal(resolveCompletionCommandTimeoutSeconds("pytest -q"), 300)
+	})
+
+	it("bounds one-shot demo commands to the short grace period", () => {
+		assert.equal(resolveCompletionCommandTimeoutSeconds("open http://localhost:3001"), 10)
+		assert.equal(resolveCompletionCommandTimeoutSeconds("ls -la"), 10)
 	})
 })

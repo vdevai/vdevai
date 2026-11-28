@@ -12,7 +12,12 @@
 
 import type * as acp from "@agentclientprotocol/sdk"
 import type { TerminalHandle } from "@agentclientprotocol/sdk"
-import { DEFAULT_TERMINAL_OUTPUT_LINE_LIMIT, PROCESS_HOT_TIMEOUT_NORMAL } from "@integrations/terminal/constants"
+import {
+	DEFAULT_TERMINAL_OUTPUT_LINE_LIMIT,
+	MAX_UNRETRIEVED_LINES,
+	PROCESS_HOT_TIMEOUT_NORMAL,
+} from "@integrations/terminal/constants"
+import { processOutputLines } from "@integrations/terminal/processOutput"
 import type {
 	ITerminal,
 	ITerminalManager,
@@ -165,7 +170,7 @@ class AcpTerminalProcess extends EventEmitter<TerminalProcessEvents> implements 
 	getUnretrievedOutput(): string {
 		const output = this._unretrievedOutput
 		this._unretrievedOutput = ""
-		return output
+		return processOutputLines(output.split("\n"), MAX_UNRETRIEVED_LINES)
 	}
 
 	async terminate(): Promise<void> {
@@ -677,15 +682,7 @@ export class AcpTerminalManager implements ITerminalManager {
 	 * @returns Processed output string
 	 */
 	processOutput(outputLines: string[], overrideLimit?: number): string {
-		const limit = overrideLimit !== undefined ? overrideLimit : this.terminalOutputLineLimit
-
-		if (outputLines.length > limit) {
-			const halfLimit = Math.floor(limit / 2)
-			const start = outputLines.slice(0, halfLimit)
-			const end = outputLines.slice(outputLines.length - halfLimit)
-			return `${start.join("\n")}\n... (output truncated) ...\n${end.join("\n")}`.trim()
-		}
-		return outputLines.join("\n").trim()
+		return processOutputLines(outputLines, overrideLimit ?? this.terminalOutputLineLimit)
 	}
 
 	// =========================================================================

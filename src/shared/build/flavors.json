@@ -1,0 +1,10 @@
+{
+	"dev": {
+		"cloudBaseUrl": "http://localhost:8787",
+		"cloudAppUrl": "http://localhost:5173"
+	},
+	"prod": {
+		"cloudBaseUrl": "https://api.vdevai.com",
+		"cloudAppUrl": "https://app.vdevai.com"
+	}
+}

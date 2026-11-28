@@ -548,7 +548,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, mode, isStrea
 			<Box flexDirection="column" marginBottom={1} width="100%">
 				<DotRow color="red">
 					<Text color="red" wrap="wrap">
-						Cline tried to access <Text bold>{text}</Text> which is blocked by the .clineignore file.
+						Cline tried to access <Text bold>{text}</Text> which is blocked by the .vdevaiignore file.
 					</Text>
 				</DotRow>
 			</Box>

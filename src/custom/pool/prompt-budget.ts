@@ -12,7 +12,7 @@
  * back to truncating the tail when that is not enough.
  *
  * Never dropped: TOOL_USE (tool contract), EDITING_FILES (edit rules),
- * SYSTEM_INFO (OS/cwd), USER_INSTRUCTIONS (AGENTS.md/.clinerules).
+ * SYSTEM_INFO (OS/cwd), USER_INSTRUCTIONS (AGENTS.md/.vdevairules).
  */
 
 export const TRIM_MARKER =

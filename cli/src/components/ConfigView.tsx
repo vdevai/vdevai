@@ -485,7 +485,7 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
 					return (
 						<Box>
 							<Text color="gray">
-								No rules configured. Add .clinerules files to your workspace or global config.
+								No rules configured. Add .vdevairules files to your workspace or global config.
 							</Text>
 						</Box>
 					)

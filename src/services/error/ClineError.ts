@@ -153,8 +153,11 @@ export class ClineError extends Error {
 			return ClineErrorType.SpendLimit
 		}
 
-		// Check auth errors
-		const isAuthStatus = status !== undefined && status > 400 && status < 429
+		// Check auth errors. 402 (payment required), 404 (retired model), 413
+		// (payload too large) and 422 (validation) live in the same numeric range
+		// but are *not* credential failures; treating them as auth suppressed the
+		// recovery card and blocked the upgrade path for spent Cloud credits.
+		const isAuthStatus = status === 401 || status === 403 || status === 407
 		if (code === "ERR_BAD_REQUEST" || err instanceof AuthInvalidTokenError || isAuthStatus) {
 			return ClineErrorType.Auth
 		}

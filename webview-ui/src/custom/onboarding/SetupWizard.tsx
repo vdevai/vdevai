@@ -4,14 +4,15 @@
  */
 
 import { BooleanRequest } from "@shared/proto/cline/common"
-import { ArrowRightIcon, CheckCircle2Icon, MonitorIcon, RefreshCwIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { ArrowRightIcon, CheckCircle2Icon, CloudIcon, MonitorIcon, RefreshCwIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import { updateSetting } from "@/components/settings/utils/settingsHandlers"
 import { useApiConfigurationHandlers } from "@/components/settings/utils/useApiConfigurationHandlers"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { getProviderPreset, PROVIDER_PRESETS, UI_BRAND } from "@/custom/brand"
 import { VdevHeroCard } from "@/custom/brand/VdevHeroCard"
+import { summarizeTrial } from "@/custom/cloud/trial"
 import { useCloud } from "@/custom/cloud/useCloud"
 import { useOmniRoute } from "@/custom/omniroute/useOmniRoute"
 import { KeyRotationBoard } from "@/custom/onboarding/KeyRotationBoard"
@@ -54,6 +55,16 @@ export const SetupWizard = () => {
 	useEffect(() => {
 		if (step > 0) void refresh()
 	}, [step, refresh])
+
+	// First run with no keys of their own: signing in with GitHub gives hosted
+	// AI-AUTO on the 10 free credits, so make Cloud the active provider once.
+	const trial = summarizeTrial(cloud.state.usage)
+	const autoSelectedCloud = useRef(false)
+	useEffect(() => {
+		if (!cloud.state.signedIn || keys.length > 0 || autoSelectedCloud.current) return
+		autoSelectedCloud.current = true
+		handleFieldsChange({ planModeApiProvider: "vdevai-cloud", actModeApiProvider: "vdevai-cloud" })
+	}, [cloud.state.signedIn, keys.length, handleFieldsChange])
 
 	useEffect(() => {
 		if (apiConfiguration?.ollamaBaseUrl) setOllamaUrl(apiConfiguration.ollamaBaseUrl)
@@ -123,9 +134,9 @@ export const SetupWizard = () => {
 									<RefreshCwIcon className="size-3.5" />
 								</span>
 								<div>
-									<h3>Unlimited Free AI Key Rotation</h3>
+									<h3>Automatic multi-key rotation</h3>
 									<p>
-										Chain unlimited free keys (Groq, Gemini, GitHub Models, OpenRouter, DeepSeek, OpenAI
+										Chain 40+ providers including Groq, Gemini, OpenRouter, DeepSeek, Bedrock, Vertex, Copilot, Claude Code and ChatGPT
 										etc.). VdevAI auto-hops to the next key the instant one hits a rate limit.
 									</p>
 								</div>
@@ -138,7 +149,7 @@ export const SetupWizard = () => {
 									<MonitorIcon className="size-3.5" />
 								</span>
 								<div>
-									<h3>Local Ollama &amp; Offline Ready</h3>
+									<h3>Ollama, LM Studio &amp; 40+ providers</h3>
 									<p>
 										Run fully offline with local Ollama models, or keep one as a private fallback. Nothing
 										leaves your machine.
@@ -202,7 +213,7 @@ export const SetupWizard = () => {
 										<h3>Try hosted AI-AUTO free — 10 VdevAI Credits</h3>
 										<p>
 											Sign in with a GitHub account that is at least 30 days old to unlock{" "}
-											<strong>10 one-time VdevAI Credits</strong> (AUTO only, 64k context). Or skip and keep
+											<strong>10 one-time VdevAI Credits</strong> (AI-AUTO). Or skip and keep
 											using your own keys.
 										</p>
 									</div>
@@ -280,6 +291,63 @@ export const SetupWizard = () => {
 								<p>Combine free cloud keys with local Ollama so your agent never stalls.</p>
 							</div>
 							<span className="vd-onb-step-count">Step 2 of 3</span>
+						</div>
+
+						{/* No keys yet → hosted free credits (first-run shortcut) */}
+						<div className="vd-onb-card vd-onb-cloud" data-testid="onb-cloud-credits">
+							{cloud.state.signedIn ? (
+								<div className="vd-onb-feature">
+									<span className="vd-onb-feature-icon">
+										<CheckCircle2Icon className="size-3.5" />
+									</span>
+									<div>
+										<h3>VdevAI Cloud is ready</h3>
+										<p>
+											Signed in as {cloud.state.email ?? "your account"}
+											{trial ? ` · ${trial.remaining} of ${trial.granted} free credits left` : ""} · AI-AUTO
+											runs on our side, no API keys needed.
+										</p>
+									</div>
+								</div>
+							) : (
+								<>
+									<div className="vd-onb-feature">
+										<span className="vd-onb-feature-icon">
+											<CloudIcon className="size-3.5" />
+										</span>
+										<div>
+											<h3>No API keys yet? Get 10 free credits</h3>
+											<p>
+												Sign in with GitHub and VdevAI Cloud runs AI-AUTO for you — no keys, no card, 64k
+												context. The 10 credits are one-time; add your own keys later whenever you like.
+											</p>
+										</div>
+									</div>
+									{cloud.state.login ? (
+										<p className="vd-onb-caption">
+											Enter code <strong>{cloud.state.login.userCode}</strong> at{" "}
+											<a
+												href={
+													cloud.state.login.verificationUriComplete || cloud.state.login.verificationUri
+												}
+												rel="noreferrer"
+												target="_blank">
+												{cloud.state.login.verificationUri}
+											</a>{" "}
+											— this step finishes automatically.
+										</p>
+									) : (
+										<button
+											className="vd-onb-primary"
+											disabled={cloud.busy}
+											onClick={() => void cloud.startLogin()}
+											type="button">
+											{cloud.busy ? "Waiting for GitHub…" : "Sign in with GitHub · get 10 credits"}
+										</button>
+									)}
+									{cloud.error ? <p className="vd-onb-caption">{cloud.error}</p> : null}
+								</>
+							)}
 						</div>
 
 						<div className="vd-onb-card">

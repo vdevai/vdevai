@@ -16,7 +16,7 @@ import type { ClineStorageMessage } from "@/shared/messages/content"
 import { Logger } from "@/shared/services/Logger"
 import type { ClineTool } from "@/shared/tools"
 import { defaultToolModel, getProvider, invalidateModelCache, recordTpmFromError, resolveModelId, tpmFor } from "./capabilities"
-import { classifyProviderError, shouldRotate } from "./error-classify"
+import { classifyProviderError, shouldRotateSlot } from "./error-classify"
 import { estimateTokens, shrinkPrompt } from "./prompt-budget"
 
 interface Slot {
@@ -28,11 +28,11 @@ interface Slot {
 }
 
 /** Errors safe to retry on the next key. */
-function isRetryable(error: unknown): boolean {
+function isRetryable(error: unknown, othersRemain: boolean): boolean {
 	const message = error instanceof Error ? error.message : String(error)
 	const status = (error as { status?: number })?.status
 	// Single source of truth (unit-tested against real provider bodies).
-	return shouldRotate(classifyProviderError({ status, message }))
+	return shouldRotateSlot(classifyProviderError({ status, message }), othersRemain)
 }
 
 /**
@@ -138,7 +138,12 @@ export class FailoverHandler implements ApiHandler {
 		// 413 is about THIS request's size (free-tier TPM), not a spent key: don't
 		// bench the key, just move on to the next slot. 429 is genuine exhaustion.
 		if (status === 413) return
-		const ms = status === 429 ? POOL.defaultCooldownMs : POOL.transientCooldownMs
+		const ms =
+			status === 401 || status === 403
+				? POOL.authCooldownMs
+				: status === 429
+					? POOL.defaultCooldownMs
+					: POOL.transientCooldownMs
 		this.cooldowns.set(`${slot.provider}:${slot.label}`, Date.now() + ms)
 	}
 
@@ -192,7 +197,11 @@ export class FailoverHandler implements ApiHandler {
 		)
 
 		this.trace = []
-		for (const slot of candidates) {
+		for (let index = 0; index < candidates.length; index++) {
+			const slot = candidates[index]
+			// Is there another key left after this one? Auth (dead/expired key)
+			// failures only rotate while that is true.
+			const othersRemain = index < candidates.length - 1
 			if (Date.now() > deadline) break
 			// Self-heal retired model ids: ask the provider what it serves today.
 			// Custom endpoints have no reliable catalogue — trust the stored model.
@@ -334,7 +343,7 @@ export class FailoverHandler implements ApiHandler {
 				if (started) {
 					throw error
 				}
-				if (!watchdogFired && !isRetryable(error)) {
+				if (!watchdogFired && !isRetryable(error, othersRemain)) {
 					throw error
 				}
 				// Learn the real cap from the provider's own numbers and retry this
@@ -402,8 +411,10 @@ export class FailoverHandler implements ApiHandler {
 				)
 				this.coolDown(slot, error)
 				lastError = error
-				// Tell the UI which slot failed and where we're heading next.
-				const next = candidates[candidates.indexOf(slot) + 1] ?? candidates[0]
+				// Tell the UI which slot failed and where we're heading next. On the
+				// last key there is no next slot — don't claim a switch that never
+				// happens (the turn ends with the real error instead).
+				const next = othersRemain ? (candidates[index + 1] ?? candidates[0]) : undefined
 				const reason = watchdogFired
 					? "no response in 45s"
 					: (error as { status?: number })?.status

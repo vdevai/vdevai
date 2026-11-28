@@ -13,6 +13,8 @@ declare global {
 		__VD_VIEW__?: string
 		/** Initial settings tab requested by the sidebar (for example "api-config"). */
 		__VD_SETTINGS_TARGET__?: string
+		/** True when the chat is maximized in an editor panel, so the sidebar renders a card instead. */
+		__VD_CHAT_PANEL_OPEN__?: boolean
 	}
 }
 

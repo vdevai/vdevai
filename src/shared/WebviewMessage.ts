@@ -1,5 +1,5 @@
 export interface WebviewMessage {
-	type: "grpc_request" | "grpc_request_cancel" | "openSettingsPanel" | "closeSettingsPanel"
+	type: "grpc_request" | "grpc_request_cancel" | "openSettingsPanel" | "closeSettingsPanel" | "toggleChatPanel"
 	grpc_request?: GrpcRequest
 	grpc_request_cancel?: GrpcCancel
 	/** Settings tab requested by the sidebar (for example "api-config"). */

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { BUILD_FLAVOR, endpointsForFlavor } from "@shared/build/flavor"
+
 /**
  * Single source of truth for the VdevAI brand.
  *
@@ -69,6 +71,12 @@ export const POOL = {
 	defaultCooldownMs: 60_000,
 	/** Faster cool-down for transient 5xx / network errors. */
 	transientCooldownMs: 15_000,
+	/**
+	 * A dead / expired credential will not heal within a turn: bench it for
+	 * longer than a rate limit so retries don't hammer it before the user
+	 * replaces the key.
+	 */
+	authCooldownMs: 300_000,
 } as const
 
 /** Two-tier gate (Milestone 3). */
@@ -97,13 +105,22 @@ export const SAVINGS = {
 } as const
 
 /** VdevAI Cloud (paid plans) configuration. */
+const FLAVOR = endpointsForFlavor(BUILD_FLAVOR, process.env.VDEVAI_DEV_CLOUD_BASE_URL)
+
 export const CLOUD = {
 	/** OAuth device-flow client id accepted by api.vdevai.com. */
 	clientId: "vdevai-vscode",
-	/** Override with VDEVAI_CLOUD_BASE_URL for local development. */
-	defaultBaseUrl: "https://api.vdevai.com",
+	/**
+	 * Baked in from the build flavor (`VDEVAI_FLAVOR`, see
+	 * `src/shared/build/flavor.ts`), so an installed VSIX reaches the right
+	 * backend with no runtime environment variables. A dev build defaults to the
+	 * local API; set `VDEVAI_DEV_CLOUD_BASE_URL` before building to point it at
+	 * another host (e.g. `http://10.0.2.2:8787`).
+	 * Override at runtime with `VDEVAI_CLOUD_BASE_URL` for one-off experiments.
+	 */
+	defaultBaseUrl: FLAVOR.cloudBaseUrl,
 	/** Dashboard origin used for upgrade links. */
-	defaultAppUrl: "https://app.vdevai.com",
+	defaultAppUrl: FLAVOR.cloudAppUrl,
 	/** SecretStorage keys. */
 	refreshSecretKey: "vdevai.cloud.refreshToken",
 	deviceIdSecretKey: "vdevai.cloud.deviceId",

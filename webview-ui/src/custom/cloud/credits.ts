@@ -14,18 +14,23 @@ export const TRIAL_CREDITS = 10
 /** Trial working-context cap (server-enforced). */
 export const TRIAL_CONTEXT_TOKENS = 64_000
 
+/** Fixed add-on tiers, ordered. Mirrors `ADDON_PACKS` in the cloud API. */
+export const ADDON_PACKS = [5, 10, 20, 50, 100] as const
+
 export const ADDON_CREDITS: Record<number, number> = {
 	5: 600,
 	10: 1250,
-	15: 1950,
 	20: 2600,
+	50: 6750,
+	100: 14000,
 }
 
 const TOPUP_CREDITS_BY_USD: Record<string, number> = {
 	"1.72": 600,
 	"3.6": 1250,
-	"5.48": 1950,
 	"7.36": 2600,
+	"19.11": 6750,
+	"39.63": 14000,
 }
 
 export function creditsFromUsd(usd: number | undefined | null): number {

@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
+import { execSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
 
@@ -11,6 +12,33 @@ const watch = process.argv.includes("--watch")
 const standalone = process.argv.includes("--standalone")
 const e2eBuild = process.argv.includes("--e2e-build")
 const destDir = standalone ? "dist-standalone" : "dist"
+
+/*
+ * Build flavor decides which backend the bundle is allowed to talk to.
+ *   dev  -> local/dev API, Dodo test mode, localhost OAuth redirects
+ *   prod -> api.vdevai.com, Dodo live mode
+ * Defaults to prod so a forgotten flag can never ship dev endpoints.
+ */
+const flavor = process.argv.includes("--dev")
+	? "dev"
+	: process.argv.includes("--prod")
+		? "prod"
+		: process.env.VDEVAI_FLAVOR === "dev"
+			? "dev"
+			: "prod"
+
+// A minified production bundle must never be a dev build: that combination is
+// how test-mode payments reach a published VSIX.
+if (production && flavor === "dev") {
+	console.error("[flavor] refusing to combine --production with VDEVAI_FLAVOR=dev")
+	console.error("[flavor] run `npm run build:dev` for a dev build, or `npm run package` for production")
+	process.exit(1)
+}
+
+const flavors = JSON.parse(fs.readFileSync(path.join(__dirname, "src/shared/build/flavors.json"), "utf8"))
+const flavorEndpoints = flavors[flavor]
+const devBaseUrl = process.env.VDEVAI_DEV_CLOUD_BASE_URL?.trim().replace(/\/$/, "")
+const cloudBaseUrl = flavor === "dev" && devBaseUrl ? devBaseUrl : flavorEndpoints.cloudBaseUrl
 
 /**
  * @type {import('esbuild').Plugin}
@@ -123,9 +151,50 @@ const copyWasmFiles = {
 	},
 }
 
+/**
+ * Stamps the artifact with the flavor it was built for, next to extension.js.
+ * `dist/build-info.json` ships inside the VSIX, so "which build is on VM2?"
+ * is answerable without launching VS Code.
+ */
+const writeBuildInfo = {
+	name: "write-build-info",
+	setup(build) {
+		build.onEnd((result) => {
+			if (result.errors.length) return
+			let gitSha = "unknown"
+			try {
+				gitSha = execSync("git rev-parse --short HEAD", { cwd: __dirname, stdio: ["ignore", "pipe", "ignore"] })
+					.toString()
+					.trim()
+			} catch {}
+			const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"))
+			const info = {
+				flavor,
+				extensionId: `${pkg.publisher}.${pkg.name}`,
+				version: pkg.version,
+				cloudBaseUrl,
+				cloudAppUrl: flavorEndpoints.cloudAppUrl,
+				paymentsMode: flavor === "dev" ? "test" : "live",
+				production,
+				gitSha,
+				builtAt: new Date().toISOString(),
+			}
+			fs.mkdirSync(path.join(__dirname, destDir), { recursive: true })
+			fs.writeFileSync(path.join(__dirname, destDir, "build-info.json"), `${JSON.stringify(info, null, 2)}\n`)
+			if (!watch) console.log(`[flavor] ${flavor}: ${cloudBaseUrl} (payments: ${info.paymentsMode})`)
+		})
+	},
+}
+
 const buildEnvVars = {
 	"import.meta.url": "_importMetaUrl",
 	"process.env.IS_STANDALONE": JSON.stringify(standalone ? "true" : "false"),
+	// Read back at runtime by src/shared/build/flavor.ts. Must be a bare
+	// identifier define so tsc/mocha can leave it undefined and fall back to prod.
+	__VDEVAI_FLAVOR__: JSON.stringify(flavor),
+}
+if (devBaseUrl) {
+	buildEnvVars["process.env.VDEVAI_DEV_CLOUD_BASE_URL"] = JSON.stringify(devBaseUrl)
 }
 
 if (production) {
@@ -177,6 +246,7 @@ const baseConfig = {
 	tsconfig: path.resolve(__dirname, "tsconfig.json"),
 	plugins: [
 		copyWasmFiles,
+		writeBuildInfo,
 		aliasResolverPlugin,
 		/* add to the end of plugins array */
 		esbuildProblemMatcherPlugin,

@@ -30,6 +30,15 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 	 * so chat streaming keeps going to the sidebar alone.
 	 */
 	private settingsPanel?: vscode.WebviewPanel
+	/**
+	 * Optional full-window chat panel (an editor-area `WebviewPanel`).
+	 *
+	 * Used by the title-bar Maximize / Restore commands: VS Code has no command to
+	 * maximize the primary side bar, so the chat is re-rendered in a normal editor
+	 * tab instead. It shares this provider's Controller/gRPC bridge and receives
+	 * every broadcast, so the task keeps streaming into both renderers.
+	 */
+	private chatPanel?: vscode.WebviewPanel
 	/** Set while generating HTML for a specific webview (panel), so csp/asset URLs resolve for it. */
 	private htmlTarget?: vscode.Webview
 
@@ -76,7 +85,7 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 		webviewView.webview.html =
 			this.context.extensionMode === vscode.ExtensionMode.Development
 				? await this.getHMRHtmlContent()
-				: this.getHtmlContent()
+				: this.getHtmlContent(undefined, undefined, this.sidebarGlobals())
 
 		// Sets up an event listener to listen for messages passed from the webview view context
 		// and executes code based on the message that is received
@@ -196,6 +205,10 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 				this.closeSettingsPanel()
 				break
 			}
+			case "toggleChatPanel": {
+				await this.toggleChatPanel()
+				break
+			}
 			default: {
 				Logger.error("Received unhandled WebviewMessage type:", JSON.stringify(message))
 			}
@@ -258,6 +271,83 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 	}
 
 	/**
+	 * Maximize / restore the chat in the editor area.
+	 *
+	 * The sidebar `WebviewView` is clipped to its own narrow column, and VS Code
+	 * exposes no "maximize primary side bar" command (microsoft/vscode#340915),
+	 * so a maximized chat is a `WebviewPanel` — a normal editor tab with the full
+	 * window width. Calling this again (the Restore icon) disposes it and the chat
+	 * is back in the sidebar, unchanged.
+	 *
+	 * While the panel is open the sidebar renders a "chat is in the editor" card
+	 * instead of a second copy of the chat, so there is one input box and one
+	 * scroll position, not two competing ones.
+	 */
+	public async toggleChatPanel(): Promise<void> {
+		if (this.chatPanel) {
+			this.closeChatPanel()
+			return
+		}
+
+		const panel = vscode.window.createWebviewPanel(
+			"vdevai.chat",
+			"VdevAI",
+			vscode.ViewColumn.Active ?? vscode.ViewColumn.One,
+			{
+				enableScripts: true,
+				retainContextWhenHidden: true,
+				localResourceRoots: [vscode.Uri.file(HostProvider.get().extensionFsPath)],
+			},
+		)
+
+		this.chatPanel = panel
+		this.htmlTarget = panel.webview
+		try {
+			panel.webview.html = this.getHtmlContent("chat")
+		} finally {
+			this.htmlTarget = undefined
+		}
+
+		this.setWebviewMessageListener(panel.webview)
+		// Not registered in `disposables`: the panel can be opened and closed many
+		// times, and each listener would otherwise pile up until deactivate.
+		panel.onDidDispose(
+			() => {
+				this.chatPanel = undefined
+				void this.setChatPanelContext(false)
+			},
+			null,
+			undefined,
+		)
+
+		await this.setChatPanelContext(true)
+		// Hydrate the new renderer; later updates arrive through postMessageToWebview.
+		await this.controller.postStateToWebview()
+	}
+
+	private closeChatPanel(): void {
+		this.chatPanel?.dispose()
+		this.chatPanel = undefined
+		void this.setChatPanelContext(false)
+	}
+
+	private async setChatPanelContext(open: boolean): Promise<void> {
+		await vscode.commands.executeCommand("setContext", "vdevai.chatPanelOpen", open)
+		// Only the sidebar needs this flag: it swaps the chat for a
+		// "chat is open in the editor" card while the panel is maximized.
+		await this.webview?.webview.postMessage({ type: "chatPanelOpen", open })
+	}
+
+	/**
+	 * Globals injected into the sidebar HTML so a re-created webview (hidden view,
+	 * window reload) starts in the same maximize state instead of showing a
+	 * duplicate chat next to the editor panel.
+	 */
+	private sidebarGlobals(): Record<string, unknown> | undefined {
+		return this.chatPanel ? { __VD_CHAT_PANEL_OPEN__: true } : undefined
+	}
+
+	/**
 	 * Sends a message from the extension to the webview.
 	 *
 	 * @param message - The message to send to the webview
@@ -270,6 +360,11 @@ export class VscodeWebviewProvider extends WebviewProvider implements vscode.Web
 		// Streaming chat messages stay in the sidebar so the panel is not woken per token.
 		if (this.settingsPanel) {
 			void this.settingsPanel.webview.postMessage(message)
+		}
+
+		// The maximized chat is the same renderer as the sidebar, so it needs every message.
+		if (this.chatPanel) {
+			void this.chatPanel.webview.postMessage(message)
 		}
 
 		return result

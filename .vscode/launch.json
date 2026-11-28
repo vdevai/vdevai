@@ -34,13 +34,50 @@
 				// Without this, auto-spawning `npx omniroute` fails with ENOENT.
 				"PATH": "${env:HOME}/.local/bin:${env:PATH}",
 				// Keep the dev host out of the installed Cline's file store.
-				"CLINE_DIR": "${workspaceFolder}/dist/tmp/cline-data"
+				"VDEVAI_DIR": "${workspaceFolder}/dist/tmp/vdevai-data"
+			}
+		},
+		{
+			// Local Cloud testing: the extension talks to scripts/mock-cloud.mjs
+			// (device sign-in, one-time 10-credit trial, AI-AUTO chat) instead of
+			// api.vdevai.com. Throw-away profile + data dir, so each launch is a
+			// fresh account. Start the mock with `npm run mock:cloud` or use the
+			// bundled preLaunchTask below.
+			"name": "VdevAI: Run Extension (local cloud mock)",
+			"type": "extensionHost",
+			"request": "launch",
+			"runtimeExecutable": "${execPath}",
+			"args": [
+				"--user-data-dir=${workspaceFolder}/dist/tmp/user-cloud",
+				"--profile-temp",
+				"--sync=off",
+				"--disable-extension",
+				"saoudrizwan.claude-dev",
+				"--disable-extension",
+				"saoudrizwan.cline-nightly",
+				"--extensionDevelopmentPath=${workspaceFolder}",
+				"${workspaceFolder}"
+			],
+			"outFiles": [
+				"${workspaceFolder}/dist/**/*.js"
+			],
+			"preLaunchTask": "mock-cloud",
+			"internalConsoleOptions": "openOnSessionStart",
+			"envFile": "${workspaceFolder}/.env",
+			"env": {
+				"IS_DEV": "true",
+				"TEMP_PROFILE": "true",
+				"DEV_WORKSPACE_FOLDER": "${workspaceFolder}",
+				"PATH": "${env:HOME}/.local/bin:${env:PATH}",
+				"VDEVAI_DIR": "${workspaceFolder}/dist/tmp/vdevai-data-cloud",
+				"VDEVAI_CLOUD_BASE_URL": "http://127.0.0.1:8790",
+				"VDEVAI_APP_URL": "http://127.0.0.1:8790"
 			}
 		},
 		{
 			// OmniAgent: same as above but with a throw-away VS Code profile, so the
 			// first-run experience (no login wall, default provider, free tier) can be
-			// tested without touching your real profile or Cline's shared ~/.cline data.
+			// tested without touching your real profile or Cline's shared ~/.vdevai data.
 			"name": "VdevAI: Run Extension (prebuilt, fresh profile)",
 			"type": "extensionHost",
 			"request": "launch",
@@ -67,8 +104,8 @@
 				"TEMP_PROFILE": "true",
 				"PATH": "${env:HOME}/.local/bin:${env:PATH}",
 				// Isolates Cline's file-backed store so the dev host never shares
-				// ~/.cline with your installed Cline (avoid concurrent writes).
-				"CLINE_DIR": "${workspaceFolder}/dist/tmp/cline-data"
+				// ~/.vdevai with your installed Cline (avoid concurrent writes).
+				"VDEVAI_DIR": "${workspaceFolder}/dist/tmp/vdevai-data"
 			}
 		},
 		{

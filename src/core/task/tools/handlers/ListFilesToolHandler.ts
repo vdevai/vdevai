@@ -71,7 +71,7 @@ export class ListFilesToolHandler implements IFullyManagedTool {
 			return await config.callbacks.sayAndCreateMissingParamError(this.name, "path")
 		}
 
-		// Check clineignore access before performing any IO.
+		// Check vdevaiignore access before performing any IO.
 		// Increment the counter so repeated attempts at blocked paths
 		// accumulate toward the yolo-mode mistake limit.
 		const accessValidation = this.validator.checkClineIgnorePath(relDirPath!)

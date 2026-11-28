@@ -73,6 +73,56 @@ body.vscode-dark .vd-live-manage {
 	color: #bae6fd;
 }
 
+/* Header action cluster (Manage + collapse chevron) */
+.vd-live-head-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+}
+
+/* Chevron collapse control shared by the welcome cards */
+.vd-live-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
+	background: #fff;
+	color: #64748b;
+	cursor: pointer;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease,
+		color 0.15s ease;
+}
+
+.vd-live-toggle:hover {
+	background: #eef2ff;
+	border-color: #c7d2fe;
+	color: #4f46e5;
+}
+
+.vd-live-toggle:focus-visible {
+	outline: 2px solid #4f46e5;
+	outline-offset: 1px;
+}
+
+body.vscode-dark .vd-live-toggle {
+	border-color: #1e293b;
+	background: #111827;
+	color: #94a3b8;
+}
+
+body.vscode-dark .vd-live-toggle:hover {
+	background: #15223d;
+	border-color: rgba(56, 189, 248, 0.3);
+	color: #bae6fd;
+}
+
 .vd-live-list {
 	display: flex;
 	flex-direction: column;

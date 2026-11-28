@@ -7,8 +7,44 @@ export function checkContextWindowExceededError(error: unknown): boolean {
 		checkIsAnthropicContextWindowError(error) ||
 		checkIsCerebrasContextWindowError(error) ||
 		checkIsBedrockContextWindowError(error) ||
-		checkIsVercelContextWindowError(error)
+		checkIsVercelContextWindowError(error) ||
+		checkIsVdevCloudContextWindowError(error)
 	)
+}
+
+/**
+ * VdevAI Cloud rejects oversized requests itself, before any provider sees
+ * them:
+ *
+ *   HTTP 413
+ *   {"status":413,"code":"CONTEXT_TOO_LARGE","modelId":"vdev-auto",
+ *    "message":"This request is ~312313 tokens; your plan allows 64000."}
+ *
+ * The OpenAI SDK surfaces that body as the error message, so match both the
+ * structured code and the text form. Without this the turn stopped dead
+ * instead of compacting the history and retrying.
+ */
+function checkIsVdevCloudContextWindowError(error: any): boolean {
+	try {
+		const status =
+			error?.status ?? error?.code ?? error?.error?.status ?? error?.error?.param?.statusCode ?? error?.response?.status
+		const code = error?.code ?? error?.error?.code ?? error?.error?.error?.code
+		const message: string = String(error?.message ?? error?.error?.message ?? error?.error?.param?.message ?? "")
+
+		if (String(code) === "CONTEXT_TOO_LARGE" || /CONTEXT_TOO_LARGE/.test(message)) {
+			return true
+		}
+
+		// "413 This request is ~312313 tokens; your plan allows 64000."
+		const requestTokensExceedPlan = /\btokens?\b/i.test(message) && /\bplan\b[^.]*\ballows?\b/i.test(message)
+		if (String(status) === "413") {
+			return requestTokensExceedPlan || /\bcontext\b/i.test(message)
+		}
+
+		return requestTokensExceedPlan
+	} catch {
+		return false
+	}
 }
 
 function checkIsOpenRouterContextWindowError(error: any): boolean {

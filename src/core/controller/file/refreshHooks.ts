@@ -3,8 +3,11 @@ import fs from "fs/promises"
 import os from "os"
 import path from "path"
 import { HostProvider } from "@/hosts/host-provider"
+import { fileExistsAtPath } from "@/utils/fs"
 import { resolveExistingHookPath, VALID_HOOK_TYPES } from "../../hooks/utils"
 import { Controller } from ".."
+
+const pathExists = (candidate: string) => fileExistsAtPath(candidate)
 
 export async function refreshHooks(
 	_controller: Controller,
@@ -34,7 +37,11 @@ export async function refreshHooks(
 	const workspaceHooksList: WorkspaceHooks[] = []
 
 	for (const workspacePath of workspacePaths.paths) {
-		const workspaceHooksDir = path.join(workspacePath, ".clinerules", "hooks")
+		// New workspaces use .vdevairules/hooks; fall back to the pre-rename
+		// .clinerules/hooks so existing hook setups keep working.
+		const preferredHooksDir = path.join(workspacePath, ".vdevairules", "hooks")
+		const legacyHooksDir = path.join(workspacePath, ".clinerules", "hooks")
+		const workspaceHooksDir = (await pathExists(preferredHooksDir)) ? preferredHooksDir : legacyHooksDir
 		const hooks: HookInfo[] = []
 
 		for (const hookName of VALID_HOOK_TYPES) {

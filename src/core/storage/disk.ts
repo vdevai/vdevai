@@ -53,11 +53,11 @@ export const GlobalFileNames = {
 	basetenModels: "baseten_models.json",
 	hicapModels: "hicap_models.json",
 	mcpSettings: "vdevai_mcp_settings.json",
-	clineRules: ".clinerules",
-	workflows: ".clinerules/workflows",
-	hooksDir: ".clinerules/hooks",
-	clineruleSkillsDir: ".clinerules/skills",
-	clineSkillsDir: ".cline/skills",
+	clineRules: ".vdevairules",
+	workflows: ".vdevairules/workflows",
+	hooksDir: ".vdevairules/hooks",
+	clineruleSkillsDir: ".vdevairules/skills",
+	clineSkillsDir: ".vdevai/skills",
 	claudeSkillsDir: ".claude/skills",
 	agentsSkillsDir: ".agents/skills",
 	cursorRulesDir: ".cursor/rules",
@@ -106,16 +106,16 @@ export async function getDocumentsPath(): Promise<string> {
 }
 
 /**
- * Returns the cross-platform path to the VdevAI home directory (~/.cline).
+ * Returns the cross-platform path to the VdevAI home directory (~/.vdevai).
  * This works on macOS, Linux, and Windows:
- * - macOS: /Users/username/.cline
- * - Linux: /home/username/.cline
- * - Windows: C:\Users\username\.cline
+ * - macOS: /Users/username/.vdevai
+ * - Linux: /home/username/.vdevai
+ * - Windows: C:\Users\username\.vdevai
  *
  * This is intended to eventually replace ~/Documents/VdevAI as the global config location.
  */
-export function getClineHomePath(): string {
-	return path.join(os.homedir(), ".cline")
+export function getVdevaiHomePath(): string {
+	return path.join(os.homedir(), ".vdevai")
 }
 
 export async function ensureTaskDirectoryExists(taskId: string): Promise<string> {
@@ -167,10 +167,10 @@ export async function ensureHooksDirectoryExists(): Promise<string> {
 }
 
 /**
- * Returns the global skills directory path (~/.cline/skills) without creating it.
+ * Returns the global skills directory path (~/.vdevai/skills) without creating it.
  */
 function getClineSkillsDirectoryPath(): string {
-	return path.join(getClineHomePath(), "skills")
+	return path.join(getVdevaiHomePath(), "skills")
 }
 
 function getAgentSkillsDirectoryPath(): string {
@@ -534,7 +534,7 @@ export function setRuntimeHooksDir(dir: string | undefined): void {
  * Gets the paths to all hooks directories to search for hooks, including:
  * 1. The runtime hooks directory (if set via --hooks-dir CLI flag)
  * 2. The global hooks directory (if it exists)
- * 3. Each workspace root's .clinerules/hooks directory (if they exist)
+ * 3. Each workspace root's .vdevairules/hooks directory (if they exist)
  *
  * Note: Hooks from different directories may be executed concurrently.
  * No execution order is guaranteed between hooks from different directories.
@@ -563,7 +563,7 @@ export async function getAllHooksDirs(): Promise<string[]> {
 }
 
 /**
- * Gets the paths to the workspace's .clinerules/hooks directories to search for
+ * Gets the paths to the workspace's .vdevairules/hooks directories to search for
  * hooks. A workspace may not use hooks, and the resulting array will be empty. A
  * multi-root workspace may have multiple hooks directories.
  */
@@ -576,9 +576,14 @@ export async function getWorkspaceHooksDirs(): Promise<string[]> {
 	return (
 		await Promise.all(
 			workspaceRootPaths.map(async (workspaceRootPath) => {
-				// Look for a .clinerules/hooks folder in this workspace root.
+				// Look for a .vdevairules/hooks folder in this workspace root. Older
+				// workspaces may still keep hooks under .clinerules/hooks.
 				const candidate = path.join(workspaceRootPath, GlobalFileNames.hooksDir)
-				return (await isDirectory(candidate)) ? candidate : undefined
+				if (await isDirectory(candidate)) {
+					return candidate
+				}
+				const legacy = path.join(workspaceRootPath, ".clinerules", "hooks")
+				return (await isDirectory(legacy)) ? legacy : undefined
 			}),
 		)
 	).filter((path): path is string => Boolean(path))

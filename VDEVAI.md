@@ -52,7 +52,7 @@ The extension does not embed upstream model keys for paid plans. When the user s
 - AUTO uses DeepSeek V4.1 Flash; DEEP defaults to DeepSeek V4 Pro on every Pro account;
 - the client sees a stable alias (`vdev-auto`, `vdev-deep`, or a DEEP-only premium manual id);
 - the premium model picker is honored only in DEEP mode; AI-AUTO requests always use the alias;
-- on `402 QUOTA_EXCEEDED` the task can continue on the user's free BYOK / Ollama rotation, or draw from a non-expiring AI credit pack ($5 / $10 / $15 / $20).
+- on `402 QUOTA_EXCEEDED` the task can continue on the user's free BYOK / Ollama rotation, or draw from a non-expiring AI credit pack ($5 / $10 / $20 / $50 / $100).
 
 Plan limits, VdevAI Credits balances and device caps are server-authoritative. The client mirrors labels, prices and credit meters only for display. Credit add-ons never expire, bypass sprint caps, and require an active Pro subscription.
 
@@ -81,11 +81,43 @@ The cloud API, dashboard and deploy stack are intentionally not in this reposito
 npm run test:contract   # replay captured provider error bodies
 npm run mock:serve      # local OpenAI-compatible mock provider
 npm run test:mock       # end-to-end provider ladder over HTTP
+npm run mock:cloud      # local api.vdevai.com stand-in (sign-in, trial, AI-AUTO)
+npm run test:mock:cloud # end-to-end free-trial flow over HTTP
 npm run test:live       # only for providers with keys in the environment
 npm run verify:brand    # branding/license attribution check
 ```
 
 In-product diagnostics are available from the command palette: **VdevAI: Run pool diagnostics**.
+
+### Free-trial and Cloud flows on localhost
+
+`scripts/mock-cloud.mjs` implements the device sign-in, `/v1/me`, `/v1/me/usage`,
+`/v1/trial/claim`, plans/models, billing and an OpenAI-compatible
+`/v1/chat/completions` endpoint, with an in-memory one-time trial ledger. Launch
+**VdevAI: Run Extension (local cloud mock)** in the debugger (it starts the mock
+and points `VDEVAI_CLOUD_BASE_URL` at it, with a throw-away profile), then:
+
+- sign in → the 10 free credits are claimed automatically after sign-in;
+- Settings → Plan & Usage shows `10 / 10 Credits` under **Free trial credits**;
+- a chat request spends a credit and the meter moves;
+- `POST http://127.0.0.1:8790/__reset` gives the next test a fresh, unclaimed account;
+- `POST http://127.0.0.1:8790/__config` with `{"githubAgeDays":10}` reproduces a
+  refusal, and `{"trialEnabled":false}` reproduces a disabled trial.
+
+See [`docs/local-cloud-testing.md`](./docs/local-cloud-testing.md) for the full
+scenario matrix and the tests that lock each one.
+
+When a real payment succeeds but `/v1/me` still reports `plan: free`, the broken
+link is upstream of the extension (webhook URL, signature secret, or the server's
+product→plan mapping). `npm run diagnose:dodo -- --email <buyer>` walks the whole
+chain against Dodo's API and names the broken link; see
+[`docs/dodo-billing-troubleshooting.md`](./docs/dodo-billing-troubleshooting.md).
+
+Dev and production are separate artifacts with separate backends
+(`npm run build:dev` → localhost + Dodo test mode, `npm run package:prod` →
+api.vdevai.com + live mode). A dev build shows a `DEV · TEST PAYMENTS` badge and
+refuses to be packaged as production; see
+[`docs/dev-vs-prod-builds.md`](./docs/dev-vs-prod-builds.md).
 
 ## Local Ollama: measured limits
 

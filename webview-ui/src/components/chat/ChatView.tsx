@@ -11,6 +11,8 @@ import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useShowNavbar } from "@/context/PlatformContext"
 import { CloudProviderNotice } from "@/custom/cloud/CloudProviderNotice"
 import { useCloudProviderState } from "@/custom/cloud/useCloudProviderState"
+import { toggleChatWindow } from "@/custom/extMessage"
+import { useChatPanelOpen } from "@/custom/useChatPanelOpen"
 import { FileServiceClient, UiServiceClient } from "@/services/grpc-client"
 import { Navbar } from "../menu/Navbar"
 import AutoApproveBar from "./auto-approve-menu/AutoApproveBar"
@@ -340,15 +342,35 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 
 	// Use scroll behavior hook
 	const scrollBehavior = useScrollBehavior(messages, visibleMessages, groupedMessages, expandedRows, setExpandedRows)
+	const chatPanelOpen = useChatPanelOpen()
 
-	const placeholderText = useMemo(() => {
-		const text = task ? "Type a message..." : "Type your task here..."
-		return text
-	}, [task])
+	const placeholderText = "What should VdevAI do for you?"
+
+	// A maximized chat lives in an editor panel. The sidebar stays mounted (so an
+	// in-progress draft, attachments and scroll position survive) but is hidden
+	// under a card: rendering the chat twice would show two inputs, two focus
+	// rings and two scroll positions for the same task.
+	const chatHiddenClass = chatPanelOpen ? "invisible" : ""
 
 	return (
 		<ChatLayout isHidden={isHidden}>
-			<div className="flex flex-col flex-1 overflow-hidden">
+			{chatPanelOpen ? (
+				<div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-(--vscode-sidebar-background) px-6 text-center">
+					<span aria-hidden className="codicon codicon-screen-full text-2xl opacity-60" />
+					<h2 className="m-0 text-sm font-semibold">Chat is open in the editor</h2>
+					<p className="m-0 max-w-xs text-xs text-description">
+						The full-width chat tab holds the same task, so keep working there. Restore it here when you
+						want the sidebar back.
+					</p>
+					<button
+						className="vdev-secondary-btn px-3 py-1.5 text-xs font-semibold"
+						onClick={() => toggleChatWindow()}
+						type="button">
+						Restore to sidebar
+					</button>
+				</div>
+			) : null}
+			<div className={`flex flex-col flex-1 overflow-hidden ${chatHiddenClass}`} aria-hidden={chatPanelOpen || undefined}>
 				{showNavbar && <Navbar />}
 				{task ? (
 					<TaskSection
@@ -385,7 +407,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 					/>
 				)}
 			</div>
-			<footer className="bg-(--vscode-sidebar-background)" style={{ gridRow: "2" }}>
+			<footer className={`bg-(--vscode-sidebar-background) ${chatHiddenClass}`} style={{ gridRow: "2" }}>
 				<AutoApproveBar />
 				<ActionButtons
 					chatState={chatState}

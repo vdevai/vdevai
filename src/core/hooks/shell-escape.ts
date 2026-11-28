@@ -51,8 +51,8 @@ function escapeUnixShellPath(path: string): string {
  *
  * Use cases:
  * - Global hooks directory: ~/Documents/VdevAI/Hooks/
- * - Workspace hooks: /path/to/My Project/.clinerules/hooks/
- * - Multi-root workspaces: each root's .clinerules/hooks/
+ * - Workspace hooks: /path/to/My Project/.vdevairules/hooks/
+ * - Multi-root workspaces: each root's .vdevairules/hooks/
  *
  * Examples:
  * - "/Users/user/My Project/hooks/PreToolUse" → "'/Users/user/My Project/hooks/PreToolUse'"

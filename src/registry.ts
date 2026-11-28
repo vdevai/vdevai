@@ -20,6 +20,10 @@ const ClineCommands = {
 	HistoryButton: prefix + ".historyButtonClicked",
 	AccountButton: prefix + ".accountButtonClicked",
 	WorktreesButton: prefix + ".worktreesButtonClicked",
+	// Title-bar Maximize / Restore: opens the chat in a full-window editor panel
+	// (VS Code has no public "maximize primary side bar" command).
+	MaximizeChat: prefix + ".maximizeChat",
+	RestoreChat: prefix + ".restoreChat",
 	TerminalOutput: prefix + ".addTerminalOutputToChat",
 	AddToChat: prefix + ".addToChat",
 	FixWithCline: prefix + ".fixWithCline",

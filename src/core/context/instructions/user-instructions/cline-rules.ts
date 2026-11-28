@@ -18,6 +18,24 @@ import { Logger } from "@/shared/services/Logger"
 import { parseYamlFrontmatter } from "./frontmatter"
 import { evaluateRuleConditionals, type RuleEvaluationContext } from "./rule-conditionals"
 
+/** Pre-rename workspace rules entry; used when `.vdevairules` is absent. */
+const LEGACY_RULES_ENTRY = ".clinerules"
+
+/**
+ * Workspace rules directory (`.vdevairules`, or a single rules file).
+ *
+ * Workspaces created before the rename still keep their rules in `.clinerules`;
+ * falling back to it means an upgrade never silently drops project rules.
+ */
+async function resolveWorkspaceRulesPath(cwd: string): Promise<string> {
+	const current = path.resolve(cwd, GlobalFileNames.clineRules)
+	if (await fileExistsAtPath(current)) {
+		return current
+	}
+	const legacy = path.resolve(cwd, LEGACY_RULES_ENTRY)
+	return (await fileExistsAtPath(legacy)) ? legacy : current
+}
+
 export const getGlobalClineRules = async (
 	globalClineRulesFilePath: string,
 	toggles: ClineRulesToggles,
@@ -46,7 +64,7 @@ export const getGlobalClineRules = async (
 					activatedConditionalRules.push(...rulesFilesTotal.activatedConditionalRules)
 				}
 			} catch {
-				Logger.error(`Failed to read .clinerules directory at ${globalClineRulesFilePath}`)
+				Logger.error(`Failed to read .vdevairules directory at ${globalClineRulesFilePath}`)
 			}
 		} else {
 			Logger.error(`${globalClineRulesFilePath} is not a directory`)
@@ -83,7 +101,10 @@ export const getLocalClineRules = async (
 	toggles: ClineRulesToggles,
 	opts?: { evaluationContext?: RuleEvaluationContext },
 ): Promise<RuleLoadResultWithInstructions> => {
-	const clineRulesFilePath = path.resolve(cwd, GlobalFileNames.clineRules)
+	const clineRulesFilePath = await resolveWorkspaceRulesPath(cwd)
+	// Exclusions are relative to the rules entry, whose name depends on whether
+	// the workspace still uses the legacy folder.
+	const rulesDirName = path.basename(clineRulesFilePath)
 
 	let instructions: string | undefined
 	const activatedConditionalRules: ActivatedConditionalRule[] = []
@@ -92,9 +113,9 @@ export const getLocalClineRules = async (
 		if (await isDirectory(clineRulesFilePath)) {
 			try {
 				const rulesFilePaths = await readDirectory(clineRulesFilePath, [
-					[".clinerules", "workflows"],
-					[".clinerules", "hooks"],
-					[".clinerules", "skills"],
+					[rulesDirName, "workflows"],
+					[rulesDirName, "hooks"],
+					[rulesDirName, "skills"],
 				])
 
 				const rulesFilesTotal = await getRuleFilesTotalContentWithMetadata(rulesFilePaths, cwd, toggles, {
@@ -106,14 +127,14 @@ export const getLocalClineRules = async (
 					activatedConditionalRules.push(...rulesFilesTotal.activatedConditionalRules)
 				}
 			} catch {
-				Logger.error(`Failed to read .clinerules directory at ${clineRulesFilePath}`)
+				Logger.error(`Failed to read .vdevairules directory at ${clineRulesFilePath}`)
 			}
 		} else {
 			try {
 				if (clineRulesFilePath in toggles && toggles[clineRulesFilePath] !== false) {
 					const raw = (await fs.readFile(clineRulesFilePath, "utf8")).trim()
 					if (raw) {
-						// Keep single-file .clinerules behavior consistent with directory/remote rules:
+						// Keep single-file .vdevairules behavior consistent with directory/remote rules:
 						// - Parse YAML frontmatter (fail-open on parse errors)
 						// - Evaluate conditionals against the request's evaluation context
 						const parsed = parseYamlFrontmatter(raw)
@@ -138,7 +159,7 @@ export const getLocalClineRules = async (
 					}
 				}
 			} catch {
-				Logger.error(`Failed to read .clinerules file at ${clineRulesFilePath}`)
+				Logger.error(`Failed to read .vdevairules file at ${clineRulesFilePath}`)
 			}
 		}
 	}
@@ -161,11 +182,12 @@ export async function refreshClineRulesToggles(
 
 	// Local toggles
 	const localClineRulesToggles = controller.stateManager.getWorkspaceStateKey("localClineRulesToggles")
-	const localClineRulesFilePath = path.resolve(workingDirectory, GlobalFileNames.clineRules)
+	const localClineRulesFilePath = await resolveWorkspaceRulesPath(workingDirectory)
+	const localRulesDirName = path.basename(localClineRulesFilePath)
 	const updatedLocalToggles = await synchronizeRuleToggles(localClineRulesFilePath, localClineRulesToggles, "", [
-		[".clinerules", "workflows"],
-		[".clinerules", "hooks"],
-		[".clinerules", "skills"],
+		[localRulesDirName, "workflows"],
+		[localRulesDirName, "hooks"],
+		[localRulesDirName, "skills"],
 	])
 	controller.stateManager.setWorkspaceState("localClineRulesToggles", updatedLocalToggles)
 

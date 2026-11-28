@@ -72,7 +72,7 @@ export abstract class WebviewProvider {
 	 * @returns A template string literal containing the HTML that should be
 	 * rendered within the webview panel
 	 */
-	public getHtmlContent(view?: string, settingsTargetSection?: string): string {
+	public getHtmlContent(view?: string, settingsTargetSection?: string, globals?: Record<string, unknown>): string {
 		// Get the local path to main script run in the webview,
 		// then convert it to a url we can use in the webview.
 		// The JS file from the React build output
@@ -128,9 +128,11 @@ export abstract class WebviewProvider {
 						? `<script nonce="${nonce}">window.__VD_SETTINGS_TARGET__ = ${JSON.stringify(settingsTargetSection)};</script>`
 						: ""
 				}
+				${Object.entries(globals ?? {})
+					.map(([key, value]) => `<script nonce="${nonce}">window[${JSON.stringify(key)}] = ${JSON.stringify(value)};</script>`)
+					.join("\n")}
 				<script type="module" nonce="${nonce}" src="${scriptUrl}"></script>
-				<script src="http://localhost:8097"></script> 
-			</body>
+							</body>
 		</html>
 		`
 	}

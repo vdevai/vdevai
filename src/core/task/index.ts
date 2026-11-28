@@ -222,7 +222,23 @@ export class Task {
 	private mcpHub: McpHub
 
 	// Service handlers
-	api: ApiHandler
+	private apiHandler!: ApiHandler
+	/**
+	 * The active API handler.
+	 *
+	 * Assignment goes through a setter so the pool / cloud callbacks stay wired
+	 * when a settings change rebuilds the handler mid-task
+	 * (`controller.task.api = buildApiHandler(...)`). Wiring only in the
+	 * constructor meant rotation narration and retry cards silently disappeared
+	 * after the user switched providers or edited their keys.
+	 */
+	get api(): ApiHandler {
+		return this.apiHandler
+	}
+	set api(handler: ApiHandler) {
+		this.apiHandler = handler
+		this.attachProviderCallbacks(handler)
+	}
 	/** Set by the pool handler when a request cannot fit any key's cap. */
 	private pendingBudgetInfo?: unknown
 	/** Consecutive provider-cap failures in this task (repeat awareness). */
@@ -505,37 +521,10 @@ export class Task {
 		const mode = this.stateManager.getGlobalSettingsKey("mode")
 		const currentProvider = mode === "plan" ? apiConfiguration.planModeApiProvider : apiConfiguration.actModeApiProvider
 
-		// Now that ulid is initialized, we can build the API handler
+		// Now that ulid is initialized, we can build the API handler. The `api`
+		// setter also attaches the pool/cloud callbacks (see
+		// attachProviderCallbacks) so a later rebuild keeps them.
 		this.api = buildApiHandler(effectiveApiConfiguration, mode)
-		// Surface pool rotations in the chat: users should see VdevAI switching
-		// between their free keys instead of a silent stall.
-		const switchable = this.api as ApiHandler & {
-			onSwitch?: (e: { from: string; to: string; model: string; reason: string }) => void
-		}
-		switchable.onSwitch = (e) => {
-			void this.say("provider_switch", `${e.from} → ${e.to} · ${e.model}${e.reason ? ` · ${e.reason}` : ""}`).catch(
-				() => {},
-			)
-		}
-		;(switchable as ApiHandler & { onStatus?: (text: string) => void }).onStatus = (text) => {
-			void this.say("provider_status", text).catch(() => {})
-		}
-		;(switchable as ApiHandler & { onTrace?: (t: unknown) => void }).onTrace = (trace) => {
-			const events = (trace as { events?: Array<{ kind?: string }> })?.events ?? []
-			if (events.some((e) => e.kind === "success")) {
-				this.budgetFailureCount = 0
-			}
-			void this.say("provider_trace", JSON.stringify(trace)).catch(() => {})
-		}
-		;(switchable as ApiHandler & { onBudget?: (info: unknown) => void }).onBudget = (info) => {
-			// Defer: the actionable card is emitted right before the Retry ask.
-			// Count repeats so a manual Retry doesn't look like an unexplained loop.
-			this.budgetFailureCount += 1
-			this.pendingBudgetInfo = {
-				...(info as Record<string, unknown>),
-				attempt: this.budgetFailureCount,
-			}
-		}
 
 		// Set ulid on browserSession for telemetry tracking
 		this.browserSession.setUlid(this.ulid)
@@ -888,6 +877,18 @@ export class Task {
 		}
 
 		if (partial !== undefined) {
+			// A resumed task (or a re-flushed presentation) can hand the same final
+			// text block to us twice, which rendered the same paragraph twice in the
+			// chat. Drop only exact, consecutive, already-final duplicates; anything
+			// else (including a genuine repeat after another message) passes through.
+			if (partial === false && type === "text" && text) {
+				const previous = this.messageStateHandler.getClineMessages().at(-1)
+				if (previous?.type === "say" && previous.say === "text" && previous.partial !== true && previous.text === text) {
+					Logger.warn("[Task] dropped duplicated assistant text block")
+					return previous.ts
+				}
+			}
+
 			const lastMessage = this.messageStateHandler.getClineMessages().at(-1)
 			const isUpdatingPreviousPartial =
 				lastMessage && lastMessage.partial && lastMessage.type === "say" && lastMessage.say === type
@@ -1095,6 +1096,46 @@ export class Task {
 			cancel: userPromptResult.cancel,
 			contextModification: userPromptResult.contextModification,
 			errorMessage: userPromptResult.errorMessage,
+		}
+	}
+
+	/**
+	 * Wire the optional handler callbacks that surface pool/cloud activity in
+	 * the chat. Called for every handler assignment so rebuilding the handler
+	 * (settings change, provider switch, key edit) never mutes rotation.
+	 */
+	private attachProviderCallbacks(handler: ApiHandler): void {
+		// Surface pool rotations in the chat: users should see VdevAI switching
+		// between their free keys instead of a silent stall.
+		const switchable = handler as ApiHandler & {
+			onSwitch?: (e: { from: string; to: string; model: string; reason: string }) => void
+			onStatus?: (text: string) => void
+			onTrace?: (t: unknown) => void
+			onBudget?: (info: unknown) => void
+		}
+		switchable.onSwitch = (e) => {
+			void this.say("provider_switch", `${e.from} → ${e.to} · ${e.model}${e.reason ? ` · ${e.reason}` : ""}`).catch(
+				() => {},
+			)
+		}
+		switchable.onStatus = (text) => {
+			void this.say("provider_status", text).catch(() => {})
+		}
+		switchable.onTrace = (trace) => {
+			const events = (trace as { events?: Array<{ kind?: string }> })?.events ?? []
+			if (events.some((e) => e.kind === "success")) {
+				this.budgetFailureCount = 0
+			}
+			void this.say("provider_trace", JSON.stringify(trace)).catch(() => {})
+		}
+		switchable.onBudget = (info) => {
+			// Defer: the actionable card is emitted right before the Retry ask.
+			// Count repeats so a manual Retry doesn't look like an unexplained loop.
+			this.budgetFailureCount += 1
+			this.pendingBudgetInfo = {
+				...(info as Record<string, unknown>),
+				attempt: this.budgetFailureCount,
+			}
 		}
 	}
 
@@ -2093,6 +2134,11 @@ export class Task {
 			yield firstChunk.value
 			this.taskState.isWaitingForFirstChunk = false
 		} catch (error) {
+			// Reset the waiting flag *before* any await in this block: it used to
+			// stay true after a first-chunk failure, so the HUD spun on "Waiting
+			// for the AI model" (and PI/abort checks thought work was still in
+			// flight) even though the request had already failed.
+			this.taskState.isWaitingForFirstChunk = false
 			const isContextWindowExceededError = checkContextWindowExceededError(error)
 			const { model, providerId } = this.getCurrentProviderInfo()
 			const clineError = ErrorService.get().toClineError(error, model.id, providerId)
@@ -2240,6 +2286,10 @@ export class Task {
 								maxAttempts: 3,
 								delaySeconds: 0,
 								failed: true, // Special flag to indicate retries exhausted
+								// A non-retryable failure (spent Cloud credits, oversized
+								// request) never entered the retry ladder, so the UI must
+								// not claim "3 retries exhausted".
+								nonRetryable,
 								errorMessage: streamingFailedMessage,
 							}),
 						)
@@ -2672,11 +2722,11 @@ export class Task {
 			)
 		}
 
-		// error handling if the user uses the /newrule command & their .clinerules is a file, for file read operations didnt work properly
+		// error handling if the user uses the /newrule command & their .vdevairules is a file, for file read operations didnt work properly
 		if (clinerulesError === true) {
 			await this.say(
 				"error",
-				"Issue with processing the /newrule command. Double check that, if '.clinerules' already exists, it's a directory and not a file. Otherwise there was an issue referencing this file/directory.",
+				"Issue with processing the /newrule command. Double check that, if '.vdevairules' already exists, it's a directory and not a file. Otherwise there was an issue referencing this file/directory.",
 			)
 		}
 

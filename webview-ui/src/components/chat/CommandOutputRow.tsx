@@ -112,6 +112,7 @@ export const CommandOutputRow = memo(
 		isCommandExecuting = false,
 		isCommandPending = false,
 		isCommandCompleted = false,
+		isCommandSuggested = false,
 		isBackgroundExec = false, // vscodeTerminalExecutionMode === "backgroundExec"
 		onCancelCommand,
 		icon,
@@ -123,6 +124,7 @@ export const CommandOutputRow = memo(
 		isCommandExecuting?: boolean
 		isCommandPending?: boolean
 		isCommandCompleted?: boolean
+		isCommandSuggested?: boolean
 		isBackgroundExec?: boolean
 		onCancelCommand?: () => void
 		icon?: JSX.Element | null
@@ -195,7 +197,12 @@ export const CommandOutputRow = memo(
 										"text-success": isCommandExecuting,
 										"text-editor-warning-foreground": isCommandPending,
 									})}>
-									{getCommandStatusText(isCommandExecuting, isCommandPending, isCommandCompleted)}
+									{getCommandStatusText(
+										isCommandExecuting,
+										isCommandPending,
+										isCommandCompleted,
+										isCommandSuggested,
+									)}
 								</span>
 							</div>
 							<div className="flex items-center gap-2 shrink-0">
@@ -251,10 +258,23 @@ const CommandStatusMap = {
 	executing: "Running",
 	pending: "Pending",
 	completed: "Completed",
-	skipped: "Skipped",
+	suggested: "Not run",
+	idle: "Not run",
 }
 
-function getCommandStatusText(isExecuting: boolean, isPending: boolean, isCompleted: boolean): string {
+/**
+ * Status badge for the command strip.
+ *
+ * "Skipped" used to be the catch-all for anything not running/pending/completed,
+ * including a command the model merely *suggested* at the end of a task — which
+ * read as if the agent had work left over. Name the real states instead.
+ */
+export function getCommandStatusText(
+	isExecuting: boolean,
+	isPending: boolean,
+	isCompleted: boolean,
+	isSuggested = false,
+): string {
 	if (isExecuting) {
 		return CommandStatusMap.executing
 	}
@@ -264,5 +284,8 @@ function getCommandStatusText(isExecuting: boolean, isPending: boolean, isComple
 	if (isCompleted) {
 		return CommandStatusMap.completed
 	}
-	return CommandStatusMap.skipped
+	if (isSuggested) {
+		return CommandStatusMap.suggested
+	}
+	return CommandStatusMap.idle
 }

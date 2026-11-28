@@ -28,6 +28,40 @@ body.vscode-dark .vd-welcome-usage .vd-usage-plan {
 	--vscode-descriptionForeground: #64748b;
 }
 
+.vd-usage-head-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+}
+
+/* One-line summary while the usage card is collapsed */
+.vd-usage-collapsed-note {
+	margin: 2px 0 0;
+	font-size: 10px;
+	line-height: 1.4;
+	color: #64748b;
+}
+
+body.vscode-dark .vd-usage-collapsed-note {
+	color: #94a3b8;
+}
+
+/* "Signed in as …" line inside the cloud card */
+.vd-usage-identity {
+	margin: 1px 0 6px;
+	font-size: 10.5px;
+	line-height: 1.4;
+	color: #64748b;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+body.vscode-dark .vd-usage-identity {
+	color: #94a3b8;
+}
+
 body.vscode-dark .vd-welcome-usage .vd-usage-meters {
 	--vscode-descriptionForeground: #94a3b8;
 }

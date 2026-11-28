@@ -1,7 +1,7 @@
 # Trademarks
 
 "VdevAI", the VdevAI name, the `</>` mark and VdevAI logos are trademarks of
-Vastefy Technologies. All rights reserved.
+Swarna Devi (trading as VdevAI). All rights reserved.
 
 The Apache License 2.0 grants copyright and patent rights only. It does not
 grant permission to use VdevAI trademarks, logos or branding.
@@ -24,4 +24,4 @@ You may not:
 Cline is a trademark of Cline Bot Inc. VdevAI is not affiliated with, endorsed by
 or sponsored by Cline Bot Inc.
 
-For trademark permission, contact **hello@vdevai.com**.
+For trademark permission, contact **support@vdevai.com**.

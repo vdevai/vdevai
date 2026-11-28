@@ -132,6 +132,16 @@
 				"icon": "$(add)"
 			},
 			{
+				"command": "vdevai.maximizeChat",
+				"title": "Maximize Chat",
+				"icon": "$(screen-full)"
+			},
+			{
+				"command": "vdevai.restoreChat",
+				"title": "Restore Chat to Sidebar",
+				"icon": "$(screen-normal)"
+			},
+			{
 				"command": "vdevai.mcpButtonClicked",
 				"title": "MCP Servers",
 				"icon": "$(server)"
@@ -288,6 +298,16 @@
 					"icon": "$(sparkle)"
 				},
 				{
+					"command": "vdevai.maximizeChat",
+					"group": "navigation@2",
+					"when": "view == vdevai.SidebarProvider && !vdevai.chatPanelOpen"
+				},
+				{
+					"command": "vdevai.restoreChat",
+					"group": "navigation@2",
+					"when": "view == vdevai.SidebarProvider && vdevai.chatPanelOpen"
+				},
+				{
 					"command": "vdevai.historyButtonClicked",
 					"group": "navigation@3",
 					"when": "view == vdevai.SidebarProvider",
@@ -426,10 +446,10 @@
 		"postcompile-standalone-npm": "node scripts/package-npm.mjs",
 		"dev": "npm run protos && npm run watch",
 		"watch": "npx npm-run-all -p watch:*",
-		"watch:esbuild": "node esbuild.mjs --watch",
+		"watch:esbuild": "node esbuild.mjs --watch --dev",
 		"watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-		"package": "npm run check-types && npm run build:webview && npm run lint && node esbuild.mjs --production",
-		"package:vsix": "vsce package --no-dependencies --out dist/vdevai-${npm_package_version}.vsix",
+		"package": "npm run check-types && npm run lint && npm run build:prod",
+		"package:vsix": "npm run package:prod",
 		"protos": "node scripts/build-proto.mjs",
 		"protos-python": "node scripts/build-python-proto.mjs",
 		"download-ripgrep": "node scripts/download-ripgrep.mjs",
@@ -464,8 +484,8 @@
 		"dev:webview": "cd webview-ui && npm run dev",
 		"build:webview": "cd webview-ui && npm run build",
 		"test:webview": "cd webview-ui && npm run test",
-		"publish:marketplace": "vsce publish --allow-package-secrets sendgrid && ovsx publish",
-		"publish:marketplace:prerelease": "vsce publish --allow-package-secrets sendgrid --pre-release && ovsx publish --pre-release",
+		"publish:marketplace": "npm run verify:flavor && vsce publish --allow-package-secrets sendgrid && ovsx publish",
+		"publish:marketplace:prerelease": "npm run verify:flavor && vsce publish --allow-package-secrets sendgrid --pre-release && ovsx publish --pre-release",
 		"publish:marketplace:nightly": "node ./scripts/publish-nightly.mjs",
 		"prepare": "npx husky",
 		"report-issue": "node scripts/report-issue.js",
@@ -479,12 +499,24 @@
 		"license:issue": "node scripts/issue-license.mjs",
 		"selftest": "esbuild scripts/selftest.ts --bundle --platform=node --format=esm --external:vscode --outfile=out/selftest.mjs --log-level=warning && node out/selftest.mjs",
 		"probe:gateway": "node scripts/gateway-probe.mjs",
-		"build:ext:fast": "node esbuild.mjs",
-		"build:webview:fast": "cd webview-ui && npx vite build",
+		"build:ext:fast": "node esbuild.mjs --dev",
+		"build:webview:fast": "cd webview-ui && VDEVAI_FLAVOR=dev npx vite build",
 		"build:fast": "npm run build:ext:fast && npm run build:webview:fast",
+		"build:dev": "npm run build:ext:dev && npm run build:webview:dev",
+		"build:prod": "npm run build:ext:prod && npm run build:webview:prod",
+		"build:ext:dev": "node esbuild.mjs --dev",
+		"build:ext:prod": "node esbuild.mjs --production --prod",
+		"build:webview:dev": "cd webview-ui && VDEVAI_FLAVOR=dev npx vite build",
+		"build:webview:prod": "cd webview-ui && VDEVAI_FLAVOR=prod npx vite build",
+		"package:dev": "npm run build:dev && node scripts/package-flavor.mjs --flavor dev",
+		"package:prod": "npm run check-types && npm run lint && npm run build:prod && node scripts/package-flavor.mjs --flavor prod",
+		"verify:flavor": "node scripts/package-flavor.mjs --flavor prod --verify-only",
 		"test:contract": "node scripts/contract-tests.mjs",
 		"test:mock": "node scripts/mock-e2e.mjs",
 		"mock:serve": "node scripts/mock-provider.mjs",
+		"mock:cloud": "node scripts/mock-cloud.mjs",
+		"test:mock:cloud": "node scripts/mock-cloud-smoke.mjs",
+		"diagnose:dodo": "node scripts/dodo-diagnose.mjs",
 		"test:live": "node scripts/live-smoke.mjs"
 	},
 	"lint-staged": {

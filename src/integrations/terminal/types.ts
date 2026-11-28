@@ -411,6 +411,12 @@ export interface OrchestrationOptions {
 	 * Output is still collected and included in the final result.
 	 */
 	suppressUserInteraction?: boolean
+	/**
+	 * Silence window after which a command that never reported completion is
+	 * treated as still-running instead of blocking the turn forever. Defaults to
+	 * `COMPLETION_STALL_RECOVERY_MS`; tests override it.
+	 */
+	completionStallRecoveryMs?: number
 }
 
 /**

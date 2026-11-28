@@ -37,6 +37,17 @@ export const BUFFER_STUCK_TIMEOUT_MS = 6000 // 6 seconds
 /** Timeout to detect stuck completion */
 export const COMPLETION_TIMEOUT_MS = 6000 // 6 seconds
 
+/**
+ * How long the terminal may stay silent without ever reporting completion
+ * before the orchestrator recovers on its own.
+ *
+ * Shell integration can drop the exit event (reused terminal, prompt-detection
+ * miss), which used to freeze the whole turn on "Command still running" even
+ * though the command had already returned to the prompt. Recovering here keeps
+ * the agent moving instead of waiting forever.
+ */
+export const COMPLETION_STALL_RECOVERY_MS = 120_000 // 2 minutes of silence
+
 // =============================================================================
 // Large Output Protection
 // =============================================================================
@@ -57,8 +68,22 @@ export const MAX_FULL_OUTPUT_SIZE = 1024 * 1024 // 1MB
 /** Maximum lines to return from getUnretrievedOutput */
 export const MAX_UNRETRIEVED_LINES = 500
 
-/** Lines to keep at start/end when truncating unretrieved output */
-export const TRUNCATE_KEEP_LINES = 100
+/**
+ * Hard cap on a single output line returned to the model.
+ *
+ * Minified bundles and generated HTML are frequently one line of hundreds of
+ * kilobytes, so a line-count limit alone does not bound the request. Reading
+ * `.next/server/**` HTML produced 20 "lines" totalling 541KB (~135k tokens)
+ * and the next request was rejected with CONTEXT_TOO_LARGE.
+ */
+export const MAX_OUTPUT_LINE_CHARS = 2_000
+
+/**
+ * Hard cap on the entire output string returned to the model, regardless of
+ * how many lines or how long they are. Keeps a single command from eating the
+ * context window before compaction can react.
+ */
+export const MAX_OUTPUT_RESULT_BYTES = 32 * 1024 // 32KB
 
 // =============================================================================
 // Output Line Limits (processOutput)

@@ -1,0 +1,51 @@
+/* Active-provider card on the welcome screen (VdevAI Cloud selected) */
+.vd-cloud-active {
+	border-color: rgba(79, 70, 229, 0.35);
+}
+
+body.vscode-dark .vd-cloud-active {
+	border-color: rgba(56, 189, 248, 0.35);
+}
+
+.vd-cloud-active-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.vd-cloud-active-pill {
+	padding: 1px 6px;
+	border: 1px solid rgba(16, 185, 129, 0.4);
+	border-radius: 999px;
+	background: rgba(16, 185, 129, 0.12);
+	color: #10b981;
+	font-size: 8px;
+	font-weight: 800;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.vd-cloud-mode {
+	padding: 2px 7px;
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 999px;
+	color: var(--vscode-descriptionForeground);
+	font-size: 8px;
+	font-weight: 800;
+	letter-spacing: 0.05em;
+}
+
+/* Collapsed free-rotation card shown under the Cloud card */
+.vd-live-card--minimized {
+	padding-bottom: 8px;
+}
+
+.vd-live-card--minimized .vd-live-head {
+	margin-bottom: 2px;
+}
+
+.vd-live-min-note {
+	margin: 0;
+	color: var(--vscode-descriptionForeground);
+	font-size: 11px;
+}

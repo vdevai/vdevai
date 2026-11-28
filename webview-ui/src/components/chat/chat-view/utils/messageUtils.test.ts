@@ -1,6 +1,6 @@
 import type { ClineMessage } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
-import { groupLowStakesTools, isToolGroup } from "./messageUtils"
+import { groupLowStakesTools, isTextMessagePendingToolCall, isToolGroup } from "./messageUtils"
 
 const createTextMessage = (ts: number, text: string): ClineMessage => ({
 	type: "say",
@@ -83,3 +83,37 @@ describe("groupLowStakesTools", () => {
 		expect(isToolGroup(grouped[1])).toBe(true)
 	})
 })
+
+describe("isTextMessagePendingToolCall", () => {
+	const apiReq = (text: Record<string, unknown>, ts = 1): ClineMessage => ({
+		type: "say",
+		say: "api_req_started",
+		text: JSON.stringify(text),
+		ts,
+	})
+
+	it("treats an in-flight request as pending", () => {
+		expect(isTextMessagePendingToolCall(2, [apiReq({ request: "…" }), createTextMessage(2, "partial")])).toBe(true)
+	})
+
+	it("stops being pending once usage is recorded", () => {
+		expect(isTextMessagePendingToolCall(2, [apiReq({ request: "…", cost: 0.01 }), createTextMessage(2, "done")])).toBe(
+			false,
+		)
+	})
+
+	it("stops being pending when the request failed or was cancelled", () => {
+		// Regression: `cost` is only written on success, so a failed request kept
+		// the text row (and the nearby thinking loader) marked as in progress.
+		expect(
+			isTextMessagePendingToolCall(2, [
+				apiReq({ request: "…", streamingFailedMessage: "Your 10 free VdevAI Credits are used up." }),
+				createTextMessage(2, "partial"),
+			]),
+		).toBe(false)
+		expect(
+			isTextMessagePendingToolCall(2, [apiReq({ request: "…", cancelReason: "user_cancelled" }), createTextMessage(2, "x")]),
+		).toBe(false)
+	})
+})
+

@@ -1,5 +1,5 @@
 VdevAI
-Copyright 2026 Vastefy Technologies / VdevAI contributors
+Copyright 2026 Swarna Devi (trading as VdevAI) contributors
 
 VdevAI is a derivative work based on Cline (Copyright 2025 Cline Bot Inc.),
 licensed under the Apache License, Version 2.0. The upstream LICENSE text is
@@ -9,7 +9,7 @@ This NOTICE file is provided in accordance with Section 4 of the Apache License,
 Version 2.0, including Section 4(b) (prominent notices of modified files) and
 Section 4(d) (retention of the NOTICE file). It does not modify the LICENSE.
 
-Summary of modifications made by Vastefy Technologies / VdevAI:
+Summary of modifications made by Swarna Devi (trading as VdevAI):
 
   * Rebranded the extension identity: name, display name, publisher, command
     IDs (vdevai.*), view IDs, activity-bar title and icons, so VdevAI installs
@@ -27,7 +27,7 @@ Summary of modifications made by Vastefy Technologies / VdevAI:
     assets.
 
 Modified files retain their original copyright headers. Material modifications
-are attributable to Vastefy Technologies / VdevAI under the terms above.
+are attributable to Swarna Devi (trading as VdevAI) under the terms above.
 
 Trademarks: Apache License 2.0 grants copyright and patent rights only. Cline
 names, logos and marks are the property of Cline Bot Inc. VdevAI does not use

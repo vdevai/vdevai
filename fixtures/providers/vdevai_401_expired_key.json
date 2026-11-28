@@ -1,0 +1,21 @@
+{
+	"_source": "api.vdevai.com, 2026-11-25 — stored credential expired mid-task (reported by a Free-plan user on Key Rotation)",
+	"status": 401,
+	"body": {
+		"message": "401 Invalid API Key",
+		"status": 401,
+		"code": "expired_api_key",
+		"modelId": "openai/gpt-oss-120b",
+		"providerId": "vdevai",
+		"details": {
+			"message": "Invalid API Key",
+			"type": "invalid_request_error",
+			"code": "expired_api_key"
+		}
+	},
+	"expect": {
+		"classification": "auth",
+		"autoRetry": false,
+		"rotatesWhenAnotherKeyRemains": true
+	}
+}

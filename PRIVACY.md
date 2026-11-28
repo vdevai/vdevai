@@ -25,5 +25,5 @@ writes a report to the local output channel. It does not upload the report.
 
 ## Contact
 
-Privacy questions: **privacy@vdevai.com**. Security reports: see
+Privacy questions: **support@vdevai.com**. Security reports: see
 [`SECURITY.md`](./SECURITY.md).

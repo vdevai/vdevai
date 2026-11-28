@@ -1,0 +1,45 @@
+.vd-welcome-identity {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	margin: 6px 16px 2px;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.vd-welcome-identity-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	background: var(--vscode-descriptionForeground);
+	opacity: 0.5;
+}
+
+.vd-welcome-identity-dot[data-tone="on"] {
+	background: #10b981;
+	opacity: 1;
+}
+
+.vd-welcome-identity-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	color: var(--vscode-foreground);
+}
+
+.vd-welcome-identity-plan {
+	padding: 0 6px;
+	border-radius: 999px;
+	border: 1px solid var(--vscode-panel-border);
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.vd-welcome-identity-sub {
+	opacity: 0.85;
+}

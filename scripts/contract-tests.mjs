@@ -104,6 +104,20 @@ await check("openrouter 403 key-limit -> credit-limit, key valid, no auto-retry"
 	return true
 })
 
+const expiredKey = readJson("vdevai_401_expired_key.json")
+await check("expired key 401 -> auth, rotates only while another key remains", () => {
+	const cls = classify.classifyProviderError({ status: expiredKey.status, message: expiredKey.body.message })
+	eq(cls, expiredKey.expect.classification)
+	// Never retry the same dead credential...
+	eq(classify.shouldRotate(cls), expiredKey.expect.autoRetry)
+	// ...but one dead key must not dead-end a pool that still has healthy keys.
+	eq(classify.shouldRotateSlot(cls, true), expiredKey.expect.rotatesWhenAnotherKeyRemains)
+	eq(classify.shouldRotateSlot(cls, false), false)
+	// Transient failures keep rotating even on the last key (existing behaviour).
+	eq(classify.shouldRotateSlot("transient", false), true)
+	return true
+})
+
 const matrix = readJson("error_matrix.json")
 for (const c of matrix.cases) {
 	check(`${c.id} -> ${c.expect.classification}`, () => {
@@ -420,6 +434,26 @@ await check("genuinely different calls do not escalate", async () => {
 		state.lastToolParams = sig
 	}
 	eq(escalated, false)
+	return true
+})
+
+// ------------------------------------------- completion must end the chat
+/*
+ * `attempt_completion` used to execute its optional `command` (e.g. `npm run
+ * dev`) *after* the result was shown, so the chat ran commands after "Task
+ * Completed" and the task looked unfinished. The result must be the last thing
+ * emitted, and nothing may run after it.
+ */
+await check("attempt_completion never executes its suggested command", () => {
+	const source = readFileSync(join(root, "src/core/task/tools/handlers/AttemptCompletionHandler.ts"), "utf8")
+	if (source.includes("executeCommandTool(")) {
+		throw new Error("AttemptCompletionHandler still calls executeCommandTool - nothing may run after completion")
+	}
+	// The completion result has to be emitted after the (informational) command row.
+	const commandSay = source.lastIndexOf('say("command", command')
+	const resultSay = source.lastIndexOf('say("completion_result", result')
+	if (commandSay === -1 || resultSay === -1) throw new Error("could not locate the completion emissions")
+	if (resultSay < commandSay) throw new Error("completion_result is emitted before the command row")
 	return true
 })
 

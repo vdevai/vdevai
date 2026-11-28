@@ -14,9 +14,12 @@ log(`CLINE_ENVIRONMENT: ${process.env.CLINE_ENVIRONMENT}`)
 // WE WILL HAVE TO MIGRATE THIS FROM DATA TO v1 LATER
 const SETTINGS_SUBFOLDER = "data"
 
-export function initializeContext(clineDir?: string) {
-	const CLINE_DIR = clineDir || process.env.CLINE_DIR || `${os.homedir()}/.cline`
-	const DATA_DIR = path.join(CLINE_DIR, SETTINGS_SUBFOLDER)
+export function initializeContext(vdevaiDir?: string) {
+	// `VDEVAI_DIR` is the supported name; `CLINE_DIR` is honoured so an older
+	// shell profile keeps working, but nothing is created under `.cline` any more.
+	const VDEVAI_DIR =
+		vdevaiDir || process.env.VDEVAI_DIR || process.env.CLINE_DIR || `${os.homedir()}/.vdevai`
+	const DATA_DIR = path.join(VDEVAI_DIR, SETTINGS_SUBFOLDER)
 	const INSTALL_DIR = process.env.INSTALL_DIR || __dirname
 	const WORKSPACE_STORAGE_DIR = process.env.WORKSPACE_STORAGE_DIR || path.join(DATA_DIR, "workspace")
 

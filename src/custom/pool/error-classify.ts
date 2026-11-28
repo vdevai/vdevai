@@ -68,3 +68,16 @@ export function classifyProviderError({ status, message, bodyCode }: ProviderErr
 export function shouldRotate(cls: ErrorClass): boolean {
 	return cls === "transient" || cls === "model-missing" || cls === "budget-too-large"
 }
+
+/**
+ * Pool-level decision: should the request move on to the *next* key?
+ *
+ * `shouldRotate` answers "is this worth retrying?"; a dead credential is not
+ * worth retrying on the same key, but it must not dead-end a pool that still
+ * has healthy keys either (a single expired key at the front used to block the
+ * whole turn). When no key is left we return false so the real auth error is
+ * surfaced instead of a generic "all keys failed".
+ */
+export function shouldRotateSlot(cls: ErrorClass, othersRemain: boolean): boolean {
+	return shouldRotate(cls) || (othersRemain && cls === "auth")
+}

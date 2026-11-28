@@ -1,3 +1,4 @@
+import { isCloudCreditsExhausted } from "@shared/cloud/quotaMessage"
 import { COMMAND_OUTPUT_STRING } from "@shared/combineCommandSequences"
 import {
 	ClineApiReqInfo,
@@ -38,6 +39,7 @@ import {
 } from "lucide-react"
 import { MouseEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSize } from "react-use"
+import { classifyCommandRow, commandRowLabel } from "@/components/chat/chat-view/shared/commandRowState"
 import { OptionsButtons } from "@/components/chat/OptionsButtons"
 import { CheckmarkControl } from "@/components/common/CheckmarkControl"
 import { WithCopyButton } from "@/components/common/CopyButton"
@@ -248,11 +250,18 @@ export const ChatRowContent = memo(
 		const isCommandMessage = type === "command"
 		// Check if command has output to determine if it's actually executing
 		const commandHasOutput = message.text?.includes(COMMAND_OUTPUT_STRING) ?? false
-		// A command is executing if it has output but hasn't completed yet
-		const isCommandExecuting = isCommandMessage && !message.commandCompleted && commandHasOutput
-		// A command is pending if it hasn't started (no output) and hasn't completed
-		const isCommandPending = isCommandMessage && isLast && !message.commandCompleted && !commandHasOutput
-		const isCommandCompleted = isCommandMessage && message.commandCompleted === true
+		// Pending / executing / completed are mutually exclusive; see
+		// commandRowState.ts for why a finished row must not say "ready to run".
+		const commandState = classifyCommandRow({
+			isCommand: isCommandMessage,
+			isAsk: message.type === "ask",
+			isLast,
+			commandCompleted: message.commandCompleted,
+			hasOutput: commandHasOutput,
+		})
+		const isCommandExecuting = commandState.executing
+		const isCommandPending = commandState.pending
+		const isCommandCompleted = commandState.completed
 
 		const isMcpServerResponding = isLast && lastModifiedMessage?.say === "mcp_server_request_started"
 
@@ -352,9 +361,10 @@ export const ChatRowContent = memo(
 						<span className="text-error font-bold">VdevAI is having trouble...</span>,
 					]
 				case "command":
+					// One row, three states — never "ready to run" once it has run.
 					return [
 						<TerminalIcon className="text-foreground size-2" />,
-						<span className="font-bold text-foreground">VdevAI is ready to run this command:</span>,
+						<span className="font-bold text-foreground">{commandRowLabel(commandState)}</span>,
 					]
 				case "use_mcp_server":
 					const mcpServerUse = JSON.parse(message.text || "{}") as ClineAskUseMcpServer
@@ -395,6 +405,7 @@ export const ChatRowContent = memo(
 			apiRequestFailedMessage,
 			isCommandExecuting,
 			isCommandPending,
+			isCommandCompleted,
 			apiReqCancelReason,
 			isMcpServerResponding,
 			message.text,
@@ -793,6 +804,7 @@ export const ChatRowContent = memo(
 					isCommandCompleted={isCommandCompleted}
 					isCommandExecuting={isCommandExecuting}
 					isCommandPending={isCommandPending}
+					isCommandSuggested={commandState.suggested}
 					isOutputFullyExpanded={isOutputFullyExpanded}
 					message={message}
 					onCancelCommand={onCancelCommand}
@@ -1101,6 +1113,12 @@ export const ChatRowContent = memo(
 							const isFailed = failed === true
 							const friendlyError = friendlyRetryError(errorMessage)
 							const rateLimited = isRateLimitedError(friendlyError)
+							// Cloud credits (including the one-time trial) are spent: the
+							// recovery is an upgrade, not another BYOK key.
+							const creditsExhausted = isCloudCreditsExhausted(friendlyError)
+							// Non-retryable failures (spent credits, oversized request) never
+							// entered the retry ladder; don't claim "3 retries exhausted".
+							const nonRetryable = retryInfo.nonRetryable === true
 
 							return (
 								<div className="flex flex-col gap-2">
@@ -1120,7 +1138,11 @@ export const ChatRowContent = memo(
 												{isFailed
 													? rateLimited
 														? "Rate limit reached"
-														: "Request retries exhausted"
+														: creditsExhausted
+															? "Free credits used up"
+															: nonRetryable
+																? "Request failed"
+																: "Request retries exhausted"
 													: rateLimited
 														? "Rate limit reached — retrying request"
 														: "Retrying request automatically"}
@@ -1133,7 +1155,13 @@ export const ChatRowContent = memo(
 										</div>
 										<div className="mt-1 text-[11px] opacity-85">
 											{isFailed ? (
-												<span>All {maxAttempts} request retries exhausted — pick an option below.</span>
+												<span>
+													{creditsExhausted
+														? "No automatic retries — retrying cannot refill spent credits."
+														: nonRetryable
+															? "No automatic retries for this error — pick an option below."
+															: `All ${maxAttempts} request retries exhausted — pick an option below.`}
+												</span>
 											) : (
 												<span>
 													Next request retry in {delaySeconds}s · {attempt} of {maxAttempts}
@@ -1142,7 +1170,12 @@ export const ChatRowContent = memo(
 										</div>
 										{isFailed && (
 											<div className="vd-retry-promo">
-												{rateLimited ? (
+												{creditsExhausted ? (
+													<>
+														<span>Your free VdevAI Credits are used up.</span> Upgrade to Pro to keep
+														using Cloud routing, or switch to your own keys.
+													</>
+												) : rateLimited ? (
 													<>
 														<span>Rate limit reached.</span> Wait for the provider reset, add credits,
 														or switch models.
@@ -1154,7 +1187,7 @@ export const ChatRowContent = memo(
 												)}
 											</div>
 										)}
-										{isFailed && <RetryExhaustedOptions />}
+										{isFailed && <RetryExhaustedOptions errorText={friendlyError} />}
 									</div>
 								</div>
 							)

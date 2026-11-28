@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import BannerCarousel from "@/components/common/BannerCarousel"
 import WhatsNewModal from "@/components/common/WhatsNewModal"
 import HistoryPreview from "@/components/history/HistoryPreview"
+import { normalizeApiConfiguration } from "@/components/settings/utils/providerUtils"
 import { useApiConfigurationHandlers } from "@/components/settings/utils/useApiConfigurationHandlers"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import HomeHeader from "@/components/welcome/HomeHeader"
@@ -16,7 +17,10 @@ import { useClineAuth } from "@/context/ClineAuthContext"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { LiveFailoverCard } from "@/custom/cloud/LiveFailoverCard"
 import { useCloud } from "@/custom/cloud/useCloud"
+import { WelcomeCloudCard } from "@/custom/cloud/WelcomeCloudCard"
+import { WelcomeIdentity } from "@/custom/cloud/WelcomeIdentity"
 import { WelcomeUsageCard } from "@/custom/cloud/WelcomeUsageCard"
+import "@/custom/cloud/WelcomeIdentity.css"
 import { AccountServiceClient, StateServiceClient, UiServiceClient, WorktreeServiceClient } from "@/services/grpc-client"
 import { convertBannerData } from "@/utils/bannerUtils"
 import { getCurrentPlatform } from "@/utils/platformUtils"
@@ -66,6 +70,10 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 	const isPaidPlan = cloudState.plan !== "free"
 	const planLabel = cloudPlan?.label ?? `${cloudState.plan.charAt(0).toUpperCase()}${cloudState.plan.slice(1)}`
 	const planBadge = isPaidPlan ? planLabel : cloudState.signedIn ? "Free · BYOK" : undefined
+	// Which provider is actually serving requests drives the card under the
+	// header: Cloud-active users must not see the BYOK rotation as the live path.
+	const { apiConfiguration, mode: chatMode } = useExtensionState()
+	const cloudIsActive = normalizeApiConfiguration(apiConfiguration, chatMode).selectedProvider === "vdevai-cloud"
 	const {
 		openRouterModels,
 		navigateToSettings,
@@ -269,7 +277,31 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 			/>
 			<div className="overflow-y-auto flex flex-col pb-2.5">
 				<HomeHeader planBadge={planBadge} shouldShowQuickWins={shouldShowQuickWins} />
-				{isPaidPlan ? <WelcomeUsageCard plan={cloudPlan} state={cloudState} /> : <LiveFailoverCard />}
+				{/* The cloud card carries the identity line itself; keep the standalone
+				    greeting only where there is no card (signed out / free BYOK). */}
+				{!(cloudState.signedIn && (cloudIsActive || isPaidPlan)) ? (
+					<WelcomeIdentity
+						email={cloudState.email}
+						name={cloudState.name}
+						plan={planLabel}
+						signedIn={cloudState.signedIn}
+					/>
+				) : null}
+				{cloudIsActive && cloudState.signedIn ? (
+					<>
+						<WelcomeCloudCard plan={cloudPlan} state={cloudState} />
+						<LiveFailoverCard minimized />
+					</>
+				) : isPaidPlan ? (
+					<>
+						{/* Pro but running on VdevAI Key Rotation: the plan card plus the
+						    live rotation chain, so the active path is always visible. */}
+						<WelcomeUsageCard plan={cloudPlan} state={cloudState} />
+						<LiveFailoverCard />
+					</>
+				) : (
+					<LiveFailoverCard />
+				)}
 				{!showWhatsNewModal && (
 					<>
 						<BannerCarousel banners={activeBanners} />

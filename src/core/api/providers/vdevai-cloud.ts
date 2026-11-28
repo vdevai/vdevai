@@ -9,6 +9,8 @@ import type { Mode } from "@shared/storage/types"
 import type { ChatCompletionTool as OpenAITool } from "openai/resources/chat/completions"
 import { CloudAuthManager } from "@/custom/cloud/CloudAuthManager"
 import { cloudModelId } from "@/custom/cloud/cloudApi"
+import { createFallbackLatch } from "@/custom/cloud/fallbackLatch"
+import { createCloudQuotaFailure, quotaReason } from "@/custom/cloud/quotaFailure"
 import { LicenseManager } from "@/custom/licensing/LicenseManager"
 import type { ClineStorageMessage } from "@/shared/messages/content"
 import { Logger } from "@/shared/services/Logger"
@@ -33,7 +35,9 @@ export class VdevCloudHandler implements ApiHandler {
 	/** Set by the task so the switch is visible in the chat instead of silent. */
 	onStatus?: (text: string) => void
 
-	private fallbackActive = false
+	private readonly fallback = createFallbackLatch()
+	/** One chat row per task when Cloud hands over to the local pool. */
+	private fallbackAnnounced = false
 	private fallbackHandler?: ApiHandler
 
 	constructor(
@@ -126,13 +130,9 @@ export class VdevCloudHandler implements ApiHandler {
 		tools?: ClineTool[],
 		_useResponseApi?: boolean,
 	): ApiStream {
-		if (this.fallbackActive) {
-			const fallback = await this.buildFallbackHandler()
-			if (fallback) {
-				yield* fallback.createMessage(systemPrompt, messages, tools as unknown as OpenAITool[])
-				return
-			}
-		}
+		// Every request starts on Cloud again. A plan upgrade (free → Pro) must
+		// take effect on the next turn, not only in a brand-new task.
+		this.fallback.beginTurn()
 
 		let handler = await this.buildHandler()
 		let emitted = false
@@ -145,15 +145,26 @@ export class VdevCloudHandler implements ApiHandler {
 		} catch (error) {
 			if (!emitted && (isQuotaExceeded(error) || isTrialPoolFull(error))) {
 				const fallback = await this.buildFallbackHandler()
+				const reason = isTrialPoolFull(error) ? trialPoolMessage() : quotaReason(error)
 				if (fallback) {
 					// A quota/pool failure happens before the first byte, so retrying the
 					// same request on the free pool cannot duplicate tool calls.
-					this.fallbackActive = true
-					this.announceFallback(isTrialPoolFull(error) ? trialPoolMessage() : quotaMessage(error))
-					yield* fallback.createMessage(systemPrompt, messages, tools as unknown as OpenAITool[])
-					return
+					this.fallback.activate()
+					if (!this.fallbackAnnounced) {
+						this.fallbackAnnounced = true
+						this.announceFallback(reason)
+					}
+					try {
+						yield* fallback.createMessage(systemPrompt, messages, tools as unknown as OpenAITool[])
+						return
+					} catch (fallbackError) {
+						// Keep both causes: "Request timed out" alone sent users chasing
+						// their BYOK keys while the real trigger was Cloud quota.
+						throw combinedFallbackError(reason, fallbackError)
+					}
 				}
-				throw new Error(isTrialPoolFull(error) ? trialPoolMessage() : quotaMessage(error))
+				// No local pool to fall back to: surface the upgrade path at once.
+				throw cloudQuotaFailure(error)
 			}
 
 			if (emitted || !isUnauthorized(error)) {
@@ -176,14 +187,14 @@ export class VdevCloudHandler implements ApiHandler {
 	}
 
 	getModel(): ApiHandlerModel {
-		if (this.fallbackActive && this.fallbackHandler) {
+		if (this.fallback.isActive() && this.fallbackHandler) {
 			return this.fallbackHandler.getModel()
 		}
 		return { id: this.modelId(), info: this.modelInfo() }
 	}
 
 	async getApiStreamUsage() {
-		if (this.fallbackActive && this.fallbackHandler) {
+		if (this.fallback.isActive() && this.fallbackHandler) {
 			return this.fallbackHandler.getApiStreamUsage?.()
 		}
 		// Usage and cost are recorded server-side; the UI polls /v1/me/usage.
@@ -214,11 +225,33 @@ function isQuotaExceeded(error: unknown): boolean {
 	return /QUOTA_EXCEEDED|usage limit reached/i.test(message)
 }
 
-function quotaMessage(error: unknown): string {
-	const candidate = error as { error?: { message?: string }; message?: string }
-	const detail = candidate?.error?.message ?? candidate?.message
-	const suffix = detail ? ` ${detail}` : ""
-	return `Your 10 free VdevAI Credits are used up. Upgrade to Pro ($7.99/mo for 1,000 VdevAI Credits + DEEP mode) or connect your own BYOK key.${suffix}`
+/**
+ * When the local pool also fails, name both causes and preserve the pool
+ * error's status/code so retry/auth classification still works.
+ */
+function combinedFallbackError(reason: string, fallbackError: unknown): Error {
+	const shortReason = reason.length > 220 ? `${reason.slice(0, 217)}…` : reason
+	const combined = new Error(
+		`VdevAI Cloud could not serve this request (${shortReason}) and your own-provider fallback also failed: ${errorMessage(fallbackError)}`,
+		{ cause: fallbackError },
+	) as Error & { status?: number; code?: string; nonRetryable?: boolean }
+	const source = fallbackError as { status?: number; code?: string; nonRetryable?: boolean } | undefined
+	if (typeof source?.status === "number") combined.status = source.status
+	if (typeof source?.code === "string") combined.code = source.code
+	if (source?.nonRetryable === true) combined.nonRetryable = true
+	return combined
+}
+
+/**
+ * Cloud ledger/pool spent. Marked non-retryable so the Task skips its retry
+ * ladder and the upgrade card is shown immediately.
+ */
+function cloudQuotaFailure(error: unknown) {
+	const poolFull = isTrialPoolFull(error)
+	return createCloudQuotaFailure({
+		code: poolFull ? "TRIAL_DAILY_CAP" : "QUOTA_EXCEEDED",
+		message: poolFull ? trialPoolMessage() : quotaReason(error),
+	})
 }
 
 /** Shared free-trial pool is exhausted for today (429 TRIAL_DAILY_CAP). */

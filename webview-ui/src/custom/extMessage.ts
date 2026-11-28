@@ -14,3 +14,10 @@ export const openSettingsWindow = (targetSection?: string) =>
 	PLATFORM_CONFIG.postMessage({ type: "openSettingsPanel", ...(targetSection ? { targetSection } : {}) })
 
 export const closeSettingsWindow = () => PLATFORM_CONFIG.postMessage({ type: "closeSettingsPanel" })
+
+/**
+ * Maximize / restore the chat. The extension decides which way to toggle: with
+ * no editor panel open it opens one, otherwise it closes it and the chat comes
+ * back to the sidebar.
+ */
+export const toggleChatWindow = () => PLATFORM_CONFIG.postMessage({ type: "toggleChatPanel" })

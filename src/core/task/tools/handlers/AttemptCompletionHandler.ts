@@ -22,13 +22,11 @@ import {
 	writeProjectIntelligenceFiles,
 } from "@/custom/project-intelligence"
 import type { ToolResponse } from "../../index"
-import { showNotificationForApproval } from "../../utils"
 import { buildUserFeedbackContent } from "../../utils/buildUserFeedbackContent"
 import type { IPartialBlockHandler, IToolHandler } from "../ToolExecutorCoordinator"
 import type { TaskConfig } from "../types/TaskConfig"
 import type { StronglyTypedUIHelpers } from "../types/UIHelpers"
 import { getTaskCompletionTelemetry } from "../utils"
-import { ToolResultUtils } from "../utils/ToolResultUtils"
 
 const TASK_PREVIEW_MAX_CHARS = 8000
 
@@ -193,63 +191,28 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 		}
 
 		let commandResult: any
-		const lastMessage = config.messageState.getClineMessages().at(-1)
 
 		if (command) {
-			if (lastMessage && lastMessage.ask !== "command") {
-				// haven't sent a command message yet so first send completion_result then command
-				const completionMessageTs = await config.callbacks.say("completion_result", result, undefined, undefined, false)
-				await config.callbacks.saveCheckpoint(true, completionMessageTs)
-				await addNewChangesFlagToLastCompletionResultMessage()
-				telemetryService.captureTaskCompleted(config.ulid, getTaskCompletionTelemetry(config))
-			} else {
-				// we already sent a command message, meaning the complete completion message has also been sent
-				await config.callbacks.saveCheckpoint(true)
-			}
+			// NEVER execute the completion command: nothing may happen after the task
+			// is complete (a `npm run dev` here used to appear *after* "Task
+			// Completed"). Show it as a suggestion instead, and emit it **before**
+			// the completion result so "Task Completed" is the last message.
+			await config.callbacks.removeLastPartialMessageIfExistsWithType("ask", "command")
+			await config.callbacks.say("command", command, undefined, undefined, false)
+			Logger.info(`[attempt_completion] suggested command (not executed): ${command}`)
 
 			// Attempt completion is a special tool where we want to update the focus chain list before the user provides response
 			if (!block.partial && config.focusChainSettings.enabled) {
 				await config.callbacks.updateFCListFromToolResponse(block.params.task_progress)
 			}
-
-			// Check if command should be auto-approved
-			// attempt_completion commands don't have requires_approval param, so we treat them as safe commands
-			const autoApproveResult = config.autoApprover?.shouldAutoApproveTool(ClineDefaultTool.BASH)
-			const autoApproveSafe = Array.isArray(autoApproveResult) ? autoApproveResult[0] : autoApproveResult
-
-			if (autoApproveSafe) {
-				// Auto-approve flow - show command as 'say' instead of 'ask'
-				await config.callbacks.removeLastPartialMessageIfExistsWithType("ask", "command")
-				await config.callbacks.say("command", command, undefined, undefined, false)
-			} else {
-				// Manual approval flow - need to ask for approval
-				showNotificationForApproval(
-					`VdevAI wants to execute a command: ${command}`,
-					config.autoApprovalSettings.enableNotifications,
-				)
-
-				const didApprove = await ToolResultUtils.askApprovalAndPushFeedback("command", command, config)
-				if (!didApprove) {
-					return formatResponse.toolDenied()
-				}
-			}
-
-			// Execute the command
-			const [userRejected, execCommandResult] = await config.callbacks.executeCommandTool(command!, undefined) // no timeout for attempt_completion command
-
-			if (userRejected) {
-				config.taskState.didRejectTool = true
-				return execCommandResult
-			}
-			// user didn't reject, but the command may have output
-			commandResult = execCommandResult
-		} else {
-			// Send the complete completion_result message (partial was already removed above)
-			const completionMessageTs = await config.callbacks.say("completion_result", result, undefined, undefined, false)
-			await config.callbacks.saveCheckpoint(true, completionMessageTs)
-			await addNewChangesFlagToLastCompletionResultMessage()
-			telemetryService.captureTaskCompleted(config.ulid, getTaskCompletionTelemetry(config))
 		}
+
+		// Send the complete completion_result message LAST (partial was already
+		// removed above), so the chat always ends on "Task Completed".
+		const completionMessageTs = await config.callbacks.say("completion_result", result, undefined, undefined, false)
+		await config.callbacks.saveCheckpoint(true, completionMessageTs)
+		await addNewChangesFlagToLastCompletionResultMessage()
+		telemetryService.captureTaskCompleted(config.ulid, getTaskCompletionTelemetry(config))
 
 		// Project Intelligence: merge milestones/decisions into `.project-ai/`
 		// locally (no extra LLM request). Never blocks completion.

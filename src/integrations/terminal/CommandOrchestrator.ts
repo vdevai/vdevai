@@ -26,6 +26,7 @@ import {
 	CHUNK_BYTE_SIZE,
 	CHUNK_DEBOUNCE_MS,
 	CHUNK_LINE_COUNT,
+	COMPLETION_STALL_RECOVERY_MS,
 	COMPLETION_TIMEOUT_MS,
 	MAX_BYTES_BEFORE_FILE,
 	MAX_LINES_BEFORE_FILE,
@@ -62,6 +63,7 @@ export async function orchestrateCommandExecution(
 		onProceedWhileRunning,
 		terminalType = "vscode",
 		suppressUserInteraction = false,
+		completionStallRecoveryMs = COMPLETION_STALL_RECOVERY_MS,
 	} = options
 
 	const say = async (
@@ -121,6 +123,9 @@ export async function orchestrateCommandExecution(
 	let outputBuffer: string[] = []
 	let outputBufferSize = 0
 	let chunkTimer: NodeJS.Timeout | null = null
+
+	// Wall-clock of the last output line; drives the completion-stall watchdog.
+	let lastOutputAt = Date.now()
 
 	// Track if buffer gets stuck
 	let bufferStuckTimer: NodeJS.Timeout | null = null
@@ -366,6 +371,7 @@ export async function orchestrateCommandExecution(
 
 	const outputLines: string[] = []
 	process.on("line", async (line: string) => {
+		lastOutputAt = Date.now()
 		if (didCancelViaUi) {
 			return
 		}
@@ -552,8 +558,63 @@ export async function orchestrateCommandExecution(
 				throw error
 			}
 		} else {
-			// No timeout - wait for process to complete
-			await process
+			// No explicit timeout: wait for completion, but never hang forever. If
+			// the terminal goes silent without ever reporting completion (shell
+			// integration can drop the exit event, e.g. on a reused terminal), the
+			// turn used to sit on "Command still running" indefinitely.
+			await new Promise<void>((resolve, reject) => {
+				const poll = setInterval(
+					() => {
+						if (completed || Date.now() - lastOutputAt >= completionStallRecoveryMs) {
+							clearInterval(poll)
+							resolve()
+						}
+					},
+					Math.min(1000, Math.max(10, completionStallRecoveryMs)),
+				)
+				void Promise.resolve(process).then(
+					() => {
+						clearInterval(poll)
+						resolve()
+					},
+					(error) => {
+						// A failed process must still surface to the caller.
+						clearInterval(poll)
+						reject(error)
+					},
+				)
+			})
+
+			if (!completed) {
+				// Same recovery as the explicit timeout path: release any pending
+				// command_output ask, let the terminal keep running, and hand back
+				// the output captured so far so the agent can continue.
+				didContinue = true
+				releaseAnyPendingCommandOutputAsk()
+				if (chunkTimer) {
+					clearTimeout(chunkTimer)
+					chunkTimer = null
+				}
+				if (completionTimer) {
+					clearTimeout(completionTimer)
+					completionTimer = null
+				}
+				process.continue()
+				// The command is no longer being awaited, so close its row out:
+				// otherwise history keeps showing "Running command:" forever.
+				await clearCommandState()
+				await setTimeoutPromise(50)
+				const stalledResult = terminalManager.processOutput(outputLines)
+				cleanupFileBased()
+				return {
+					userRejected: false,
+					result: `Command stopped reporting progress (no exit status for ${Math.round(completionStallRecoveryMs / 1000)}s) and is still running in the terminal. ${
+						stalledResult.length > 0 ? `\nOutput so far:\n${stalledResult}` : ""
+					}`,
+					completed: false,
+					outputLines,
+				}
+			}
 		}
 	}
 
@@ -582,9 +643,18 @@ export async function orchestrateCommandExecution(
 	let resultOutputLines: string[]
 
 	if (isWritingToFile) {
-		// Build summary from first and last lines
-		const skippedLines = totalLineCount - firstLines.length - lastLines.length
-		const summaryLines = [...firstLines, `\n... (${skippedLines} lines written to ${largeOutputLogPath}) ...\n`, ...lastLines]
+		// Build a summary from the first and last lines. Both windows are slices
+		// of the same stream, so they can overlap (20 huge HTML lines filled both
+		// the "first" and "last" 100). Compute the overlap from the line count
+		// instead of de-duplicating by content, which would collapse genuinely
+		// repeated log lines. The log path goes first so it survives byte
+		// clamping.
+		const tailStartIndex = Math.max(0, totalLineCount - lastLines.length)
+		const overlappingLines = Math.max(0, Math.min(firstLines.length, totalLineCount) - tailStartIndex)
+		const tailSlice = lastLines.slice(overlappingLines)
+		const skippedLines = Math.max(0, totalLineCount - firstLines.length - tailSlice.length)
+		const fileNote = `... (${skippedLines} lines written to ${largeOutputLogPath}) ...`
+		const summaryLines = [fileNote, ...firstLines, ...tailSlice]
 		result = terminalManager.processOutput(summaryLines)
 		resultOutputLines = summaryLines
 	} else {

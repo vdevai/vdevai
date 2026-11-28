@@ -78,7 +78,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	await cleanupLegacyVSCodeStorage(context)
 
 	// 3. One-time export of VSCode's native storage to shared file-backed stores.
-	// After this, all platforms (VSCode, CLI, JetBrains) read from ~/.cline/data/.
+	// After this, all platforms (VSCode, CLI, JetBrains) read from ~/.vdevai/data/.
 	const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
 	const storageContext = createStorageContext({ workspacePath })
 	await exportVSCodeStorageToSharedFiles(context, storageContext)
@@ -100,6 +100,22 @@ export async function activate(context: vscode.ExtensionContext) {
 	const cloudAuthManager = CloudAuthManager.get(context)
 	context.subscriptions.push(cloudAuthManager)
 	await cloudAuthManager.initialize()
+
+	// Plan changes happen in the browser (checkout / billing portal). Returning to
+	// the editor is the natural moment to reconcile the entitlement, so a
+	// successful upgrade shows up immediately instead of waiting for the
+	// webview's 15s poll — or worse, looking like the payment was ignored.
+	context.subscriptions.push(
+		vscode.window.onDidChangeWindowState((windowState) => {
+			if (!windowState.focused) {
+				return
+			}
+			void cloudAuthManager
+				.refreshIfStale()
+				.then((refreshed) => (refreshed ? webview.controller.postStateToWebview() : undefined))
+				.catch(() => undefined)
+		}),
+	)
 
 	// 5. Register services and commands specific to VS Code
 	// VdevAI: read-only pool diagnostics — validates every configured key with the
@@ -203,6 +219,17 @@ export async function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(vscode.commands.registerCommand(commands.HistoryButton, () => sendHistoryButtonClickedEvent()))
 	context.subscriptions.push(vscode.commands.registerCommand(commands.AccountButton, () => sendAccountButtonClickedEvent()))
 	context.subscriptions.push(vscode.commands.registerCommand(commands.WorktreesButton, () => sendWorktreesButtonClickedEvent()))
+
+	// Maximize / restore the chat from the view title bar. VS Code has no command
+	// to maximize the *primary* side bar (#340915), so "maximize" opens the same
+	// chat in a full-window editor panel and "restore" closes it again.
+	void vscode.commands.executeCommand("setContext", "vdevai.chatPanelOpen", false)
+	const toggleChatPanel = async () => {
+		const instance = WebviewProvider.getInstance() as VscodeWebviewProvider
+		await instance.toggleChatPanel()
+	}
+	context.subscriptions.push(vscode.commands.registerCommand(commands.MaximizeChat, toggleChatPanel))
+	context.subscriptions.push(vscode.commands.registerCommand(commands.RestoreChat, toggleChatPanel))
 
 	/*
 	We use the text document content provider API to show the left side for diff view by creating a
@@ -565,10 +592,7 @@ ${ctx.cellJson || "{}"}
 	// Register the openWalkthrough command handler
 	context.subscriptions.push(
 		vscode.commands.registerCommand(commands.Walkthrough, async () => {
-			await vscode.commands.executeCommand(
-				"workbench.action.openWalkthrough",
-				`${context.extension.id}#VdevAIWalkthrough`,
-			)
+			await vscode.commands.executeCommand("workbench.action.openWalkthrough", `${context.extension.id}#VdevAIWalkthrough`)
 			telemetryService.captureButtonClick("command_openWalkthrough")
 		}),
 	)

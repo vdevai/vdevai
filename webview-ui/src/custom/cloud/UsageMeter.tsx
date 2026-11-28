@@ -31,9 +31,7 @@ export const UsageMeter = ({ label, window }: UsageMeterProps) => {
 				<div className={`h-full rounded-full ${tone}`} style={{ width: `${percent}%` }} />
 			</div>
 			<div className="flex items-center justify-between text-[11px] text-description">
-				<span>
-					{percent}% used · {window?.requests ?? 0} request{(window?.requests ?? 0) === 1 ? "" : "s"}
-				</span>
+				<span>{percent}% used</span>
 				<span>Resets {resetLabel}</span>
 			</div>
 		</div>

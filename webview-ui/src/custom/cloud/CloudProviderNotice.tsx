@@ -145,9 +145,13 @@ export const CloudProviderNotice = ({ cloud, className, context = "chat" }: Clou
 		)
 	}
 
-	// Free trial active: AUTO-only hosted routing while credits remain.
+	// Free trial active: AUTO-only hosted routing while credits remain. Cloud is
+	// already the selected provider here (that is why the status is trial-active),
+	// so "Use VdevAI Cloud" used to re-write the same value and look dead — point
+	// the user at the place that shows the credit balance instead.
 	if (cloud.status === "trial-active") {
 		const remaining = cloud.trial?.remainingCredits ?? 0
+		const granted = cloud.trial?.grantedCredits ?? 0
 		return (
 			<Alert
 				className={alertClassName}
@@ -158,7 +162,8 @@ export const CloudProviderNotice = ({ cloud, className, context = "chat" }: Clou
 				variant="default">
 				<AlertDescription>
 					<p className="m-0 text-xs">
-						AI-AUTO only · 64k context · credits never reset.{" "}
+						{remaining}
+						{granted > 0 ? ` of ${granted}` : ""} credits left · AI-AUTO only · 64k context · credits never reset.{" "}
 						{cloud.trialPoolBusy
 							? "Today's shared free pool is full — your credits unlock at 00:00 UTC."
 							: "Upgrade to Pro for 1,000 monthly credits and DEEP."}
@@ -167,10 +172,9 @@ export const CloudProviderNotice = ({ cloud, className, context = "chat" }: Clou
 					<div className="mt-2 flex flex-wrap gap-2">
 						<button
 							className="vdev-brand-btn px-3 py-1.5 text-xs font-semibold"
-							disabled={cloud.busy}
-							onClick={() => void cloud.switchToCloud()}
+							onClick={cloud.openCloudSettings}
 							type="button">
-							Use VdevAI Cloud
+							Open Plan &amp; Usage
 						</button>
 						<VSCodeButton appearance="secondary" onClick={cloud.openUpgradePage}>
 							Upgrade to Pro

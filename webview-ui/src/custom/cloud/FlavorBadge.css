@@ -1,0 +1,14 @@
+.vd-flavor-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 8px;
+	border: 1px solid var(--vscode-editorWarning-foreground, #cca700);
+	border-radius: 999px;
+	color: var(--vscode-editorWarning-foreground, #cca700);
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	vertical-align: middle;
+}

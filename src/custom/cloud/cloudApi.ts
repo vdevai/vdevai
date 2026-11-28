@@ -308,14 +308,18 @@ export class CloudApi {
 			{ method: "POST", body: JSON.stringify(deviceId ? { device_id: deviceId } : {}) },
 			accessToken,
 		)
+		// The claim endpoint answers in camelCase today; older deployments used
+		// snake_case. Read both so a field rename can never silently look like
+		// "claimed 0 credits".
+		const camel = (name: string, snake: string): unknown => json[name] ?? json[snake]
 		return {
 			granted: Boolean(json.granted),
-			alreadyClaimed: Boolean(json.alreadyClaimed),
+			alreadyClaimed: Boolean(camel("alreadyClaimed", "already_claimed")),
 			credits: Number(json.credits ?? 0),
-			remainingCredits: Number(json.remainingCredits ?? 0),
-			contextCapTokens: Number(json.contextCapTokens ?? 0),
+			remainingCredits: Number(camel("remainingCredits", "remaining_credits") ?? 0),
+			contextCapTokens: Number(camel("contextCapTokens", "context_cap_tokens") ?? 0),
 			mode: String(json.mode ?? "auto"),
-			dailyRemainingUsd: Number(json.dailyRemainingUsd ?? 0),
+			dailyRemainingUsd: Number(camel("dailyRemainingUsd", "daily_remaining_usd") ?? 0),
 			...(json.reason ? { reason: String(json.reason) } : {}),
 		}
 	}
@@ -444,22 +448,63 @@ function mapWindow(window: any): CloudUsageWindowView {
 	}
 }
 
-function mapTrial(json: any): CloudTrialView | undefined {
+/**
+ * Maps the trial ledger from `/v1/me` or `/v1/me/usage`.
+ *
+ * Both shapes are accepted: the API has shipped `granted_credits`-style keys and
+ * camelCase keys. Reading only one shape made a granted trial render as
+ * "0 / 0 Credits" (or look exhausted), which is indistinguishable from a missing
+ * grant — so never narrow this back to a single casing.
+ */
+export function mapTrial(json: any): CloudTrialView | undefined {
 	if (!json || typeof json !== "object") {
 		return undefined
 	}
+	const num = (snake: string, camel: string): number => Number(json[snake] ?? json[camel] ?? 0)
+	const claimedAt = json.claimed_at ?? json.claimedAt
 	return {
 		enabled: Boolean(json.enabled),
 		claimed: Boolean(json.claimed),
-		grantedCredits: Number(json.granted_credits ?? 0),
-		remainingCredits: Number(json.remaining_credits ?? 0),
-		grantedUsd: Number(json.granted_usd ?? 0),
-		usedUsd: Number(json.used_usd ?? 0),
-		remainingUsd: Number(json.remaining_usd ?? 0),
-		dailyCapUsd: Number(json.daily_cap_usd ?? 0),
-		dailyRemainingUsd: Number(json.daily_remaining_usd ?? 0),
-		contextCapTokens: Number(json.context_cap_tokens ?? 0),
+		grantedCredits: num("granted_credits", "grantedCredits"),
+		remainingCredits: num("remaining_credits", "remainingCredits"),
+		grantedUsd: num("granted_usd", "grantedUsd"),
+		usedUsd: num("used_usd", "usedUsd"),
+		remainingUsd: num("remaining_usd", "remainingUsd"),
+		dailyCapUsd: num("daily_cap_usd", "dailyCapUsd"),
+		dailyRemainingUsd: num("daily_remaining_usd", "dailyRemainingUsd"),
+		contextCapTokens: num("context_cap_tokens", "contextCapTokens"),
 		mode: String(json.mode ?? "auto"),
-		...(json.claimed_at ? { claimedAt: String(json.claimed_at) } : {}),
+		...(claimedAt ? { claimedAt: String(claimedAt) } : {}),
+	}
+}
+
+/**
+ * Human-readable explanation for a trial claim that the server refused, so the
+ * Plan & Usage screen can say *why* there are no credits instead of silently
+ * rendering a 0 balance.
+ */
+export function describeTrialRefusal(reason?: string): string {
+	const code = (reason ?? "").trim().toLowerCase()
+	switch (code) {
+		case "":
+			return "The free trial credits were not granted for this account. Try signing in again, or keep using your own keys."
+		case "github_not_linked":
+		case "github_required":
+		case "no_github":
+			return "Link a GitHub account to claim the 10 free trial credits."
+		case "github_too_new":
+		case "account_too_new":
+		case "github_account_too_young":
+			return "Free trial credits need a GitHub account at least 30 days old."
+		case "already_claimed":
+			return "The 10 free trial credits were already claimed on this account."
+		case "velocity":
+		case "velocity_limit":
+		case "rate_limited":
+			return "The free trial credits could not be claimed right now (too many requests). Try again in a few minutes."
+		case "trial_disabled":
+			return "The free trial is not available right now. Your own keys keep working."
+		default:
+			return `The free trial credits were not granted (${reason}).`
 	}
 }

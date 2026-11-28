@@ -283,6 +283,38 @@
 					"IS_DEV": "true"
 				}
 			}
+		},
+		{
+			// Local stand-in for api.vdevai.com. Used by the
+			// "VdevAI: Run Extension (local cloud mock)" launch config so the
+			// whole Cloud sign-in / trial / chat flow can be tested offline.
+			"label": "mock-cloud",
+			"type": "process",
+			"command": "node",
+			"args": [
+				"scripts/mock-cloud.mjs"
+			],
+			"isBackground": true,
+			"problemMatcher": [
+				{
+					"owner": "mock-cloud",
+					"pattern": [
+						{
+							"regexp": "."
+						}
+					],
+					"background": {
+						"activeOnStart": true,
+						"beginsPattern": "\\[mock-cloud\\] listening",
+						"endsPattern": "\\[mock-cloud\\] listening"
+					}
+				}
+			],
+			"presentation": {
+				"reveal": "always",
+				"panel": "dedicated",
+				"clear": true
+			}
 		}
 	],
 	"inputs": [

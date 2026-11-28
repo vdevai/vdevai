@@ -32,16 +32,16 @@ class ClineTempManagerImpl {
 	private cleanupIntervalId: NodeJS.Timeout | null = null
 
 	constructor() {
-		// Uses system temp directory with a dedicated "cline" subdirectory when possible:
-		// macOS: /var/folders/xx/.../T/cline
-		// Windows: C:\Users\{user}\AppData\Local\Temp\cline
-		// Linux: /tmp/cline
+		// Uses the system temp directory with a dedicated "vdevai" subdirectory when possible:
+		// macOS: /var/folders/xx/.../T/vdevai
+		// Windows: C:\Users\{user}\AppData\Local\Temp\vdevai
+		// Linux: /tmp/vdevai
 		const baseTempDir = os.tmpdir()
-		const clineTempDir = path.join(baseTempDir, "cline")
+		const vdevaiTempDir = path.join(baseTempDir, "vdevai")
 
 		try {
-			fs.mkdirSync(clineTempDir, { recursive: true })
-			this.tempDir = clineTempDir
+			fs.mkdirSync(vdevaiTempDir, { recursive: true })
+			this.tempDir = vdevaiTempDir
 		} catch {
 			this.tempDir = baseTempDir
 		}

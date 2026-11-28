@@ -3,6 +3,7 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
+import { isCloudCreditsExhausted } from "@shared/cloud/quotaMessage"
 import { ChevronDownIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { useEffect, useMemo, useState } from "react"
@@ -12,8 +13,31 @@ import { CloudHudBar } from "@/custom/cloud/CloudHudBar"
 import { VdevLogo } from "../brand/VdevLogo"
 import { PoolActivityStrip } from "./PoolActivityStrip"
 
-type Msg = { ts?: number; say?: string; ask?: string; text?: string; partial?: boolean }
+type Msg = { ts?: number; say?: string; ask?: string; text?: string; partial?: boolean; commandCompleted?: boolean }
 type Tone = "idle" | "work" | "done" | "warn"
+
+/**
+ * Terminal chatter: a running command streams `command` / `command_output`
+ * asks, and a background one keeps doing so after the turn ends. Those must not
+ * drive the task state — otherwise a finished task flips back to "Waiting for
+ * your input" while its last command is still printing.
+ */
+const isTerminalOutput = (message?: Msg): boolean => {
+	if (!message) return false
+	if (message.ask === "command_output" || message.say === "command_output") return true
+	return message.say === "command" && !message.commandCompleted
+}
+
+/** Tool name from a `say: "tool"` row (`{"tool":"summarizeTask", …}`). */
+const toolNameOf = (message?: Msg): string | undefined => {
+	if (message?.say !== "tool" || !message.text) return undefined
+	try {
+		const parsed = JSON.parse(message.text) as { tool?: unknown }
+		return typeof parsed?.tool === "string" ? parsed.tool : undefined
+	} catch {
+		return undefined
+	}
+}
 
 interface MissionHudProps {
 	poolActive?: boolean
@@ -66,7 +90,15 @@ export const MissionHud = ({
 	const isWorking = useMemo(() => {
 		if (!apiReq?.text) return false
 		try {
-			const info = JSON.parse(apiReq.text) as { cost?: number }
+			const info = JSON.parse(apiReq.text) as {
+				cost?: number
+				cancelReason?: string
+				streamingFailedMessage?: string
+			}
+			// A failed request is finished. `cost` is never written on the error
+			// path, so without this the HUD kept counting "Waiting for the AI
+			// model · 200s" long after the turn had surfaced an error.
+			if (info.streamingFailedMessage || info.cancelReason) return false
 			return typeof info.cost !== "number"
 		} catch {
 			return false
@@ -109,20 +141,30 @@ export const MissionHud = ({
 	}, [messages])
 
 	const completed = useMemo(() => {
-		// A task can finish, then the user can keep chatting. Only the *latest*
-		// message decides whether we are still in the completed state; checking
-		// the whole history left the HUD stuck on DONE forever.
-		const last = messages[messages.length - 1]
+		// A task can finish, then the user can keep chatting, and terminal output
+		// can keep arriving from a background command. Only the latest *meaningful*
+		// message decides whether we are still in the completed state.
+		const last = [...messages].reverse().find((m) => !isTerminalOutput(m))
 		return last?.say === "completion_result" || last?.ask === "completion_result"
 	}, [messages])
 
 	// A trailing `ask` means the turn is blocked on the user (approval, follow-up,
-	// tool confirmation). Without this the HUD claimed "Ready when you are" while
-	// a command was actually waiting for a click.
+	// tool confirmation). Terminal output is *not* a user decision — the
+	// "Proceed While Running" button is optional, so a running command must not
+	// read as "Waiting for your input".
 	const awaitingUser = useMemo(() => {
 		const last = messages[messages.length - 1]
-		if (!last?.ask) return false
+		if (!last?.ask || isTerminalOutput(last)) return false
 		return last.ask !== "completion_result"
+	}, [messages])
+
+	// "You can proceed" is only true while the optional "Proceed While Running"
+	// affordance exists (a pending `command_output` ask). A bare `say: command`
+	// row with no exit status is the agent still waiting, so the copy must not
+	// promise something the UI does not offer.
+	const canProceed = useMemo(() => {
+		const last = messages[messages.length - 1]
+		return last?.ask === "command_output"
 	}, [messages])
 
 	const wasCancelled = useMemo(
@@ -134,9 +176,28 @@ export const MissionHud = ({
 		const last = messages[messages.length - 1]
 		if (!last) return { status: "Ready when you are", tone: "idle" }
 		if (completed) return { status: "All done — task complete", tone: "done" }
+		// A command that is still printing is work, not a prompt: the optional
+		// "Proceed While Running" button must not turn into "Waiting for your input".
+		if (isTerminalOutput(last)) return { status: "Running a command", tone: "work" }
 		if (awaitingUser) return { status: "Waiting for your input", tone: "warn" }
 		if (wasCancelled) return { status: "Task stopped", tone: "idle" }
-		const text = last.text ?? ""
+		// Ignore trailing terminal chatter so the last real step drives the label.
+		const signal = [...messages].reverse().find((m) => !isTerminalOutput(m)) ?? last
+		// Tool rows are authoritative: the summarizer's payload is a summary of the
+		// conversation and mentions read_file/write_to_file, and
+		// `api_req_started` embeds the whole formatted request (including previous
+		// tool results such as "[attempt_completion] Result: Done"). Sniffing that
+		// text produced wrong labels ("Reading …" while condensing, "Wrapping up"
+		// on a brand-new follow-up turn).
+		const tool = toolNameOf(signal)
+		if (tool === "summarizeTask") return { status: "Condensing the conversation", tone: "work" }
+		if (tool === "attempt_completion") return { status: "Wrapping up", tone: "work" }
+		if (signal.say === "api_req_started") {
+			return isWorking
+				? { status: `Waiting for ${providerLabel}`, tone: "work" }
+				: { status: "Ready when you are", tone: "idle" }
+		}
+		const text = signal.text ?? ""
 		const lower = text.toLowerCase()
 		const file = FILE_RE.exec(text)?.[1]
 		if (lower.includes("write_to_file") || lower.includes("replace_in_file"))
@@ -145,23 +206,38 @@ export const MissionHud = ({
 		if (lower.includes("execute_command")) return { status: "Running a command", tone: "work" }
 		if (lower.includes("search_files") || lower.includes("list_files"))
 			return { status: "Scanning the project", tone: "work" }
-		if (lower.includes("attempt_completion")) return { status: "Wrapping up", tone: "work" }
-		if (last.say === "reasoning" && last.partial) return { status: "Thinking it through", tone: "work" }
-		if (last.say === "error_retry") {
+		if (signal.say === "reasoning" && signal.partial) return { status: "Thinking it through", tone: "work" }
+		if (signal.say === "error_retry") {
 			let failed = false
+			let nonRetryable = false
+			let detail = ""
 			try {
-				failed = JSON.parse(last.text ?? "{}")?.failed === true
+				const info = JSON.parse(signal.text ?? "{}") as {
+					failed?: boolean
+					nonRetryable?: boolean
+					errorMessage?: string
+				}
+				failed = info?.failed === true
+				nonRetryable = info?.nonRetryable === true
+				detail = String(info?.errorMessage ?? "")
 			} catch {
-				/* not JSON */
+				detail = signal.text ?? ""
 			}
-			const rateLimited = /rate.?limit|429|too many requests|daily|quota/i.test(last.text ?? "")
+			// Cloud credits (including the one-time trial) are spent: the honest
+			// status is "upgrade", not "retrying" — retrying cannot refill it.
+			if (isCloudCreditsExhausted(detail)) {
+				return { status: failed ? "Free credits used up" : "Free credits used up — retrying", tone: "warn" }
+			}
+			const rateLimited = /rate.?limit|429|too many requests|daily|quota/i.test(detail || (signal.text ?? ""))
 			return {
 				status: rateLimited
 					? failed
 						? "Rate limit reached"
 						: "Rate limit reached — retrying"
 					: failed
-						? "AI model unavailable"
+						? nonRetryable
+							? "Request failed — pick an option"
+							: "AI model unavailable"
 						: "AI model hiccup — retrying",
 				tone: "warn",
 			}
@@ -197,7 +273,13 @@ export const MissionHud = ({
 	const phaseWord = useMemo(() => {
 		if (tone === "done") return "DONE"
 		if (tone === "warn")
-			return status.startsWith("Waiting for your input") ? "INPUT" : status.startsWith("Rate limit") ? "LIMIT" : "RETRY"
+			return status.startsWith("Waiting for your input")
+				? "INPUT"
+				: status.startsWith("Free credits")
+					? "LIMIT"
+					: status.startsWith("Rate limit")
+						? "LIMIT"
+						: "RETRY"
 		if (tone === "idle") return "IDLE"
 		const s = status.toLowerCase()
 		if (s.startsWith("waiting for your")) return "INPUT"
@@ -208,23 +290,30 @@ export const MissionHud = ({
 		if (s.startsWith("running")) return "RUN"
 		if (s.startsWith("scanning")) return "SCAN"
 		if (s.startsWith("thinking")) return "THINK"
+		if (s.startsWith("condensing")) return "COMPACT"
 		if (s.startsWith("wrapping")) return "FINISH"
 		return "WORK"
 	}, [status, tone])
 
 	const statusMeta =
 		tone === "work"
-			? `${providerLabel}${elapsed > 0 ? ` · ${elapsed}s` : ""}`
+			? status === "Running a command"
+				? `Command still running${elapsed > 0 ? ` · ${elapsed}s` : ""}${canProceed ? " · you can proceed" : ""}`
+				: `${providerLabel}${elapsed > 0 ? ` · ${elapsed}s` : ""}`
 			: tone === "done"
 				? "Task finished — review the changes"
 				: tone === "warn"
-					? poolActive
-						? "Switching to the next key"
-						: status.startsWith("Waiting for your input")
-							? "Respond below to continue"
-							: status === "Rate limit reached"
-								? "Wait for the reset or switch models"
-								: "Retrying the request"
+					? // A task blocked on the user is not "switching keys": the pool copy
+						// used to win here and made pending approvals look like rotation.
+						status.startsWith("Waiting for your input")
+						? "Respond below to continue"
+						: status.startsWith("Free credits")
+							? "Upgrade to Pro or switch to your own keys"
+							: poolActive
+								? "Switching to the next key"
+								: status === "Rate limit reached"
+									? "Wait for the reset or switch models"
+									: "Retrying the request"
 					: "Idle — nothing running"
 
 	return (

@@ -12,7 +12,7 @@
 
 ### Added
 
-- Non-expiring VdevAI Credits add-ons chosen with a slider: **$5 → 600**, **$10 → 1,250** (default), **$15 → 1,950**, **$20 → 2,600**.
+- Non-expiring VdevAI Credits add-ons: **$5 → 600**, **$10 → 1,250** (default), **$20 → 2,600**, **$50 → 6,750** and **$100 → 14,000**.
 - Dashboard credit slider (defaults to $10) and GPT-6.1 Terra in the premium DEEP picker.
 
 ### Notes

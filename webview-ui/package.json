@@ -57,7 +57,7 @@
 		"rehype-remark": "^10.0.1",
 		"remark-gfm": "^4.0.1",
 		"remark-stringify": "^11.0.0",
-		"styled-components": "^6.1.15",
+		"styled-components": "^6.7.0",
 		"tailwind-merge": "^3.3.1",
 		"tailwindcss-animate": "^1.0.7",
 		"unified": "^11.0.5",

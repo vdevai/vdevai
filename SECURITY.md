@@ -7,7 +7,8 @@ Older releases receive fixes at the maintainers' discretion.
 
 ## Reporting a vulnerability
 
-Please email **support@vdevai.com** privately. Do not open a public issue.
+Please email **support@vdevai.com** privately or use
+[GitHub Security Advisories](https://github.com/vdevai/vdevai/security/advisories/new). Do not open a public issue.
 
 Include:
 

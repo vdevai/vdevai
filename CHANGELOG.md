@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- VdevAI documentation and troubleshooting pages on `vdevai.com`, including terminal integration, shell integration,
+  PowerShell, checkpoints/Git, omitted-code recovery, rules, auto-approve, hooks, worktrees and Claude Code.
+- Nine-locale webview i18n foundation and key-parity tests.
+
+### Changed
+
+- Replaced user-facing Cline documentation, wiki, social and marketplace links with VdevAI pages, GitHub issues and
+  VdevAI marketplace/Open VSX identifiers.
+- VSIX packaging now includes `CHANGELOG.md` and excludes local runtime state and repository memory from the artifact.
+- Cleaned activation metadata and declared workspace extension kind for Marketplace/Open VSX compatibility.
+
+### Fixed
+
+- Removed the dormant Cline Kanban upsell and its unused social icon assets.
+- Fixed the packaged-docs links so terminal, rules, MCP and checkpoint help points to VdevAI routes.
+
+### Operations
+
+- Live Dodo product IDs, API key and webhook are configured and verified. Checkout remains blocked by Dodo
+  `MERCHANT_NOT_LIVE` until merchant verification/KYC and payout approval completes.
+- The production VSIX is built and verified but not yet published.
+
 ## [0.3.0] - 2026-11-23
 
 ### Changed

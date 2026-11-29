@@ -4,6 +4,33 @@
 
 VdevAI is not affiliated with, endorsed by or sponsored by Cline Bot Inc. Cline is a trademark of Cline Bot Inc. See [`NOTICE`](./NOTICE) and [`TRADEMARKS.md`](./TRADEMARKS.md).
 
+## Current status (29 November 2026)
+
+- The VS Code extension, webview and CLI in this repository are Apache-2.0 and work without a VdevAI account.
+- Optional VdevAI Cloud is a single **Pro $7.99/month** plan with 1,000 monthly Credits, AI-AUTO and DEEP routing.
+- The production VSIX is packaged and verified for the VS Code Marketplace and Open VSX, but has not been published yet.
+- VdevAI documentation, troubleshooting guides and release notes are published at **https://vdevai.com/docs/**.
+- Live Dodo products and webhook configuration are in place. Dodo still reports `MERCHANT_NOT_LIVE`, so live checkout
+  remains blocked until the merchant verification/KYC and payout forms are approved in the Dodo dashboard.
+
+### Pending work
+
+- Complete Dodo merchant verification, then run the first live Pro checkout and webhook delivery test.
+- Publish the verified VSIX to the VS Code Marketplace and Open VSX when publisher credentials are available.
+- Rotate `BLOG_GITHUB_TOKEN` after the earlier token was exposed in chat tooling.
+- Wire `TRUST_PROXY` into rate-limit and trial IP extraction before exposing the API without a trusted proxy.
+- Obtain legal review of `/terms/`, `/privacy/` and `/refund/` before treating them as final.
+- Optional: self-host Google Fonts and deduplicate security headers.
+
+## Documentation
+
+- [Documentation overview](https://vdevai.com/docs/)
+- [Terminal quick fixes](https://vdevai.com/troubleshooting/terminal-quick-fixes/)
+- [Terminal integration guide](https://vdevai.com/troubleshooting/terminal-integration-guide/)
+- [Rules](https://vdevai.com/features/rules/)
+- [MCP tools](https://vdevai.com/mcp/)
+- [VdevAI Cloud](https://vdevai.com/cloud/)
+
 ## What VdevAI is
 
 - **Bring your own keys** — Groq, Gemini, OpenRouter, DeepSeek, OpenAI-compatible endpoints and more, with automatic failover when a key is rate-limited.
@@ -51,7 +78,8 @@ See [the Project Intelligence guide](https://github.com/vdevai/vdevai/blob/main/
 
 ## Install
 
-Published builds will be available from the VS Code Marketplace and Open VSX. To build from source:
+Store publication to the VS Code Marketplace and Open VSX is pending publisher credentials; the verified VSIX is
+ready in `dist/`. To build from source:
 
 ```bash
 npm install

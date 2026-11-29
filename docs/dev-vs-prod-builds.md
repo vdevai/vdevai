@@ -5,6 +5,15 @@ payments and localhost OAuth, and a **prod** build that only ever talks to
 `api.vdevai.com`. The flavor is baked into the bundle, so an installed VSIX needs
 no environment variables.
 
+## Current status (29 November 2026)
+
+A production VSIX is built and verified (`flavor=prod`, `api=https://api.vdevai.com`,
+`payments=live`), but it has not been published. The live Dodo backend and
+webhook are configured; checkout is blocked by Dodo `403 MERCHANT_NOT_LIVE`
+until merchant verification/KYC and payout approval completes. The dev build
+remains the only way to exercise a successful checkout until then. See
+[`dodo-billing-troubleshooting.md`](./dodo-billing-troubleshooting.md#6-live-merchant-activation-block-2026-11-29).
+
 ## The three layers (why one flag is not enough)
 
 | Layer | Dev | Prod | Decided by |

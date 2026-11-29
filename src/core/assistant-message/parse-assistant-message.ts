@@ -3,7 +3,7 @@ import { nanoid } from "nanoid"
 import { AssistantMessageContent, TextStreamContent, ToolParamName, ToolUse, toolParamNames } from "." // Assuming types are defined in index.ts or a similar file
 import { normalizeToolAliases } from "./normalize-tool-aliases"
 
-// parseAssistantmessageV1 removed in https://github.com/cline/cline/pull/5425
+// parseAssistantmessageV1 removed in upstream Cline PR 5425
 
 /**
  * @description **Version 2**

@@ -506,7 +506,7 @@ const ClineRulesToggleModal: React.FC = () => {
 									way to include context and preferences for your projects or globally for every conversation.{" "}
 									<VSCodeLink
 										className="text-xs"
-										href="https://vdevai.com/docs/features/cline-rules"
+										href="https://vdevai.com/features/rules/"
 										style={{ display: "inline", fontSize: "inherit" }}>
 										Docs
 									</VSCodeLink>
@@ -516,9 +516,7 @@ const ClineRulesToggleModal: React.FC = () => {
 									Workflows allow you to define a series of steps to guide VdevAI through a repetitive set of
 									tasks, such as deploying a service or submitting a PR. To invoke a workflow, type{" "}
 									<span className="text-foreground font-bold">/workflow-name</span> in the chat.{" "}
-									<VSCodeLink
-										className="text-xs inline"
-										href="https://vdevai.com/docs/features/slash-commands/workflows">
+									<VSCodeLink className="text-xs inline" href="https://vdevai.com/features/rules/#workflows">
 										Docs
 									</VSCodeLink>
 								</p>
@@ -689,7 +687,7 @@ const ClineRulesToggleModal: React.FC = () => {
 											: "Toggle to enable/disable (chmod +x/-x)."}{" "}
 										<VSCodeLink
 											className="text-xs"
-											href="https://vdevai.com/docs/features/hooks"
+											href="https://vdevai.com/features/hooks/"
 											style={{ display: "inline", fontSize: "inherit" }}>
 											Docs
 										</VSCodeLink>

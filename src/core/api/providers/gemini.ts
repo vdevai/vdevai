@@ -348,7 +348,7 @@ export class GeminiHandler implements ApiHandler {
 					}
 
 					// Fallback in case Gemini throws a rate limit error without a 429 status code
-					// https://github.com/cline/cline/pull/5205#discussion_r2311761559
+					// upstream Cline PR 5205
 					const isRateLimit = rateLimitPatterns.some((pattern) => pattern.test(error.message))
 					if (isRateLimit) {
 						throw new RetriableError(apiError, undefined, { cause: error })

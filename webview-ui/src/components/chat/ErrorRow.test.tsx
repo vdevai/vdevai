@@ -83,7 +83,7 @@ describe("ErrorRow", () => {
 						total_spent: 10.5,
 						total_promotions: 5.0,
 						message: "You have run out of credits.",
-						buy_credits_url: "https://app.cline.bot/dashboard",
+						buy_credits_url: "https://app.vdevai.com/dashboard",
 					},
 				},
 			}
@@ -168,7 +168,7 @@ describe("ErrorRow", () => {
 			expect(screen.getByText("troubleshooting guide")).toBeInTheDocument()
 			expect(screen.getByRole("link", { name: "troubleshooting guide" })).toHaveAttribute(
 				"href",
-				"https://github.com/cline/cline/wiki/TroubleShooting-%E2%80%90-%22PowerShell-is-not-recognized-as-an-internal-or-external-command%22",
+				"https://vdevai.com/troubleshooting/terminal-integration-guide/#powershell-is-not-recognized",
 			)
 		})
 

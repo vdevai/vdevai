@@ -4,16 +4,16 @@ set -euo pipefail
 # Test script to build VSIX and CLI packages with bundled staging endpoints
 # This demonstrates the complete workflow for enterprise distribution
 
-echo "🔨 Cline Bundled Endpoints Build & Test Script"
+echo "🔨 VdevAI Bundled Endpoints Build & Test Script"
 echo "==============================================="
 echo ""
 
 # Configuration
 STAGING_CONFIG=$(cat <<'EOF'
 {
-  "appBaseUrl": "https://staging-app.cline.bot",
-  "apiBaseUrl": "https://core-api.staging.int.cline.bot",
-  "mcpBaseUrl": "https://core-api.staging.int.cline.bot/v1/mcp"
+  "appBaseUrl": "https://staging-app.vdevai.com",
+  "apiBaseUrl": "https://staging-api.vdevai.com",
+  "mcpBaseUrl": "https://staging-api.vdevai.com/v1/mcp"
 }
 EOF
 )
@@ -162,18 +162,18 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "Installation Commands:"
 echo ""
 echo "# VSCode Extension (original)"
-echo "code --uninstall-extension saoudrizwan.claude-dev"
+echo "code --uninstall-extension vdevai.vdevai"
 echo "code --install-extension $OUTPUT_DIR/$VSIX_BASENAME"
 echo ""
 echo "# VSCode Extension (with bundled endpoints)"
-echo "code --uninstall-extension saoudrizwan.claude-dev"
+echo "code --uninstall-extension vdevai.vdevai"
 echo "code --install-extension $OUTPUT_DIR/${VSIX_NAME}-with-endpoints.vsix"
 echo ""
 echo "# CLI (original)"
-echo "npm uninstall -g cline"
+echo "npm uninstall -g @vdevai/cli"
 echo "npm install -g $OUTPUT_DIR/$TGZ_BASENAME"
 echo ""
 echo "# CLI (with bundled endpoints)"
-echo "npm uninstall -g cline"
+echo "npm uninstall -g @vdevai/cli"
 echo "npm install -g $OUTPUT_DIR/${TGZ_NAME}-with-endpoints.tgz"
 echo ""

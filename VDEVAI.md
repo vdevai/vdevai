@@ -48,11 +48,11 @@ The extension does not embed upstream model keys for paid plans. When the user s
 
 - the extension authenticates to `api.vdevai.com` with short-lived tokens;
 - the server resolves AI-AUTO/DEEP, enforces the Pro plan, 160k context cap and quota, and calls the upstream provider;
-- the client advertises a 128k working context so Cline compacts before the server's 160k hard cap;
+- the client advertises a 128k working context so VdevAI compacts before the server's 160k hard cap;
 - AUTO uses DeepSeek V4.1 Flash; DEEP defaults to DeepSeek V4 Pro on every Pro account;
 - the client sees a stable alias (`vdev-auto`, `vdev-deep`, or a DEEP-only premium manual id);
 - the premium model picker is honored only in DEEP mode; AI-AUTO requests always use the alias;
-- on `402 QUOTA_EXCEEDED` the task can continue on the user's free BYOK / Ollama rotation, or draw from a non-expiring AI credit pack ($5 / $10 / $20 / $50 / $100).
+- on `402 QUOTA_EXCEEDED` the task can continue on the user's free BYOK / Ollama rotation, or draw from a non-expiring AI credit pack: $5 → 600 Credits, $10 → 1,250, $20 → 2,600, $50 → 6,750, $100 → 14,000.
 
 Plan limits, VdevAI Credits balances and device caps are server-authoritative. The client mirrors labels, prices and credit meters only for display. Credit add-ons never expire, bypass sprint caps, and require an active Pro subscription.
 
@@ -126,6 +126,26 @@ On a 2 vCPU CPU-only VM, `qwen2.5:3b` measured roughly 1.5 tok/s prompt evaluati
 - `ollamaEnabled` defaults to **false**;
 - the compact prompt variant is available for capable machines;
 - any change that silently enables Ollama as a default fallback must be rejected.
+
+## Current operations status (29 November 2026)
+
+- The VS Code/Open VSX package is validated for production (`flavor=prod`, `api=https://api.vdevai.com`,
+  `payments=live`) but has not been published.
+- VdevAI docs and troubleshooting are live on `https://vdevai.com/docs/`, including terminal, checkpoints, rules,
+  auto-approve, hooks, worktrees, MCP and Claude Code pages.
+- Dodo live products and the webhook `https://api.vdevai.com/v1/billing/webhook` are configured. Dodo still returns
+  `403 MERCHANT_NOT_LIVE`; paid checkout cannot complete until the merchant verification/KYC and payout forms are
+  approved in Dodo.
+- Provider keys remain in VS Code SecretStorage. No provider keys or Dodo secrets are committed to this repository.
+
+### Pending work
+
+1. Finish Dodo merchant verification and run the first live Pro checkout/webhook test.
+2. Keep internal ops notes in the private repository.
+3. Wire `TRUST_PROXY` into API rate-limit and trial IP extraction.
+4. Complete legal review of the site's terms, privacy and refund pages.
+5. Publish the verified VSIX to the VS Code Marketplace and Open VSX.
+6. Optional: self-host Google Fonts and remove duplicate security headers.
 
 ## Legal and brand
 

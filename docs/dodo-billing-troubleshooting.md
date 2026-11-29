@@ -167,7 +167,39 @@ separate webhooks, separate payment ids, no shared data. Consequences:
   `npm run diagnose:dodo -- --email <real buyer>` with a live key and expect
   `✓ entitlement chain looks healthy`.
 
-## 6. Related
+## 6. Live merchant activation block (2026-11-29)
+
+Production currently has `DODO_PAYMENTS_ENVIRONMENT=live_mode`, the live API
+key, all six live product ids and a live webhook at
+`https://api.vdevai.com/v1/billing/webhook`. Product retrieval, the API health
+check and the public plan catalog all pass.
+
+Creating a live checkout still fails with:
+
+```text
+403 MERCHANT_NOT_LIVE
+Live payments not enabled for merchant
+```
+
+This is a Dodo account-state block, not a code or secret problem. A live API key
+can read products and create webhooks before the merchant is approved, but it
+cannot create a checkout until Dodo activates live payments.
+
+Remediation, in the Dodo dashboard:
+
+1. Complete the account-type and product-information forms.
+2. Publish a website that matches the product, pricing and delivery information
+   (the site already has pricing, terms, privacy, refund and contact pages).
+3. Complete identity/KYC verification and, for a registered entity, KYB.
+4. Add payout details and complete compliance review.
+
+Activation usually takes 1–3 business days. After approval, rerun the live Pro
+checkout and a `payment.succeeded`/`subscription.active` webhook test. Do not put
+production back into test mode: test payments can grant entitlements in a live
+database. The current production state is therefore **live mode, checkout
+blocked pending Dodo approval**.
+
+## 7. Related
 
 * [`dev-vs-prod-builds.md`](./dev-vs-prod-builds.md) — how the dev/prod artifacts
   are separated, and why a prod build now warns when it gets a test-mode checkout.

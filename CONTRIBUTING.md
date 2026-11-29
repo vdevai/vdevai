@@ -36,10 +36,15 @@ Press `F5` to launch the Extension Development Host. Useful checks:
 npm run lint
 npm run test:unit
 npm run test:webview
+npm run test:contract
 npm run build:webview
 npm run package
 npm run verify:brand
 ```
+
+The public documentation lives at https://vdevai.com/docs/. Terminal, rules,
+MCP, checkpoint and Claude Code help should link there rather than to upstream
+Cline documentation.
 
 ## Pull requests
 

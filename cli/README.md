@@ -36,3 +36,14 @@ npm run cli:watch
 ```
 
 See [`../CONTRIBUTING.md`](../CONTRIBUTING.md) for contribution and DCO rules.
+
+## Documentation and support
+
+- [VdevAI documentation](https://vdevai.com/docs/)
+- [CLI guide](https://vdevai.com/cli/)
+- [Terminal troubleshooting](https://vdevai.com/troubleshooting/terminal-integration-guide/)
+- [Report an issue](https://github.com/vdevai/vdevai/issues)
+
+The extension/CLI package is built and verified for release but has not yet been
+published. The hosted VdevAI Cloud service is optional; live Dodo checkout is
+waiting on merchant verification/KYC approval.

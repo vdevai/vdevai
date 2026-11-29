@@ -352,18 +352,18 @@ View logs with `vdevai dev log`.
 
 Report bugs at: <https://github.com/vdevai/vdevai/issues>
 
-For real-time help, join the Discord community at: <https://discord.gg/vdevai>
-
 # SEE ALSO
 
-Full documentation: <https://docs.vdevai.bot>
+Full documentation: <https://vdevai.com/docs/>
 
-VS Code extension: <https://marketplace.visualstudio.com/items?itemName=saoudrizwan.claude-dev>
+VS Code extension: <https://marketplace.visualstudio.com/items?itemName=vdevai.vdevai>
+
+Open VSX: <https://open-vsx.org/extension/vdevai/vdevai>
 
 # AUTHORS
 
-VdevAI is developed by VdevAI Bot Inc. and the open source community.
+VdevAI is developed by Swarna Devi (trading as VdevAI) and contributors.
 
 # COPYRIGHT
 
-Copyright © 2025 VdevAI Bot Inc. Licensed under the Apache License 2.0.
+Copyright © 2026 Swarna Devi (trading as VdevAI). Licensed under the Apache License 2.0.

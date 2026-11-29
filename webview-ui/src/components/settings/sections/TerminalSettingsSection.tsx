@@ -168,7 +168,7 @@ export const TerminalSettingsSection: React.FC<TerminalSettingsSectionProps> = (
 							<strong>Having terminal issues?</strong> Check our{" "}
 							<a
 								className="text-(--vscode-textLink-foreground) underline hover:no-underline"
-								href="https://vdevai.com/docs/troubleshooting/terminal-quick-fixes"
+								href="https://vdevai.com/troubleshooting/terminal-quick-fixes/"
 								rel="noopener noreferrer"
 								target="_blank">
 								Terminal Quick Fixes
@@ -176,7 +176,7 @@ export const TerminalSettingsSection: React.FC<TerminalSettingsSectionProps> = (
 							or the{" "}
 							<a
 								className="text-(--vscode-textLink-foreground) underline hover:no-underline"
-								href="https://vdevai.com/docs/troubleshooting/terminal-integration-guide"
+								href="https://vdevai.com/troubleshooting/terminal-integration-guide/"
 								rel="noopener noreferrer"
 								target="_blank">
 								Complete Troubleshooting Guide

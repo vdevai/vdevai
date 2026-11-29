@@ -75,7 +75,7 @@ const AutoApproveModal: React.FC<AutoApproveModalProps> = ({ isVisible, setIsVis
 					Let VdevAI take these actions without asking for approval.{" "}
 					<a
 						className="text-link hover:text-link-hover"
-						href="https://vdevai.com/docs/features/auto-approve#auto-approve"
+						href="https://vdevai.com/features/auto-approve/"
 						rel="noopener"
 						style={{ fontSize: "inherit" }}
 						target="_blank">

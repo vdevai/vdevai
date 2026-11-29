@@ -47,10 +47,12 @@
 		"context"
 	],
 	"activationEvents": [
-		"onLanguage",
 		"onUri",
 		"onStartupFinished",
 		"workspaceContains:evals.env"
+	],
+	"extensionKind": [
+		"workspace"
 	],
 	"main": "./dist/extension.js",
 	"contributes": {

@@ -47,7 +47,7 @@ VdevAI keeps a small, repository-scoped snapshot of your project in `.project-ai
 
 Initialize from the `PI` badge in the chat input, the dismissible banner shown for uninitialized projects, or the `/init-pi` slash command. Initialization writes a deterministic skeleton locally first (zero tokens), then runs one read-only indexing task. Turn the feature off in **Settings → Features → Project Intelligence**, or simply delete the folder.
 
-See [`docs/project-intelligence.md`](./docs/project-intelligence.md) for the full guide.
+See [the Project Intelligence guide](https://github.com/vdevai/vdevai/blob/main/docs/project-intelligence.md) for the full guide.
 
 ## Install
 
@@ -74,7 +74,7 @@ Then install the generated `.vsix`, or press `F5` to launch the Extension Develo
 | `npm run package` | Produce the `.vsix` |
 | `npm run verify:brand` | Verify no upstream branding outside the attribution files |
 
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md) before opening a pull request.
+See [CONTRIBUTING.md](https://github.com/vdevai/vdevai/blob/main/CONTRIBUTING.md) before opening a pull request.
 
 ## Architecture
 

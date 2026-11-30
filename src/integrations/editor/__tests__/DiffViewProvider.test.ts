@@ -5,6 +5,7 @@ import { DiffViewProvider } from "../DiffViewProvider"
 class TestBoundaryDiffViewProvider extends DiffViewProvider {
 	public documentText = ""
 	public truncatedAt: number | undefined
+	public editorClosed = false
 
 	async openDiffEditor(): Promise<void> {}
 	async scrollEditorToLine(line: number): Promise<void> {}
@@ -23,7 +24,7 @@ class TestBoundaryDiffViewProvider extends DiffViewProvider {
 	}
 
 	async getDocumentText(): Promise<string | undefined> {
-		return this.documentText
+		return this.editorClosed ? undefined : this.documentText
 	}
 
 	async saveDocument(): Promise<boolean> {
@@ -37,6 +38,9 @@ class TestBoundaryDiffViewProvider extends DiffViewProvider {
 		rangeToReplace: { startLine: number; endLine: number },
 		currentLine: number | undefined,
 	): Promise<void> {
+		if (this.editorClosed) {
+			throw new Error("User closed text editor, unable to edit file...")
+		}
 		// Minimal implementation for update() to work
 		const lines = this.documentText.split("\n")
 
@@ -61,6 +65,10 @@ class TestBoundaryDiffViewProvider extends DiffViewProvider {
 		this.documentText = initialContent
 		this.originalContent = initialContent
 		this.truncatedAt = undefined
+	}
+
+	public setPath(path: string) {
+		this.absolutePath = path
 	}
 }
 
@@ -515,5 +523,17 @@ describe("DiffViewProvider Newline Preservation", () => {
 
 		const result = await provider.getDocumentText()
 		assert.strictEqual(result, "Hello World")
+	})
+
+	it("does not throw when reverting after the user closes the diff editor", async () => {
+		const provider = new TestBoundaryDiffViewProvider()
+		provider.setup("old content\n")
+		provider.setPath("/mock/file.ts")
+		provider.editType = "modify"
+		provider.editorClosed = true
+
+		await provider.revertChanges()
+
+		assert.strictEqual(provider.isEditing, false)
 	})
 })

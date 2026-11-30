@@ -51,7 +51,9 @@ export function classifyCommandRow(input: {
 	// neither can be "pending", even when it is the last message on screen.
 	const pending = neverRan && input.isLast
 	const suggested = neverRan && !input.isLast
-	const executing = !completed && input.hasOutput
+	// A say-command is approved and has started even before its first output
+	// chunk arrives. Calling that "Not run" made a live command look idle.
+	const executing = !completed && (input.hasOutput || !input.isAsk)
 	return { pending, executing, completed, suggested }
 }
 

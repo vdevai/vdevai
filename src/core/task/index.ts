@@ -1739,8 +1739,13 @@ export class Task {
 			this.clineIgnoreController.dispose()
 			this.fileContextTracker.dispose()
 			// need to await for when we want to make sure directories/files are reverted before
-			// re-starting the task from a checkpoint
-			await this.diffViewProvider.revertChanges()
+			// re-starting the task from a checkpoint. Cleanup failures must not
+			// leave cancellation or the next resume stuck.
+			try {
+				await this.diffViewProvider.revertChanges()
+			} catch (error) {
+				Logger.warn("Failed to revert the diff view during task abort", error)
+			}
 			// Clear the notification callback when task is aborted
 			this.mcpHub.clearNotificationCallback()
 			if (this.FocusChainManager) {
@@ -2273,11 +2278,7 @@ export class Task {
 					// Budget failures never retried, so don't claim "retries exhausted" for them.
 					const budgetBlocked = Boolean(this.pendingBudgetInfo)
 					const showRetry =
-						!budgetBlocked &&
-						!isClineProviderInsufficientCredits &&
-						!isAuthError &&
-						!isSpendLimitError &&
-						!quotaExceeded
+						!budgetBlocked && !isClineProviderInsufficientCredits && !isSpendLimitError && !quotaExceeded
 					if (showRetry) {
 						await this.say(
 							"error_retry",
@@ -2289,7 +2290,7 @@ export class Task {
 								// A non-retryable failure (spent Cloud credits, oversized
 								// request) never entered the retry ladder, so the UI must
 								// not claim "3 retries exhausted".
-								nonRetryable,
+								nonRetryable: nonRetryable || isAuthError,
 								errorMessage: streamingFailedMessage,
 							}),
 						)
@@ -3159,8 +3160,11 @@ export class Task {
 					const clineError = ErrorService.get().toClineError(error, this.api.getModel().id)
 					const errorMessage = clineError.serialize()
 					const isStreamingSpendLimitError = clineError.isErrorType(ClineErrorType.SpendLimit)
-					// Auto-retry for streaming failures (skip for spend limit errors)
-					if (!isStreamingSpendLimitError && this.taskState.autoRetryAttempts < 3) {
+					// A dead/expired credential will not heal in the retry window.
+					// Skip the 2s/4s/8s ladder and surface the recovery card now.
+					const isStreamingAuthError = clineError.isErrorType(ClineErrorType.Auth)
+					// Auto-retry for streaming failures (skip non-retryable errors)
+					if (!isStreamingSpendLimitError && !isStreamingAuthError && this.taskState.autoRetryAttempts < 3) {
 						this.taskState.autoRetryAttempts++
 
 						// Calculate exponential backoff for streaming failures: 2s, 4s, 8s
@@ -3186,15 +3190,17 @@ export class Task {
 								await this.controller.task.handleWebviewAskResponse("yesButtonClicked", "", [])
 							}
 						})
-					} else if (!isStreamingSpendLimitError && this.taskState.autoRetryAttempts >= 3) {
-						// Show error_retry with failed flag to indicate all retries exhausted
+					} else if (isStreamingAuthError || (!isStreamingSpendLimitError && this.taskState.autoRetryAttempts >= 3)) {
+						// Auth failures never entered the retry ladder; surface the
+						// same recovery card immediately instead of claiming retries.
 						await this.say(
 							"error_retry",
 							JSON.stringify({
-								attempt: 3,
+								attempt: this.taskState.autoRetryAttempts || 0,
 								maxAttempts: 3,
 								delaySeconds: 0,
-								failed: true, // Special flag to indicate retries exhausted
+								failed: true,
+								nonRetryable: isStreamingAuthError,
 								errorMessage,
 							}),
 						)

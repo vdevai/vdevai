@@ -440,7 +440,13 @@ export class Controller {
 			this.updateBackgroundCommandState(false)
 
 			try {
-				await this.task.abortTask()
+				// A tool can be waiting on an editor/diff view that the user
+				// already closed. Bound the cleanup so the Cancel button cannot
+				// stay disabled forever; the task is marked abandoned below.
+				await Promise.race([
+					this.task.abortTask().catch((error) => Logger.error("Failed to abort task", error)),
+					new Promise<void>((resolve) => setTimeout(resolve, 10_000)),
+				])
 			} catch (error) {
 				Logger.error("Failed to abort task", error)
 			}

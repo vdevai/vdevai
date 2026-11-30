@@ -8,10 +8,10 @@ describe("command status badge", () => {
 		expect(getCommandStatusText(false, false, true)).toBe("Completed")
 	})
 
-	it("says 'Not run' for a suggested command, not 'Skipped'", () => {
+	it("says 'Not yet run' for a suggested command, not 'Skipped'", () => {
 		// Regression: the completion's suggested verification command showed
 		// "Skipped" next to "Task Completed", reading like leftover work.
-		expect(getCommandStatusText(false, false, false, true)).toBe("Not run")
-		expect(getCommandStatusText(false, false, false)).toBe("Not run")
+		expect(getCommandStatusText(false, false, false, true)).toBe("Not yet run")
+		expect(getCommandStatusText(false, false, false)).toBe("Not yet run")
 	})
 })

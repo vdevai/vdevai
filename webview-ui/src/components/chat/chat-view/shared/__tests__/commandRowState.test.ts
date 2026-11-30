@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
 	COMMAND_LABEL_COMPLETED,
 	COMMAND_LABEL_EXECUTING,
-	COMMAND_LABEL_IDLE,
 	COMMAND_LABEL_PENDING,
 	COMMAND_LABEL_SUGGESTED,
 	classifyCommandRow,
@@ -46,11 +45,12 @@ describe("command row state", () => {
 		expect(commandRowLabel(state)).toBe(COMMAND_LABEL_SUGGESTED)
 	})
 
-	it("never marks an already-approved say row as pending", () => {
+	it("treats an approved say row as running before output arrives", () => {
 		const state = row({ isAsk: false })
 		expect(state.pending).toBe(false)
 		expect(state.suggested).toBe(false)
-		expect(commandRowLabel(state)).toBe(COMMAND_LABEL_IDLE)
+		expect(state.executing).toBe(true)
+		expect(commandRowLabel(state)).toBe(COMMAND_LABEL_EXECUTING)
 	})
 
 	it("is inert for non-command rows", () => {

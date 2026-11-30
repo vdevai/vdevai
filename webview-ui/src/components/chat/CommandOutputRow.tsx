@@ -258,8 +258,8 @@ const CommandStatusMap = {
 	executing: "Running",
 	pending: "Pending",
 	completed: "Completed",
-	suggested: "Not run",
-	idle: "Not run",
+	suggested: "Not yet run",
+	idle: "Not yet run",
 }
 
 /**

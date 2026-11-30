@@ -98,9 +98,17 @@ export async function orchestrateCommandExecution(
 	const clearCommandState = async () => {
 		callbacks.updateBackgroundCommandState(false)
 
-		// Mark the command message as completed
+		// Mark the command message that belongs to *this* process as completed.
+		// "Last command row" is not safe: a completion can suggest a new command
+		// before the previous process settles, which left the real row at "Not run"
+		// while the terminal had already returned to the prompt.
 		const clineMessages = callbacks.getClineMessages()
-		const lastCommandIndex = findLastIndex(clineMessages, (m) => m.ask === "command" || m.say === "command")
+		const commandIndex = findLastIndex(
+			clineMessages,
+			(m) => (m.ask === "command" || m.say === "command") && (m.text ?? "").trimStart().startsWith(options.command.trim()),
+		)
+		const lastCommandIndex =
+			commandIndex !== -1 ? commandIndex : findLastIndex(clineMessages, (m) => m.ask === "command" || m.say === "command")
 		if (lastCommandIndex !== -1) {
 			await callbacks.updateClineMessage(lastCommandIndex, {
 				commandCompleted: true,

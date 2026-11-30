@@ -167,10 +167,13 @@ export const MissionHud = ({
 		return last?.ask === "command_output"
 	}, [messages])
 
-	const wasCancelled = useMemo(
-		() => messages.some((m) => m.say === "task_cancelled" || /cancel+ed|aborted/i.test(m.text ?? "")),
-		[messages],
-	)
+	// Only the latest meaningful row decides whether the *current* turn was
+	// cancelled. Scanning every historical row made a fresh task show
+	// "Task stopped / IDLE" just because a previous turn had been cancelled.
+	const wasCancelled = useMemo(() => {
+		const last = [...messages].reverse().find((m) => !isTerminalOutput(m))
+		return last?.say === "task_cancelled" || /cancel+ed|aborted/i.test(last?.text ?? "")
+	}, [messages])
 
 	const { status, tone } = useMemo<{ status: string; tone: Tone }>(() => {
 		const last = messages[messages.length - 1]
@@ -246,31 +249,9 @@ export const MissionHud = ({
 		return { status: "Ready when you are", tone: "idle" }
 	}, [messages, completed, awaitingUser, wasCancelled, isWorking, providerLabel])
 
-	// Compact activity rail: the last few tool actions, so the header shows *what*
-	// happened without the chat transcript being the only source of truth.
-	const recentSteps = useMemo(() => {
-		type Step = { key: string; kind: "read" | "edit" | "run" | "scan" | "think"; label: string; target?: string }
-		const out: Step[] = []
-		const push = (step: Step) => {
-			if (out.some((s) => s.label === step.label && s.target === step.target)) return
-			out.push(step)
-		}
-		for (let i = messages.length - 1; i >= 0 && out.length < 3; i--) {
-			const raw = messages[i].text ?? ""
-			if (!raw) continue
-			const file = FILE_RE.exec(raw)?.[1]
-			const at = `step_${i}`
-			if (/write_to_file|replace_in_file/.test(raw)) push({ key: at, kind: "edit", label: "edited", target: file })
-			else if (/read_file/.test(raw)) push({ key: at, kind: "read", label: "read", target: file })
-			else if (/execute_command/.test(raw)) push({ key: at, kind: "run", label: "ran", target: "command" })
-			else if (/search_files|list_files/.test(raw)) push({ key: at, kind: "scan", label: "scanned", target: file })
-			else if (messages[i].say === "reasoning") push({ key: at, kind: "think", label: "thinking" })
-		}
-		return out.reverse()
-	}, [messages])
-
 	// Short phase word rendered inside the spinner ring.
 	const phaseWord = useMemo(() => {
+		if (status === "Task stopped") return "STOP"
 		if (tone === "done") return "DONE"
 		if (tone === "warn")
 			return status.startsWith("Waiting for your input")
@@ -314,7 +295,9 @@ export const MissionHud = ({
 								: status === "Rate limit reached"
 									? "Wait for the reset or switch models"
 									: "Retrying the request"
-					: "Idle — nothing running"
+					: status === "Task stopped"
+						? "Resume to continue"
+						: "Idle — nothing running"
 
 	return (
 		<div
@@ -378,35 +361,22 @@ export const MissionHud = ({
 				)}
 			</div>
 
-			{(recentSteps.length > 0 || contextWindow) && (
+			{contextWindow ? (
 				<div className="vd-hud-sub flex items-center gap-2 px-2 pb-1.5">
-					{recentSteps.length > 0 && (
-						<div className="vd-step-rail min-w-0 flex-1">
-							{recentSteps.map((step) => (
-								<span className="vd-step" data-kind={step.kind} key={step.key} title={step.target}>
-									<span className="vd-step-dot" />
-									<span className="vd-step-label">{step.label}</span>
-									{step.target && <span className="vd-step-target">{step.target}</span>}
-								</span>
-							))}
-						</div>
-					)}
-					{contextWindow ? (
-						<div className="vd-hud-context ml-auto">
-							<ContextWindow
-								cacheReads={cacheReads}
-								cacheWrites={cacheWrites}
-								contextWindow={contextWindow}
-								lastApiReqTotalTokens={lastApiReqTotalTokens}
-								onSendMessage={onSendMessage}
-								tokensIn={tokensIn}
-								tokensOut={tokensOut}
-								useAutoCondense={useAutoCondense === true}
-							/>
-						</div>
-					) : null}
+					<div className="vd-hud-context ml-auto">
+						<ContextWindow
+							cacheReads={cacheReads}
+							cacheWrites={cacheWrites}
+							contextWindow={contextWindow}
+							lastApiReqTotalTokens={lastApiReqTotalTokens}
+							onSendMessage={onSendMessage}
+							tokensIn={tokensIn}
+							tokensOut={tokensOut}
+							useAutoCondense={useAutoCondense === true}
+						/>
+					</div>
 				</div>
-			)}
+			) : null}
 
 			<div className="vd-hud-cloud px-2 pb-1.5">
 				<CloudHudBar />

@@ -943,7 +943,10 @@ export const ChatRowContent = memo(
 						)
 					}
 					case "reasoning": {
-						const isReasoningStreaming = message.partial === true
+						// A partial flag can survive an abort. Only the latest row is
+						// actually streaming, otherwise an old "VdevAI is on it" label
+						// remains visible after the task has stopped.
+						const isReasoningStreaming = message.partial === true && isLast
 						const hasReasoningText = !!message.text?.trim()
 						// Show feature tips throughout the entire thinking/reasoning phase
 						const showFeatureTip = isReasoningStreaming

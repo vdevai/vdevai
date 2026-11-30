@@ -125,6 +125,32 @@ describe("MissionHud task state", () => {
 		expect(screen.getByText(/Waiting for /)).toBeInTheDocument()
 	})
 
+	it("does not carry a previous turn's cancellation into a fresh task", () => {
+		mocks.messages = [
+			{ say: "task", text: "old task" },
+			{ say: "task_cancelled", text: "Task cancelled" },
+			{ say: "task", text: "new task" },
+		]
+
+		render(<MissionHud poolActive={true} />)
+
+		expect(screen.queryByText("Task stopped")).not.toBeInTheDocument()
+		expect(screen.queryByText("Resume to continue")).not.toBeInTheDocument()
+	})
+
+	it("shows STOP and a resume hint for the current cancellation", () => {
+		mocks.messages = [
+			{ say: "task", text: "cancel me" },
+			{ say: "task_cancelled", text: "Task cancelled" },
+		]
+
+		render(<MissionHud poolActive={true} />)
+
+		expect(screen.getByText("Task stopped")).toBeInTheDocument()
+		expect(screen.getByText("Resume to continue")).toBeInTheDocument()
+		expect(screen.getByText("STOP status")).toBeInTheDocument()
+	})
+
 	it("only promises 'you can proceed' when the Proceed button exists", () => {
 		// A bare `command` row with no exit status means the agent is still
 		// waiting for the shell, so there is nothing for the user to proceed with.

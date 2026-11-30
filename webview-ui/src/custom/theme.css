@@ -932,6 +932,42 @@ body:not([data-vd-cost="on"]) #price-tag {
 	background: color-mix(in srgb, var(--vscode-foreground) 9%, transparent) !important;
 }
 
+/* grouped control pill: [+ New] [maximize] [history] [account] [settings] */
+.vd-navbar-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+	border: 1px solid color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+.vd-navbar-tab {
+	position: relative;
+	border-radius: 8px !important;
+	color: var(--vscode-foreground);
+}
+.vd-navbar-tab:hover {
+	background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent) !important;
+}
+.vd-navbar-tab--primary {
+	background: linear-gradient(135deg, #6366f1, #5058e6) !important;
+	color: #fff !important;
+}
+.vd-navbar-tab--primary:hover {
+	background: linear-gradient(135deg, #7169f5, #5a62f0) !important;
+}
+.vd-navbar-dot {
+	position: absolute;
+	top: 2px;
+	right: 3px;
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--vscode-charts-yellow, #eab308);
+	pointer-events: none;
+}
+
 /* ------------------------------------------------------------ view header */
 .vd-view-header {
 	position: relative;

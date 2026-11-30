@@ -1,35 +1,39 @@
 import { ApiHandler } from "@core/api"
-import { OpenAiHandler } from "@core/api/providers/openai"
 
 /**
- * Gets context window information for the given API handler
+ * Context management triggers at 85% of the active model's real capacity.
  *
- * @param api The API handler to get context window information for
- * @returns An object containing the raw context window size and the effective max allowed size
+ * Keep this as a ratio, not a fixed token budget: 128K, 200K and 1M models must
+ * all get the same amount of working room before truncation or condensation.
  */
-export function getContextWindowInfo(api: ApiHandler) {
-	let contextWindow = api.getModel().info.contextWindow || 128_000
-	// FIXME: hack to get anyone using openai compatible with deepseek to have the proper context window instead of the default 128k. We need a way for the user to specify the context window for models they input through openai compatible
+export const CONTEXT_COMPACT_THRESHOLD = 0.85
 
-	// Handle special cases like DeepSeek
-	if (api instanceof OpenAiHandler && api.getModel().id.toLowerCase().includes("deepseek")) {
-		contextWindow = 128_000
+/** Active models above this window are treated as "extended context" capable. */
+export const EXTENDED_CONTEXT_THRESHOLD = 200_000
+
+/**
+ * Gets context window information for the active API handler.
+ *
+ * The denominator is the model's own reported `contextWindow`; there are no
+ * model-specific down-clamps or graduated buffers. `maxAllowedSize` is the
+ * single 85% trigger used by both standard truncation and auto-condensation.
+ *
+ * @param api The active API handler to get context window information for
+ * @returns The model's real context window and the 85% trigger size
+ */
+export function getContextWindowInfo(api: ApiHandler): { contextWindow: number; maxAllowedSize: number } {
+	const reportedWindow = api.getModel().info?.contextWindow
+	const contextWindow = reportedWindow && reportedWindow > 0 ? reportedWindow : 128_000
+
+	return {
+		contextWindow,
+		maxAllowedSize: Math.floor(contextWindow * CONTEXT_COMPACT_THRESHOLD),
 	}
+}
 
-	let maxAllowedSize: number
-	switch (contextWindow) {
-		case 64_000: // deepseek models
-			maxAllowedSize = contextWindow - 27_000
-			break
-		case 128_000: // most models
-			maxAllowedSize = contextWindow - 30_000
-			break
-		case 200_000: // claude models
-			maxAllowedSize = contextWindow - 40_000
-			break
-		default:
-			maxAllowedSize = Math.max(contextWindow - 40_000, contextWindow * 0.8) // for deepseek, 80% of 64k meant only ~10k buffer which was too small and resulted in users getting context window errors.
-	}
-
-	return { contextWindow, maxAllowedSize }
+/**
+ * Whether the active model supports an extended (>200K) context window.
+ */
+export function shouldUseExtendedContext(contextWindow: number): boolean {
+	return contextWindow > EXTENDED_CONTEXT_THRESHOLD
 }

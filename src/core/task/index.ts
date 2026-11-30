@@ -4,7 +4,7 @@ import { ApiStream } from "@core/api/transform/stream"
 import { AssistantMessageContent, parseAssistantMessageV2, ToolUse } from "@core/assistant-message"
 import { ContextManager } from "@core/context/context-management/ContextManager"
 import { checkContextWindowExceededError } from "@core/context/context-management/context-error-handling"
-import { getContextWindowInfo } from "@core/context/context-management/context-window-utils"
+import { CONTEXT_COMPACT_THRESHOLD, getContextWindowInfo } from "@core/context/context-management/context-window-utils"
 import { EnvironmentContextTracker } from "@core/context/context-tracking/EnvironmentContextTracker"
 import { FileContextTracker } from "@core/context/context-tracking/FileContextTracker"
 import { ModelContextTracker } from "@core/context/context-tracking/ModelContextTracker"
@@ -1459,6 +1459,10 @@ export class Task {
 		const hasPendingFileContextWarnings = pendingContextWarning && pendingContextWarning.length > 0
 
 		const mode = this.stateManager.getGlobalSettingsKey("mode")
+		// If the last interaction was a completion_result, this is a follow-up on an already
+		// completed task. Signal that so the prompt does NOT tell the model the task was
+		// "interrupted" and to re-run prior work.
+		const wasCompletedTask = lastClineMessage?.ask === "completion_result"
 		const [taskResumptionMessage, userResponseMessage] = formatResponse.taskResumption(
 			mode === "plan" ? "plan" : "act",
 			agoText,
@@ -1466,6 +1470,7 @@ export class Task {
 			wasRecent,
 			responseText,
 			hasPendingFileContextWarnings,
+			wasCompletedTask,
 		)
 
 		if (taskResumptionMessage !== "") {
@@ -1546,8 +1551,14 @@ export class Task {
 		let nextUserContent = userContent
 		let includeFileDetails = true
 		while (!this.taskState.abort) {
+			// Capture the current auto-compact trigger index so we can detect whether a
+			// compaction happened during this turn.
+			const compactTriggerBefore = this.taskState.lastAutoCompactTriggerIndex
 			const didEndLoop = await this.recursivelyMakeClineRequests(nextUserContent, includeFileDetails)
-			includeFileDetails = false // we only need file details the first time
+			// Send workspace file details only on the initial turn and immediately after a
+			// compaction (which reshapes context) — never on ordinary follow-up turns.
+			// A compaction during this turn is detected by the trigger index advancing.
+			includeFileDetails = this.taskState.lastAutoCompactTriggerIndex !== compactTriggerBefore
 
 			//  The way this agentic loop works is that cline will be given a task that he then calls tools to complete. unless there's an attempt_completion call, we keep responding back to him with his tool's responses until he either attempt_completion or does not use anymore tools. If he does not use anymore tools, we ask him to consider if he's completed the task and then call attempt_completion, otherwise proceed with completing the task.
 
@@ -2118,7 +2129,7 @@ export class Task {
 			this.taskState.conversationHistoryDeletedRange,
 			previousApiReqIndex,
 			await ensureTaskDirectoryExists(this.taskId),
-			isNextGenModelFamily(this.api.getModel().id),
+			this.stateManager.getGlobalSettingsKey("useAutoCondense") && isNextGenModelFamily(this.api.getModel().id),
 		)
 
 		if (contextManagementMetadata.updatedConversationHistoryDeletedRange) {
@@ -2534,9 +2545,11 @@ export class Task {
 			}
 			const { response, text, images, files } = await this.ask(
 				"mistake_limit_reached",
-				this.api.getModel().id.includes("claude")
-					? `This may indicate a failure in VdevAI's thought process or inability to use a tool properly, which can be mitigated with some user guidance (e.g. "Try breaking down the task into smaller steps").`
-					: "The selected AI model did not return a usable tool call. It may not support tools reliably. Try a more capable model, or enable XML tool use in Settings → Features.",
+				`VdevAI made several unproductive turns in a row (no tool was used to make progress). ` +
+					`This can happen when the task is ambiguous, the model loses track of the goal after a long or summarized context, ` +
+					`or the model struggles to use tools with the current settings. ` +
+					`You can continue by providing guidance (e.g. "Try breaking down the task into smaller steps" or restating the goal); ` +
+					`if it keeps happening, try a more capable model or enable native/XML tool use in Settings → Features.`,
 			)
 			if (response === "messageResponse") {
 				// Display the user's message in the chat UI
@@ -2647,9 +2660,11 @@ export class Task {
 		const useCompactPrompt = customPrompt === "compact" && isLocalModel(this.getCurrentProviderInfo())
 		let shouldCompact = false
 		const useAutoCondense = this.stateManager.getGlobalSettingsKey("useAutoCondense")
-		const autoCompactThreshold = useAutoCondense ? 0.75 : 0.92
 
-		if (isNextGenModelFamily(this.api.getModel().id)) {
+		// Standard Cline behavior: auto-condense is opt-in and only applies to
+		// next-gen models. The ContextManager uses the model's real context window
+		// and the shared 85% trigger for both paths.
+		if (useAutoCondense && isNextGenModelFamily(this.api.getModel().id)) {
 			// When we initially trigger context cleanup, we increase the context window size, so we need state `currentlySummarizing`
 			// to track if we've already started the context summarization flow. After summarizing, we increment
 			// conversationHistoryDeletedRange to mask out the summarization-trigger user & assistant response messages
@@ -2672,7 +2687,6 @@ export class Task {
 					this.messageStateHandler.getClineMessages(),
 					this.api,
 					previousApiReqIndex,
-					autoCompactThreshold,
 				)
 
 				// Edge case: summarize_task tool call completes but user cancels next request before it finishes.
@@ -3358,7 +3372,15 @@ export class Task {
 				await this.checkpointManager?.saveCheckpoint()
 
 				// if the model did not tool use, then we need to tell it to either use a tool or attempt_completion
-				const didToolUse = this.taskState.assistantMessageContent.some((block) => block.type === "tool_use")
+				// NOTE: assistantMessageContent only holds XML-parsed tool_use blocks. Native tool calls
+				// (and provider tool_use blocks routed through the handler, e.g. Claude Code) accumulate in
+				// toolUseHandler and never land in assistantMessageContent. Checking only the former caused
+				// a false "no tool used" verdict on turns where the model DID call a tool, inflating the
+				// consecutive-mistake counter until it tripped the limit — surfacing the spurious
+				// "model did not return a usable tool call" message. Include the handler's finalized calls.
+				const usedContentTool = this.taskState.assistantMessageContent.some((block) => block.type === "tool_use")
+				const usedHandlerTool = toolUseHandler.getAllFinalizedToolUses().length > 0
+				const didToolUse = usedContentTool || usedHandlerTool
 
 				if (!didToolUse) {
 					// normal request where tool use is required
@@ -3367,6 +3389,13 @@ export class Task {
 						text: formatResponse.noToolsUsed(this.useNativeToolCalls),
 					})
 					this.taskState.consecutiveMistakeCount++
+				} else {
+					// The model produced a usable tool call, so real progress was made.
+					// Reset the consecutive-mistake counter here; otherwise text-only turns
+					// accumulate the count across a long task or a same-task follow-up and
+					// eventually trip the "too many consecutive mistakes" limit even when
+					// the model is behaving correctly.
+					this.taskState.consecutiveMistakeCount = 0
 				}
 
 				// Reset auto-retry counter for each new API request
@@ -3734,6 +3763,22 @@ export class Task {
 		return `\n\n# Current Working Directory (${this.cwd.toPosix()}) Files\n`
 	}
 
+	/**
+	 * Keep only the last N lines of terminal output. Terminal scrollback (build
+	 * logs, test runners) can be thousands of lines and would inflate per-turn
+	 * tokens on every request. This bounds the injected `environment_details`.
+	 */
+	private truncateTerminalOutput(output: string, maxLines = 60): string {
+		if (!output) {
+			return output
+		}
+		const lines = output.split(/\r?\n/)
+		if (lines.length <= maxLines) {
+			return output
+		}
+		return `...(truncated to last ${maxLines} lines)...\n${lines.slice(-maxLines).join("\n")}`
+	}
+
 	async getEnvironmentDetails(includeFileDetails = false) {
 		const host = await HostProvider.env.getHostVersion({})
 		let details = ""
@@ -3805,7 +3850,7 @@ export class Task {
 				terminalDetails += `\n## Original command: \`${busyTerminal.lastCommand}\``
 				const newOutput = this.terminalManager.getUnretrievedOutput(busyTerminal.id)
 				if (newOutput) {
-					terminalDetails += `\n### New Output\n${newOutput}`
+					terminalDetails += `\n### New Output\n${this.truncateTerminalOutput(newOutput)}`
 				} else {
 					// details += `\n(Still running, no new output)` // don't want to show this right after running the command
 				}
@@ -3826,7 +3871,7 @@ export class Task {
 					const inactiveTerminal = inactiveTerminals.find((t) => t.id === terminalId)
 					if (inactiveTerminal) {
 						terminalDetails += `\n## ${inactiveTerminal.lastCommand}`
-						terminalDetails += `\n### New Output\n${newOutput}`
+						terminalDetails += `\n### New Output\n${this.truncateTerminalOutput(newOutput)}`
 					}
 				}
 			}
@@ -3922,12 +3967,11 @@ export class Task {
 		const isNextGenModel = isClaude4PlusModelFamily(currentModelId) || isGPT5ModelFamily(currentModelId)
 
 		let shouldShowContextWindow = true
-		// For next-gen models, only show context window usage if it exceeds a certain threshold
+		// For next-gen models, only show context window usage once it reaches the
+		// same 85% trigger used by truncation/condensation.
 		if (isNextGenModel) {
-			const autoCondenseThreshold = 0.75
-			const displayThreshold = autoCondenseThreshold - 0.15
 			const currentUsageRatio = lastApiReqTotalTokens / contextWindow
-			shouldShowContextWindow = currentUsageRatio >= displayThreshold
+			shouldShowContextWindow = currentUsageRatio >= CONTEXT_COMPACT_THRESHOLD
 		}
 
 		if (shouldShowContextWindow) {

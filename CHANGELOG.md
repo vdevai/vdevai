@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Aligned context window accounting with Cline: the active model's reported window is the denominator, the 55% mid-task pruning path is removed, and truncation/condensation share a single 85% trigger.
 - Removed the dormant Cline Kanban upsell and its unused social icon assets.
 - Fixed the packaged-docs links so terminal, rules, MCP and checkpoint help points to VdevAI routes.
 

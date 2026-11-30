@@ -7,33 +7,26 @@ import { describe, expect, it } from "vitest"
 import { getContextChipState } from "../ContextWindow"
 
 describe("getContextChipState", () => {
-	it("shows neutral Compact below 75%", () => {
-		expect(getContextChipState(74.9, false)).toMatchObject({
+	it("shows neutral Compact below 85%", () => {
+		expect(getContextChipState(84.9, false)).toMatchObject({
 			label: "Compact",
 			tone: "neutral",
-			autoCompactThreshold: 0.92,
+			autoCompactThreshold: 0.85,
 		})
 	})
 
-	it("shows Compact Now from 75% through 91.9%", () => {
-		expect(getContextChipState(75, false)).toMatchObject({ label: "Compact Now", tone: "warm" })
-		expect(getContextChipState(91.9, false)).toMatchObject({ label: "Compact Now", tone: "warm" })
+	it("shows Compact Now at the 85% trigger", () => {
+		expect(getContextChipState(85, false)).toMatchObject({ label: "Compact Now", tone: "warm" })
+		expect(getContextChipState(100, false)).toMatchObject({ label: "Compact Now", tone: "warm" })
 	})
 
-	it("shows Auto-compact at the 92% safety threshold", () => {
-		expect(getContextChipState(92, false)).toMatchObject({
+	it("shows Auto-compact from 85% when auto-compact is enabled", () => {
+		expect(getContextChipState(85, true)).toMatchObject({
 			label: "Auto-compact",
 			tone: "auto",
-			autoCompactThreshold: 0.92,
+			autoCompactThreshold: 0.85,
 		})
-	})
-
-	it("shows Auto-compact from 75% when auto-compact is enabled", () => {
-		expect(getContextChipState(75, true)).toMatchObject({
-			label: "Auto-compact",
-			tone: "auto",
-			autoCompactThreshold: 0.75,
-		})
+		expect(getContextChipState(84.9, true)).toMatchObject({ label: "Compact", tone: "neutral" })
 	})
 
 	it("clamps percentages to the context window range", () => {

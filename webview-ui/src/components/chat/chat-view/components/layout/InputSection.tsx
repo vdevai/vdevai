@@ -12,6 +12,8 @@ interface InputSectionProps {
 	shouldDisableFilesAndImages: boolean
 	sendBlocked?: boolean
 	selectFilesAndImages: () => Promise<void>
+	hasMessages?: boolean
+	onCompact?: () => void
 }
 
 /**
@@ -25,6 +27,8 @@ export const InputSection: React.FC<InputSectionProps> = ({
 	shouldDisableFilesAndImages,
 	sendBlocked = false,
 	selectFilesAndImages,
+	hasMessages,
+	onCompact,
 }) => {
 	const {
 		activeQuote,
@@ -60,7 +64,9 @@ export const InputSection: React.FC<InputSectionProps> = ({
 
 			<ChatTextArea
 				activeQuote={activeQuote}
+				hasMessages={hasMessages}
 				inputValue={inputValue}
+				onCompact={onCompact}
 				onFocusChange={handleFocusChange}
 				onHeightChange={() => {
 					if (isAtBottom) {

@@ -516,7 +516,15 @@ export class WriteToFileToolHandler implements IFullyManagedTool {
 
 				// Removes any existing diff_error messages to avoid duplicates.
 				await config.callbacks.removeLastPartialMessageIfExistsWithType("say", "diff_error")
-				await config.callbacks.say("diff_error", relPath, undefined, undefined, true)
+				// Send the real reason (e.g. EISDIR, SEARCH not found) instead of just the
+				// path so the UI can show why the edit failed rather than a hardcoded guess.
+				await config.callbacks.say(
+					"diff_error",
+					error instanceof Error ? error.message : relPath,
+					undefined,
+					undefined,
+					true,
+				)
 
 				// Extract provider information for telemetry
 				const { providerId, modelId } = getModelInfo(config)

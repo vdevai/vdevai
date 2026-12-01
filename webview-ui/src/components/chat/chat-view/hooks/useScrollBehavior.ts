@@ -114,8 +114,27 @@ export function useScrollBehavior(
 
 		const scrollableElement = findScrollableElement()
 
+		// Distance (px) from the true bottom that still counts as "at the bottom".
+		// A little slack avoids the flag toggling off due to sub-pixel rounding or
+		// the smooth-scroll animation not landing exactly on scrollHeight.
+		const BOTTOM_THRESHOLD = 40
+
 		const handleScroll = () => {
 			checkScrolledPastUserMessage()
+
+			const distanceFromBottom =
+				scrollableElement.scrollHeight - scrollableElement.scrollTop - scrollableElement.clientHeight
+			const atBottom = distanceFromBottom <= BOTTOM_THRESHOLD
+			setIsAtBottom(atBottom)
+			setShowScrollToBottom(!atBottom)
+
+			// When the user scrolls back down to the bottom, re-enable auto-scroll.
+			// Without this, a single scroll-up permanently disables auto-scroll because
+			// nothing ever clears the disableAutoScrollRef guard, so new streaming
+			// messages stop pulling the view down even after the user returns to the bottom.
+			if (atBottom) {
+				disableAutoScrollRef.current = false
+			}
 		}
 
 		scrollableElement.addEventListener("scroll", handleScroll, { passive: true })
@@ -247,8 +266,11 @@ export function useScrollBehavior(
 				[ts]: !prev[ts],
 			}))
 
-			// disable auto scroll when user expands row
-			if (!isCollapsing) {
+			// Disable auto-scroll when the user expands a row, but ONLY if they are
+			// not already at the bottom. Expanding while pinned to the bottom must
+			// not set a stale guard (isAtBottom never toggles, so the guard would
+			// never be cleared and streaming messages would stop auto-scrolling).
+			if (!isCollapsing && !isAtBottom) {
 				disableAutoScrollRef.current = true
 			}
 			// Only scroll on collapse, never on expand - expanding should stay in place

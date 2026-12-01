@@ -1,6 +1,21 @@
 # Progress
-
-- 2026-11-20: Project Intelligence initialized from local manifests. Run /init-pi to enrich.
-- 2026-11-29: VdevAI docs/store pass complete. VSIX verified for VS Code Marketplace/Open VSX; Cline docs/social/marketplace links replaced with VdevAI docs, issues and marketplace IDs; blog/footer/hero fixes deployed.
-- 2026-11-29: Dodo live products, API key and webhook configured and validated. Live checkout is blocked by `403 MERCHANT_NOT_LIVE` until Dodo merchant verification/KYC and payout approval. Production stays in live mode.
-- Pending: Dodo approval + first live checkout/webhook test, rotate `BLOG_GITHUB_TOKEN`, wire `TRUST_PROXY`, legal review, publish VSIX, optional Google Fonts/security-header cleanup.
+- 2026-12-01: Add tick/spinner prefix to assistant text rows
+- 2026-12-01: Set FocusChain default to minimized
+- 2026-12-01: Type-check passes
+- 2026-12-01: Rebuilt VSIX + reinstalled
+- 2026-12-01: Build dev VSIX (dist/vdevai-dev.vsix)
+- 2026-12-01: Install extension via code --install-extension --force
+- 2026-12-01: Confirm install succeeded (exit 0)
+- 2026-12-01: Fix HistoryView overlay
+- 2026-12-01: Fix WorktreesView overlay
+- 2026-12-01: Fix McpConfigurationView overlay
+- 2026-12-01: Investigate spinner/tick icons
+- 2026-12-01: Investigate missing top bar
+- 2026-12-01: Investigate repeated messages
+- 2026-12-01: implement a verbose mode option - by default keep it ON. when ON all the chat window functionality should be normal like now and when verbos
+- 2026-12-01: Locate top icons (Navbar) and app routing (App.tsx) for global bar feasibility
+- 2026-12-01: Confirm checklist surface = FocusChain -> ChecklistRenderer (collapsed by default)
+- 2026-12-01: Root-cause missing tick/spinner: collapsed list + .vd-step-dot CSS collision + color-mix
+- 2026-12-01: Add cobalt spinning ring for active checklist step
+- 2026-12-01: Teal checkmark for completed steps incl. last when done
+- 2026-12-01: CSS tokens + reduced-motion fallback in theme.css

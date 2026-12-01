@@ -7,7 +7,6 @@ import { isCloudCreditsExhausted } from "@shared/cloud/quotaMessage"
 import { ChevronDownIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { useEffect, useMemo, useState } from "react"
-import ContextWindow from "@/components/chat/task-header/ContextWindow"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { CloudHudBar } from "@/custom/cloud/CloudHudBar"
 import { VdevLogo } from "../brand/VdevLogo"
@@ -47,7 +46,6 @@ interface MissionHudProps {
 	cacheReads?: number
 	contextWindow?: number
 	lastApiReqTotalTokens?: number
-	onSendMessage?: (command: string, files: string[], images: string[]) => void
 	taskText?: string
 	toolbar?: ReactNode
 }
@@ -59,21 +57,9 @@ const FILE_RE = /([A-Za-z0-9_.@/-]+\.(?:py|ts|tsx|js|jsx|json|md|css|html|sh|yml
  * plus the brand chip, a working timer and the pool telemetry. Replaces the
  * previous Scan/Edit/Run/Done chip row.
  */
-export const MissionHud = ({
-	poolActive = true,
-	tokensIn,
-	tokensOut,
-	cacheWrites,
-	cacheReads,
-	contextWindow,
-	lastApiReqTotalTokens,
-	onSendMessage,
-	taskText,
-	toolbar,
-}: MissionHudProps) => {
-	const { clineMessages, useAutoCondense } = useExtensionState() as {
+export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudProps) => {
+	const { clineMessages } = useExtensionState() as {
 		clineMessages?: Msg[]
-		useAutoCondense?: boolean
 	}
 	const messages = clineMessages ?? []
 	const [now, setNow] = useState(() => Date.now())
@@ -360,23 +346,6 @@ export const MissionHud = ({
 					</>
 				)}
 			</div>
-
-			{contextWindow ? (
-				<div className="vd-hud-sub flex items-center gap-2 px-2 pb-1.5">
-					<div className="vd-hud-context ml-auto">
-						<ContextWindow
-							cacheReads={cacheReads}
-							cacheWrites={cacheWrites}
-							contextWindow={contextWindow}
-							lastApiReqTotalTokens={lastApiReqTotalTokens}
-							onSendMessage={onSendMessage}
-							tokensIn={tokensIn}
-							tokensOut={tokensOut}
-							useAutoCondense={useAutoCondense === true}
-						/>
-					</div>
-				</div>
-			) : null}
 
 			<div className="vd-hud-cloud px-2 pb-1.5">
 				<CloudHudBar />

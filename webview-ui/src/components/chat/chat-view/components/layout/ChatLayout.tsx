@@ -27,8 +27,12 @@ const ChatLayoutContainer = styled.div.withConfig({
 	padding: 0;
 	margin: 0;
 	width: 100%;
-	height: 100%;
-	min-height: 100vh;
+	/* Fill the space left under the in-flow sticky Navbar instead of demanding a
+	 * full viewport height — otherwise the composer would be pushed off-screen
+	 * because the header now occupies real vertical space. */
+	flex: 1 1 auto;
+	height: auto;
+	min-height: 0;
 	position: relative;
 `
 

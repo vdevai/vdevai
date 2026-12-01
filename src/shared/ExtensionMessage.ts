@@ -112,6 +112,8 @@ export interface ExtensionState {
 	showFeatureTips?: boolean
 	/** VdevAI: inject the compact `.project-ai` snapshot on the first turn of a task. */
 	projectIntelligenceEnabled?: boolean
+	/** VdevAI: verbose transcript. Off hides tool/command/browser/MCP rows from the chat. */
+	verboseModeEnabled?: boolean
 	ollamaEnabled?: boolean
 	failoverRetryCount?: number
 	banners?: BannerCardData[]

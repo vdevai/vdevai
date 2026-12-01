@@ -292,42 +292,7 @@
 			}
 		],
 		"menus": {
-			"view/title": [
-				{
-					"command": "vdevai.plusButtonClicked",
-					"group": "navigation@1",
-					"when": "view == vdevai.SidebarProvider",
-					"icon": "$(sparkle)"
-				},
-				{
-					"command": "vdevai.maximizeChat",
-					"group": "navigation@2",
-					"when": "view == vdevai.SidebarProvider && !vdevai.chatPanelOpen"
-				},
-				{
-					"command": "vdevai.restoreChat",
-					"group": "navigation@2",
-					"when": "view == vdevai.SidebarProvider && vdevai.chatPanelOpen"
-				},
-				{
-					"command": "vdevai.historyButtonClicked",
-					"group": "navigation@3",
-					"when": "view == vdevai.SidebarProvider",
-					"icon": "$(history)"
-				},
-				{
-					"command": "vdevai.accountButtonClicked",
-					"group": "navigation@5",
-					"when": "view == vdevai.SidebarProvider",
-					"icon": "$(account)"
-				},
-				{
-					"command": "vdevai.settingsButtonClicked",
-					"group": "navigation@6",
-					"when": "view == vdevai.SidebarProvider",
-					"icon": "$(settings-gear)"
-				}
-			],
+			"view/title": [],
 			"editor/context": [
 				{
 					"command": "vdevai.addToChat",

@@ -1,35 +1,20 @@
 # Overview
-
-_Generated locally by VdevAI Project Intelligence. Keep under 2,000 characters._
-
-## Stack
-- Node.js · TypeScript
-- Frameworks/tools: Playwright, Tailwind CSS, esbuild, TypeScript
-
-## Layout
-- `assets/` — static assets
-- `cli/` — CLI package
-- `dist-standalone/`
-- `docs/` — documentation
-- `evals/` — evaluation fixtures
-- `fixtures/`
-- `locales/`
-- `proto/` — protobuf contracts
-- `scripts/` — build/test scripts
-- `src/` — source code
-- `standalone/`
-- `testing-platform/`
-- `tests/` — tests
-- `walkthrough/` — onboarding content
-- `webview-ui/` — React sidebar UI
-
-## Commands
-- npm install
-- test: `npm run test`
-- lint: `npm run lint`
-- check-types: `npm run check-types`
-- format: `npm run format`
-- dev: `npm run dev`
-
-## Entry points
-- `src/extension.ts`
+- Stack: TypeScript 5.4, Node 20 (.nvmrc), VS Code extension (engines ^1.84); React 18 + Vite + Tailwind v4 + HeroUI/Radix webview; protobuf (buf/ts-proto); Biome; esbuild; mocha (ext), vitest (webview), Playwright (e2e).
+- Layout:
+  - `src/` extension host: providers, task loop, tools, controllers, storage
+  - `webview-ui/` React sidebar/settings UI
+  - `cli/` standalone CLI package (npm workspace)
+  - `proto/` shared gRPC/protobuf contracts (generated)
+  - `scripts/` build, proto, mock, brand checks
+  - `evals/`, `tests/` eval fixtures + e2e suites
+  - `locales/`, `fixtures/` i18n + provider error fixtures
+  - `assets/`, `docs/`, `walkthrough/` brand, docs, onboarding
+  - `standalone/` standalone runtime files
+- Commands:
+  - install: `npm install` + `npm install --prefix webview-ui`
+  - build: `npm run protos` then `npm run package`; fast: `npm run build:fast`; dev/prod: `build:dev`/`build:prod`
+  - lint: `npm run lint` (Biome) ; format: `npm run format:fix`
+  - typecheck: `npm run check-types` (ext + webview + cli)
+  - test: `npm run test:unit`, `npm run test:webview`, `npm run test:contract`, `npm run e2e`
+  - brand: `npm run verify:brand`
+- Entry points: `src/extension.ts`, `webview-ui/src/main.tsx`, `cli/src/index.ts`, `esbuild.mjs`.

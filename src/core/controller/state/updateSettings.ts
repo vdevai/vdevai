@@ -379,6 +379,9 @@ export async function updateSettings(controller: Controller, request: UpdateSett
 		if (request.projectIntelligenceEnabled !== undefined) {
 			controller.stateManager.setGlobalState("projectIntelligenceEnabled", request.projectIntelligenceEnabled)
 		}
+		if (request.verboseModeEnabled !== undefined) {
+			controller.stateManager.setGlobalState("verboseModeEnabled", request.verboseModeEnabled)
+		}
 
 		// Post updated state to webview
 		await controller.postStateToWebview()

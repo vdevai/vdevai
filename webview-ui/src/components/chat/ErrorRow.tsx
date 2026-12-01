@@ -136,12 +136,27 @@ const ErrorRow = memo(({ message, errorType, apiRequestFailedMessage, apiReqStre
 				// Regular error message
 				return <p className="m-0 mt-0 whitespace-pre-wrap text-error wrap-anywhere">{message.text}</p>
 
-			case "diff_error":
+			case "diff_error": {
+				// message.text now carries the real failure reason (e.g. "EISDIR...",
+				// "The SEARCH block ... does not match anything in the file"). Only
+				// fall back to a generic hint when the reason is missing.
+				const reason = (message.text ?? "").trim()
+				let body: string
+				if (!reason) {
+					body = "The edit could not be applied. Retrying..."
+				} else if (reason.includes("does not match anything")) {
+					body = "The model used search patterns that don't match anything in the file. Retrying..."
+				} else if (reason.includes("is a directory")) {
+					body = `The edit target is a directory, not a file. ${reason} Retrying...`
+				} else {
+					body = `${reason} Retrying...`
+				}
 				return (
 					<div className="flex flex-col p-2 rounded text-xs opacity-80 bg-quote text-foreground">
-						<div>The model used search patterns that don't match anything in the file. Retrying...</div>
+						<div className="whitespace-pre-wrap wrap-anywhere">{body}</div>
 					</div>
 				)
+			}
 
 			case "clineignore_error":
 				return (

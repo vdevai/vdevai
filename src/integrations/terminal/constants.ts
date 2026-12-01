@@ -38,6 +38,16 @@ export const BUFFER_STUCK_TIMEOUT_MS = 6000 // 6 seconds
 export const COMPLETION_TIMEOUT_MS = 6000 // 6 seconds
 
 /**
+ * Hard cap for the clipboard-based terminal snapshot fallback.
+ *
+ * The fallback runs when shell integration produced no output. On remote
+ * workspaces `workbench.action.terminal.selectAll` / clipboard RPC can stall,
+ * which previously held a finished command open until the 120s stall watchdog.
+ * A missing snapshot is harmless; blocking the whole turn is not.
+ */
+export const TERMINAL_SNAPSHOT_TIMEOUT_MS = 3000 // 3 seconds
+
+/**
  * How long the terminal may stay silent without ever reporting completion
  * before the orchestrator recovers on its own.
  *

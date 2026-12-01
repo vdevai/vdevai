@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Terminal commands now finish from the shell-integration `OSC 633;D` end marker even when VS Code keeps the output stream open, and the clipboard snapshot fallback is timeout-bounded, eliminating the 2-minute "Running command" stall on no-output commands.
 - Resuming an interrupted follow-up now pins the latest user request instead of falling back to the original completed task; completion is detected from conversation history rather than the last checkpoint row.
 - Aligned context window accounting with Cline: the active model's reported window is the denominator, the 55% mid-task pruning path is removed, and truncation/condensation share a single 85% trigger.
 - Removed the dormant Cline Kanban upsell and its unused social icon assets.

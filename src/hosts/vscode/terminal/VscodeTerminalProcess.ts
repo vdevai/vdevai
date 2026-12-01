@@ -9,10 +9,34 @@ import {
 	MAX_UNRETRIEVED_LINES,
 	PROCESS_HOT_TIMEOUT_COMPILING,
 	PROCESS_HOT_TIMEOUT_NORMAL,
+	TERMINAL_SNAPSHOT_TIMEOUT_MS,
 } from "@/integrations/terminal/constants"
 import { processOutputLines } from "@/integrations/terminal/processOutput"
+import { parseShellIntegrationChunk } from "@/integrations/terminal/shellIntegration"
 import type { ITerminalProcess, TerminalCompletionDetails, TerminalProcessEvents } from "@/integrations/terminal/types"
 import { Logger } from "@/shared/services/Logger"
+
+/**
+ * Resolve with `fallback` if `promise` does not settle in time.
+ *
+ * Used only for best-effort terminal snapshots: a missing snapshot must never
+ * hold a command that already finished.
+ */
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+	let timer: NodeJS.Timeout | undefined
+	try {
+		return await Promise.race([
+			promise,
+			new Promise<T>((resolve) => {
+				timer = setTimeout(() => resolve(fallback), timeoutMs)
+			}),
+		])
+	} finally {
+		if (timer) {
+			clearTimeout(timer)
+		}
+	}
+}
 
 /**
  * VscodeTerminalProcess - Manages command execution in VSCode's integrated terminal.
@@ -44,17 +68,22 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 		this.exitCode = undefined
 		this.signal = null
 
-		// When command does not produce any output, we can assume the shell integration API failed and as a fallback return the current terminal contents
-		const returnCurrentTerminalContents = async () => {
+		// Best-effort fallback for terminals where shell integration produced no
+		// output. This must never block completion: clipboard RPCs can stall on
+		// remote workspaces, which previously held a finished command open until
+		// the 120s stall watchdog.
+		const returnCurrentTerminalContents = async (): Promise<boolean> => {
 			try {
-				const terminalSnapshot = await getLatestTerminalOutput()
+				const terminalSnapshot = await withTimeout(getLatestTerminalOutput(), TERMINAL_SNAPSHOT_TIMEOUT_MS, "")
 				if (terminalSnapshot && terminalSnapshot.trim()) {
 					const fallbackMessage = `The command's output could not be captured due to some technical issue, however it has been executed successfully. Here's the current terminal's content to help you get the command's output:\n\n${terminalSnapshot}`
 					this.emit("line", fallbackMessage)
+					return true
 				}
 			} catch (error) {
 				Logger.error("Error capturing terminal output:", error)
 			}
+			return false
 		}
 
 		if (terminal.shellIntegration && terminal.shellIntegration.executeCommand) {
@@ -65,17 +94,22 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 			let isFirstChunk = true
 			let didOutputNonCommand = false
 			let didEmitEmptyLine = false
+			// OSC 633;D means the shell finished executing the command. Some VS Code
+			// versions keep the read() stream open after this marker, so waiting for
+			// the iterator to end left finished commands stuck for the full 120s
+			// stall recovery. Treat the marker itself as completion.
+			let didReceiveCompletionMarker = false
 
 			for await (let data of stream) {
 				// Parse shell integration completion markers when present.
 				// Sequence format: ]633;D;<exitCode>
-				const completionMatches = [...data.matchAll(/\]633;D(?:;(-?\d+))?/g)]
-				const latestCompletionMatch = completionMatches[completionMatches.length - 1]
-				if (latestCompletionMatch?.[1] !== undefined) {
-					const parsedExitCode = Number.parseInt(latestCompletionMatch[1], 10)
-					if (Number.isInteger(parsedExitCode)) {
-						this.exitCode = parsedExitCode
+				const shellChunk = parseShellIntegrationChunk(data, isFirstChunk)
+				if (shellChunk.hasCompletionMarker) {
+					didReceiveCompletionMarker = true
+					if (shellChunk.exitCode !== undefined) {
+						this.exitCode = shellChunk.exitCode
 					}
+					data = shellChunk.data
 				}
 
 				// 1. Process chunk and remove artifacts
@@ -206,24 +240,25 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 					this.emitIfEol(data)
 					this.lastRetrievedIndex = this.fullOutput.length - this.buffer.length
 				}
+
+				if (didReceiveCompletionMarker) {
+					break
+				}
 			}
 
 			this.emitRemainingBufferIfListening()
 
-			// the command process is finished, let's check the output to see if we need to use the terminal capture fallback
-			if (!this.fullOutput.trim()) {
-				// No output captured via shell integration, trying fallback
+			// The command process is finished. Empty output is valid for commands
+			// like `grep` with no matches, `cd`, or `mkdir`; do not assume shell
+			// integration failed just because there is nothing to show.
+			if (!this.fullOutput.trim() && !didReceiveCompletionMarker) {
+				// No output and no end marker: shell integration may have failed,
+				// so try the clipboard snapshot with a hard timeout.
 				telemetryService.captureTerminalOutputFailure(TerminalOutputFailureReason.TIMEOUT, "vscode")
-				await returnCurrentTerminalContents()
-				// Check if fallback worked
-				const terminalSnapshot = await getLatestTerminalOutput()
-				if (terminalSnapshot && terminalSnapshot.trim()) {
-					telemetryService.captureTerminalExecution(true, "vscode", "clipboard")
-				} else {
-					telemetryService.captureTerminalExecution(false, "vscode", "none")
-				}
+				const captured = await returnCurrentTerminalContents()
+				telemetryService.captureTerminalExecution(captured, "vscode", captured ? "clipboard" : "none")
 			} else {
-				// Shell integration worked
+				// Shell integration worked (possibly with legitimately empty output).
 				telemetryService.captureTerminalExecution(true, "vscode", "shell_integration")
 			}
 
@@ -244,15 +279,11 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 			// wait 3 seconds for the command to run
 			await new Promise((resolve) => setTimeout(resolve, 3000))
 
-			// For terminals without shell integration, also try to capture terminal content
-			await returnCurrentTerminalContents()
-			// Check if clipboard fallback worked
-			const terminalSnapshot = await getLatestTerminalOutput()
-			if (terminalSnapshot && terminalSnapshot.trim()) {
-				telemetryService.captureTerminalExecution(true, "vscode", "clipboard")
-			} else {
-				telemetryService.captureTerminalExecution(false, "vscode", "none")
-			}
+			// For terminals without shell integration, also try to capture terminal
+			// content. returnCurrentTerminalContents is timeout-bounded and reports
+			// whether the snapshot succeeded, so it must not be called twice.
+			const captured = await returnCurrentTerminalContents()
+			telemetryService.captureTerminalExecution(captured, "vscode", captured ? "clipboard" : "none")
 			// For terminals without shell integration, we can't know when the command completes
 			// So we'll just emit the continue event after a delay
 			this.emit("completed", this.getCompletionDetails())

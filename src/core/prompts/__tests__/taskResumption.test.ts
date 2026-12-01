@@ -54,7 +54,7 @@ describe("formatResponse.taskResumption", () => {
 		resumption.should.not.containEql("<user_message>")
 	})
 
-	it("does not anchor when new instructions were typed into the resume box", () => {
+	it("keeps the active request anchor alongside new resume-box instructions", () => {
 		const [resumption, response] = formatResponse.taskResumption(
 			"act",
 			"1 minute ago",
@@ -63,10 +63,10 @@ describe("formatResponse.taskResumption", () => {
 			"new typed instruction",
 			false,
 			true,
-			undefined,
+			"implement verbose mode",
 		)
 
-		resumption.should.not.containEql("<user_message>")
+		resumption.should.containEql("<user_message>\nimplement verbose mode\n</user_message>")
 		response.should.containEql("<user_message>\nnew typed instruction\n</user_message>")
 	})
 })

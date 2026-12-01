@@ -11,7 +11,7 @@ import { useExtensionState } from "@/context/ExtensionStateContext"
 const STORAGE_KEY = "vdevai.fontSize"
 const MIN = 11
 const MAX = 18
-const DEFAULT = 13
+const DEFAULT = 11
 
 /**
  * Quick zoom for the whole UI: two buttons and a live number.

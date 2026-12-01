@@ -1,4 +1,12 @@
 # Progress
+- 2026-12-01: Remove New primary highlight
+- 2026-12-01: Active-page highlight (History/Account/Settings)
+- 2026-12-01: Bigger logo + highlighted logo background
+- 2026-12-01: Full-length 28px bar with left logo
+- 2026-12-01: Rebuilt + reinstalled
+- 2026-12-01: Review + stage (excluded stray files)
+- 2026-12-01: Commit 5930663
+- 2026-12-01: Push to origin/main
 - 2026-12-01: Add tick/spinner prefix to assistant text rows
 - 2026-12-01: Set FocusChain default to minimized
 - 2026-12-01: Type-check passes
@@ -11,11 +19,3 @@
 - 2026-12-01: Fix McpConfigurationView overlay
 - 2026-12-01: Investigate spinner/tick icons
 - 2026-12-01: Investigate missing top bar
-- 2026-12-01: Investigate repeated messages
-- 2026-12-01: implement a verbose mode option - by default keep it ON. when ON all the chat window functionality should be normal like now and when verbos
-- 2026-12-01: Locate top icons (Navbar) and app routing (App.tsx) for global bar feasibility
-- 2026-12-01: Confirm checklist surface = FocusChain -> ChecklistRenderer (collapsed by default)
-- 2026-12-01: Root-cause missing tick/spinner: collapsed list + .vd-step-dot CSS collision + color-mix
-- 2026-12-01: Add cobalt spinning ring for active checklist step
-- 2026-12-01: Teal checkmark for completed steps incl. last when done
-- 2026-12-01: CSS tokens + reduced-motion fallback in theme.css

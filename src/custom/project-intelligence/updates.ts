@@ -79,7 +79,9 @@ export function extractPiUpdate(result: string | undefined): { text: string; upd
 		return { text: result ?? "" }
 	}
 
-	const closed = /<\s*pi_update\s*>([\s\S]*?)<\s*\/\s*pi_update\s*>/i.exec(result)
+	// Allow attributes on the opening tag (e.g. `<pi_update groups="next">`) —
+	// a bare `\s*>` regex missed those and let the raw block leak into the UI.
+	const closed = /<\s*pi_update\b[^>]*>([\s\S]*?)<\s*\/\s*pi_update\s*>/i.exec(result)
 	if (closed) {
 		return {
 			text: result.replace(closed[0], "").trim(),
@@ -87,7 +89,7 @@ export function extractPiUpdate(result: string | undefined): { text: string; upd
 		}
 	}
 
-	const openIndex = result.search(/<\s*pi_update\s*>/i)
+	const openIndex = result.search(/<\s*pi_update\b[^>]*>/i)
 	if (openIndex !== -1) {
 		const body = result.slice(openIndex)
 		return {
@@ -104,7 +106,7 @@ export function stripPiUpdateFromPartial(text: string | undefined): string | und
 	if (!text) {
 		return text
 	}
-	const index = text.search(/<\s*pi_update\s*>/i)
+	const index = text.search(/<\s*pi_update\b[^>]*>/i)
 	return index === -1 ? text : text.slice(0, index).trimEnd()
 }
 

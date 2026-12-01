@@ -234,7 +234,7 @@ export const e2e = test
 
 			await use(async (workspacePath: string) => {
 				// Create isolated VdevAI data directory for this test
-				const clineTestDir = mkdtempSync(path.join(os.tmpdir(), "cline-e2e-"))
+				const vdevaiTestDir = mkdtempSync(path.join(os.tmpdir(), "vdevai-e2e-"))
 
 				const app = await _electron.launch({
 					executablePath,
@@ -243,7 +243,7 @@ export const e2e = test
 						TEMP_PROFILE: "true",
 						E2E_TEST: "true",
 						CLINE_ENVIRONMENT: "local",
-						CLINE_DIR: clineTestDir, // Isolate test data from user's ~/.vdevai
+						VDEVAI_DIR: vdevaiTestDir, // Isolate test data from user's ~/.vdevai
 						GRPC_RECORDER_FILE_NAME: E2ETestHelper.generateTestFileName(testInfo.title, testInfo.project.name),
 						// GRPC_RECORDER_ENABLED: "true",
 						// GRPC_RECORDER_TESTS_FILTERS_ENABLED: "true"
@@ -271,16 +271,16 @@ export const e2e = test
 			})
 		},
 	})
-	.extend<{ app: ElectronApplication; clineTestDir: string }>({
+	.extend<{ app: ElectronApplication; vdevaiTestDir: string }>({
 		app: async ({ openVSCode, userDataDir, extensionsDir, workspaceType, workspaceDir, multiRootWorkspaceDir }, use) => {
 			const workspacePath = workspaceType === "single" ? workspaceDir : multiRootWorkspaceDir
 
-			// Track the clineTestDir created in openVSCode
-			let clineTestDir: string | undefined
+			// Track the vdevaiTestDir created in openVSCode
+			let vdevaiTestDir: string | undefined
 			const originalOpenVSCode = openVSCode
 			const wrappedOpenVSCode = async (wp: string) => {
 				const app = await originalOpenVSCode(wp)
-				// Extract CLINE_DIR from the launched app's environment
+				// Extract VDEVAI_DIR from the launched app's environment
 				// We'll need to pass it through the fixture chain
 				return app
 			}
@@ -291,7 +291,7 @@ export const e2e = test
 				await use(app)
 			} finally {
 				await app.close()
-				// Cleanup in parallel - include clineTestDir if it was created
+				// Cleanup in parallel - include the isolated VdevAI directory if it was created
 				const cleanupTasks = [
 					E2ETestHelper.rmForRetries(userDataDir, { recursive: true }),
 					E2ETestHelper.rmForRetries(extensionsDir, { recursive: true }),
@@ -303,7 +303,7 @@ export const e2e = test
 				try {
 					const entries = require("node:fs").readdirSync(tmpDir)
 					for (const entry of entries) {
-						if (entry.startsWith("cline-e2e-")) {
+						if (entry.startsWith("vdevai-e2e-")) {
 							cleanupTasks.push(E2ETestHelper.rmForRetries(path.join(tmpDir, entry), { recursive: true }))
 						}
 					}
@@ -314,7 +314,7 @@ export const e2e = test
 				await Promise.allSettled(cleanupTasks)
 			}
 		},
-		clineTestDir: async ({}, use) => {
+		vdevaiTestDir: async ({}, use) => {
 			// This will be set by the openVSCode fixture
 			await use("")
 		},

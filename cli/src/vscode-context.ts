@@ -4,7 +4,6 @@
  */
 
 import { fileURLToPath } from "node:url"
-import os from "os"
 import path from "path"
 import { ExtensionRegistryInfo } from "@/registry"
 import { ClineExtensionContext } from "@/shared/cline"
@@ -78,6 +77,9 @@ class MementoAdapter implements ClineMemento {
 }
 
 export interface CliContextConfig {
+	/** Explicit VdevAI home directory. Defaults to VDEVAI_DIR or ~/.vdevai. */
+	vdevaiDir?: string
+	/** @deprecated Use vdevaiDir. Points at VdevAI's home, never Cline's store. */
 	clineDir?: string
 	/** The workspace directory being worked in (used to compute workspace storage hash) */
 	workspaceDir?: string
@@ -99,13 +101,12 @@ export interface CliContextResult {
  * expect the VSCode ExtensionContext shape.
  */
 export function initializeCliContext(config: CliContextConfig = {}): CliContextResult {
-	const CLINE_DIR =
-		config.clineDir || process.env.VDEVAI_DIR || process.env.CLINE_DIR || path.join(os.homedir(), ".vdevai")
+	const VDEVAI_DIR = config.vdevaiDir ?? config.clineDir
 
 	// Create the shared StorageContext — this owns all ClineFileStorage instances.
 	// CLI, JetBrains, and VSCode all share this same file-backed implementation.
 	let storageContext = createStorageContext({
-		clineDir: CLINE_DIR,
+		vdevaiDir: VDEVAI_DIR,
 		workspacePath: config.workspaceDir || process.cwd(),
 		workspaceStorageDir: process.env.WORKSPACE_STORAGE_DIR || undefined,
 	})

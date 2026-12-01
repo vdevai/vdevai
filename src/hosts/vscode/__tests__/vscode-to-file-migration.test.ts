@@ -80,7 +80,7 @@ describe("vscode-to-file-migration", () => {
 		fs.mkdirSync(tempDir, { recursive: true })
 
 		storageContext = createStorageContext({
-			clineDir: tempDir,
+			vdevaiDir: tempDir,
 			workspacePath: tempDir,
 		})
 	})
@@ -402,7 +402,7 @@ describe("createStorageContext", () => {
 	})
 
 	it("should create all three stores", () => {
-		const ctx = createStorageContext({ clineDir: tempDir, workspacePath: "/fake/workspace" })
+		const ctx = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/fake/workspace" })
 
 		ctx.globalState.should.be.instanceOf(ClineFileStorage)
 		ctx.secrets.should.be.instanceOf(ClineFileStorage)
@@ -410,22 +410,22 @@ describe("createStorageContext", () => {
 	})
 
 	it("should create directories", () => {
-		const ctx = createStorageContext({ clineDir: tempDir, workspacePath: "/fake/workspace" })
+		const ctx = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/fake/workspace" })
 
 		fs.existsSync(ctx.dataDir).should.be.true()
 		fs.existsSync(ctx.workspaceStoragePath).should.be.true()
 	})
 
 	it("should produce deterministic workspace hashes", () => {
-		const ctx1 = createStorageContext({ clineDir: tempDir, workspacePath: "/some/project" })
-		const ctx2 = createStorageContext({ clineDir: tempDir, workspacePath: "/some/project" })
+		const ctx1 = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/some/project" })
+		const ctx2 = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/some/project" })
 
 		ctx1.workspaceStoragePath.should.equal(ctx2.workspaceStoragePath)
 	})
 
 	it("should produce different hashes for different workspaces", () => {
-		const ctx1 = createStorageContext({ clineDir: tempDir, workspacePath: "/project-a" })
-		const ctx2 = createStorageContext({ clineDir: tempDir, workspacePath: "/project-b" })
+		const ctx1 = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/project-a" })
+		const ctx2 = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/project-b" })
 
 		ctx1.workspaceStoragePath.should.not.equal(ctx2.workspaceStoragePath)
 	})
@@ -433,7 +433,7 @@ describe("createStorageContext", () => {
 	it("should use explicit workspaceStorageDir when provided", () => {
 		const explicitDir = path.join(tempDir, "explicit-ws")
 		const ctx = createStorageContext({
-			clineDir: tempDir,
+			vdevaiDir: tempDir,
 			workspacePath: "/ignored",
 			workspaceStorageDir: explicitDir,
 		})
@@ -442,7 +442,7 @@ describe("createStorageContext", () => {
 	})
 
 	it("should store and retrieve values correctly", () => {
-		const ctx = createStorageContext({ clineDir: tempDir, workspacePath: "/test" })
+		const ctx = createStorageContext({ vdevaiDir: tempDir, workspacePath: "/test" })
 
 		ctx.globalState.update("testKey", "testValue")
 		ctx.globalState.get("testKey")!.should.equal("testValue")

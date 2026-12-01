@@ -628,7 +628,7 @@ async function initializeCli(options: InitOptions): Promise<CliContext> {
 	const workspacePath = options.cwd || process.cwd()
 	setRuntimeHooksDir(options.hooksDir)
 	const { extensionContext, storageContext, DATA_DIR, EXTENSION_DIR } = initializeCliContext({
-		clineDir: options.config,
+		vdevaiDir: options.config,
 		workspaceDir: workspacePath,
 	})
 

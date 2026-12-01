@@ -29,7 +29,7 @@ export function clineEnv(configDir: string, extra: NodeJS.ProcessEnv = {}): Node
 	return {
 		...cleanEnv,
 		CLINE_TELEMETRY_DISABLED: "1",
-		CLINE_DIR: clinePath,
+		VDEVAI_DIR: clinePath,
 		NO_UPDATE_NOTIFIER: "1",
 		CLINE_NO_AUTO_UPDATE: "1",
 		...extra,

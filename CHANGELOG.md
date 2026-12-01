@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- VdevAI now stores all file-backed global state, provider/model selection, workspace state and secrets under `~/.vdevai/data` (or `VDEVAI_DIR`) instead of Cline's `~/.cline/data`. `CLINE_DIR` is ignored and a configured path inside `~/.cline` is rejected, so side-by-side Cline and VdevAI installs can no longer overwrite each other's API provider, model or account state.
+- Added a one-time cleanup for unambiguous VdevAI-only keys previously written into Cline's legacy `globalState.json`; removed values are retained only in VdevAI's own store.
 - Context compaction now follows Cline's model-specific buffers: 64K → 37K usable, 128K → 98K, 200K → 160K, otherwise `max(window - 40K, 80%)`; auto-condense triggers at 75%, and the context chip reflects the same thresholds.
 - Fixed a task-presentation scheduler race that could leave `flushInProgress` true with no promise to await, spinning the extension host at 100% CPU until the task appeared stuck and Cancel/VS Code stopped responding. In-flight flushes now use a single authoritative promise and concurrent `flushNow()` callers are serialized.
 - Opening a task from the home screen's Recent list no longer fails silently: cached history rows that fail to initialize are re-read from disk and retried, chat navigation can no longer abort an already-opened task, and failures surface as a visible error with the real message.

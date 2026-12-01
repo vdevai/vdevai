@@ -1,8 +1,8 @@
 import fsSync from "node:fs"
-import os from "node:os"
 import path from "node:path"
 import { ClineFileStorage } from "./ClineFileStorage"
 import { ClineMemento } from "./ClineStorage"
+import { getClineHomeDir, isPathInside, resolveVdevaiDataDir } from "./storage-paths"
 
 /**
  * The storage backend context object used by StateManager and other components.
@@ -40,9 +40,14 @@ export interface StorageContext {
 
 export interface StorageContextOptions {
 	/**
-	 * Override the VdevAI home directory. Defaults to CLINE_DIR env var or ~/.vdevai.
+	 * Override the VdevAI home directory. Defaults to the `VDEVAI_DIR`
+	 * environment variable or ~/.vdevai.
+	 *
+	 * `CLINE_DIR` is intentionally ignored. VdevAI and Cline may be installed
+	 * side by side, and sharing Cline's store causes provider/model/account
+	 * configuration to overwrite each other.
 	 */
-	clineDir?: string
+	vdevaiDir?: string
 
 	/**
 	 * The workspace/project directory path. Used to compute a hash-based
@@ -60,8 +65,6 @@ export interface StorageContextOptions {
 	 */
 	workspaceStorageDir?: string
 }
-
-const SETTINGS_SUBFOLDER = "data"
 
 /**
  * Create a short deterministic hash of a string for use in directory names.
@@ -92,8 +95,7 @@ function hashString(str: string): string {
  * @returns A StorageContext ready for use by StateManager
  */
 export function createStorageContext(opts: StorageContextOptions = {}): StorageContext {
-	const clineDir = opts.clineDir || process.env.CLINE_DIR || path.join(os.homedir(), ".cline")
-	const dataDir = path.join(clineDir, SETTINGS_SUBFOLDER)
+	const dataDir = resolveVdevaiDataDir(opts.vdevaiDir)
 
 	// Resolve workspace storage directory
 	let workspaceDir: string
@@ -105,6 +107,14 @@ export function createStorageContext(opts: StorageContextOptions = {}): StorageC
 		const workspacePath = opts.workspacePath || process.cwd()
 		const workspaceHash = hashString(workspacePath)
 		workspaceDir = path.join(dataDir, "workspaces", workspaceHash)
+	}
+
+	// A caller-supplied workspace directory must not point into Cline either.
+	if (isPathInside(workspaceDir, getClineHomeDir())) {
+		throw new Error(
+			`VdevAI workspace storage cannot use Cline's data directory (${getClineHomeDir()}). ` +
+				`Set WORKSPACE_STORAGE_DIR to a separate location.`,
+		)
 	}
 
 	// Ensure directories exist

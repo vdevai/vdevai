@@ -44,7 +44,7 @@ async function main() {
 	log(`Heap snapshots (if triggered near OOM) will be written to: ${process.cwd()}`)
 
 	// Initialize context with optional custom directory from CLI
-	const { extensionContext, DATA_DIR, EXTENSION_DIR } = initializeContext(args.config)
+	const { extensionContext, VDEVAI_DIR, DATA_DIR, EXTENSION_DIR } = initializeContext(args.config)
 
 	// Configure ports - CLI args override everything
 	if (args.port) {
@@ -67,8 +67,8 @@ async function main() {
 		// The host bridge should be available before creating the host provider because it depends on the host bridge.
 		setupHostProvider(extensionContext, EXTENSION_DIR, DATA_DIR)
 
-		// Create shared file-backed storage
-		const storageContext = createStorageContext()
+		// Create shared file-backed storage at the same root as the CLI context.
+		const storageContext = createStorageContext({ vdevaiDir: VDEVAI_DIR })
 		const webviewProvider = await initialize(storageContext)
 
 		// Enable the localhost HTTP server that handles auth redirects.

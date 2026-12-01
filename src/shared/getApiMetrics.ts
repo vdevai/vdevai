@@ -72,26 +72,83 @@ export function getApiMetrics(messages: ClineMessage[]): ApiMetrics {
 }
 
 /**
+ * Providers whose usage reports `prompt_tokens` / `input_tokens` as the TOTAL
+ * prompt size, already including cached tokens. Adding `cacheReads` again
+ * double-counts the context (e.g. 98K real prompt shown as 188K / 94%).
+ *
+ * OpenAI-compatible providers and the pool/cloud gateways use this shape.
+ * Anthropic-style providers (Anthropic, OpenRouter's native usage, Gemini,
+ * DeepSeek, etc.) report non-cached input separately, so caches must be added.
+ */
+const INPUT_INCLUDES_CACHE = new Set([
+	"omniroute",
+	"vdevai-cloud",
+	"openai",
+	"openai-codex",
+	"claude-code",
+	"litellm",
+	"requesty",
+	"fireworks",
+	"together",
+	"qwen",
+	"qwen-code",
+	"doubao",
+	"lmstudio",
+	"xai",
+	"sambanova",
+	"huawei-cloud-maas",
+	"oca",
+	"cerebras",
+	"baseten",
+	"zai",
+	"nebius",
+	"mistral",
+	"asksage",
+	"dify",
+	"hicap",
+	"huggingface",
+])
+
+/**
+ * Returns the real prompt+output size for one `api_req_started` row.
+ *
+ * Provider usage shapes differ: some include cached tokens in `tokensIn`,
+ * others report them separately. This normalizes both so the context meter,
+ * compaction trigger and model-facing warnings agree.
+ */
+export function getApiReqContextTokens(message: ClineMessage): number {
+	if (!message.text) {
+		return 0
+	}
+	try {
+		const { tokensIn, tokensOut, cacheWrites, cacheReads } = JSON.parse(message.text)
+		const input = Number(tokensIn) || 0
+		const output = Number(tokensOut) || 0
+		const cache = (Number(cacheWrites) || 0) + (Number(cacheReads) || 0)
+		const providerId = message.modelInfo?.providerId
+		const inputAlreadyIncludesCache = providerId ? INPUT_INCLUDES_CACHE.has(providerId) : false
+		return input + output + (inputAlreadyIncludesCache ? 0 : cache)
+	} catch {
+		return 0
+	}
+}
+
+/**
  * Gets the total token count from the last API request.
  *
  * This is used for context window progress display - it shows how much of the
  * context window is used in the current/most recent request, not cumulative totals.
  *
  * @param messages - An array of ClineMessage objects to process.
- * @returns The total tokens (tokensIn + tokensOut + cacheWrites + cacheReads) from the last api_req_started message, or 0 if none found.
+ * @returns The real prompt+output token count from the last api_req_started message, or 0.
  */
 export function getLastApiReqTotalTokens(messages: ClineMessage[]): number {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const msg = messages[i]
-		if (msg.type === "say" && msg.say === "api_req_started" && msg.text) {
-			try {
-				const { tokensIn, tokensOut, cacheWrites, cacheReads } = JSON.parse(msg.text)
-				const total = (tokensIn || 0) + (tokensOut || 0) + (cacheWrites || 0) + (cacheReads || 0)
-				if (total > 0) {
-					return total
-				}
-			} catch {
-				// Ignore JSON parse errors, continue searching
+		if (msg.type === "say" && msg.say === "api_req_started") {
+			const total = getApiReqContextTokens(msg)
+			if (total > 0) {
+				return total
 			}
 		}
 	}

@@ -57,7 +57,8 @@ import { ApiConfiguration } from "@shared/api"
 import { findLast, findLastIndex } from "@shared/array"
 import { combineApiRequests } from "@shared/combineApiRequests"
 import { combineCommandSequences } from "@shared/combineCommandSequences"
-import { ClineApiReqCancelReason, ClineApiReqInfo, ClineAsk, ClineMessage, ClineSay } from "@shared/ExtensionMessage"
+import { ClineApiReqCancelReason, ClineApiReqInfo, ClineAsk, ClineSay } from "@shared/ExtensionMessage"
+import { getApiReqContextTokens } from "@shared/getApiMetrics"
 import { HistoryItem } from "@shared/HistoryItem"
 import { DEFAULT_LANGUAGE_SETTINGS, getLanguageKey, LanguageDisplay } from "@shared/Languages"
 import { USER_CONTENT_TAGS } from "@shared/messages/constants"
@@ -140,6 +141,15 @@ import { buildUserFeedbackContent } from "./utils/buildUserFeedbackContent"
 import { getTaskResumeContext } from "./utils/getTaskResumeContext"
 
 export type ToolResponse = ClineToolResponseContent
+
+/**
+ * Environment details are re-injected on every request. A workspace with 300+
+ * editor tabs used to add ~16K characters per tool round, which filled the
+ * context window in a handful of turns and triggered premature compaction.
+ * Send enough paths to be useful, not the entire tab bar every turn.
+ */
+const MAX_ENVIRONMENT_VISIBLE_FILES = 10
+const MAX_ENVIRONMENT_OPEN_TABS = 20
 
 type TaskParams = {
 	controller: Controller
@@ -3800,14 +3810,16 @@ export class Task {
 		const filteredVisiblePaths = await filterExistingFiles(rawVisiblePaths)
 		const visibleFilePaths = filteredVisiblePaths.map((absolutePath) => path.relative(this.cwd, absolutePath))
 
-		// Filter paths through clineIgnoreController
-		const allowedVisibleFiles = this.clineIgnoreController
-			.filterPaths(visibleFilePaths)
-			.map((p) => p.toPosix())
-			.join("\n")
+		// Filter paths through clineIgnoreController and bound what is re-sent.
+		const allVisibleFiles = this.clineIgnoreController.filterPaths(visibleFilePaths)
+		const visibleFilesToSend = allVisibleFiles.slice(0, MAX_ENVIRONMENT_VISIBLE_FILES)
+		const omittedVisibleFiles = allVisibleFiles.length - visibleFilesToSend.length
 
-		if (allowedVisibleFiles) {
-			details += `\n${allowedVisibleFiles}`
+		if (visibleFilesToSend.length > 0) {
+			details += `\n${visibleFilesToSend.map((p) => p.toPosix()).join("\n")}`
+			if (omittedVisibleFiles > 0) {
+				details += `\n(+${omittedVisibleFiles} more visible files omitted)`
+			}
 		} else {
 			details += "\n(No visible files)"
 		}
@@ -3817,14 +3829,15 @@ export class Task {
 		const filteredOpenTabPaths = await filterExistingFiles(rawOpenTabPaths)
 		const openTabPaths = filteredOpenTabPaths.map((absolutePath) => path.relative(this.cwd, absolutePath))
 
-		// Filter paths through clineIgnoreController
-		const allowedOpenTabs = this.clineIgnoreController
-			.filterPaths(openTabPaths)
-			.map((p) => p.toPosix())
-			.join("\n")
+		const allOpenTabs = this.clineIgnoreController.filterPaths(openTabPaths)
+		const openTabsToSend = allOpenTabs.slice(0, MAX_ENVIRONMENT_OPEN_TABS)
+		const omittedOpenTabs = allOpenTabs.length - openTabsToSend.length
 
-		if (allowedOpenTabs) {
-			details += `\n${allowedOpenTabs}`
+		if (openTabsToSend.length > 0) {
+			details += `\n${openTabsToSend.map((p) => p.toPosix()).join("\n")}`
+			if (omittedOpenTabs > 0) {
+				details += `\n(+${omittedOpenTabs} more open tabs omitted)`
+			}
 		} else {
 			details += "\n(No open tabs)"
 		}
@@ -3946,28 +3959,16 @@ export class Task {
 		const { contextWindow } = getContextWindowInfo(this.api)
 
 		// Get the token count from the most recent API request to accurately reflect context management
-		const getTotalTokensFromApiReqMessage = (msg: ClineMessage) => {
-			if (!msg.text) {
-				return 0
-			}
-			try {
-				const { tokensIn, tokensOut, cacheWrites, cacheReads } = JSON.parse(msg.text)
-				return (tokensIn || 0) + (tokensOut || 0) + (cacheWrites || 0) + (cacheReads || 0)
-			} catch (_e) {
-				return 0
-			}
-		}
-
 		const clineMessages = this.messageStateHandler.getClineMessages()
 		const modifiedMessages = combineApiRequests(combineCommandSequences(clineMessages.slice(1)))
 		const lastApiReqMessage = findLast(modifiedMessages, (msg) => {
 			if (msg.say !== "api_req_started") {
 				return false
 			}
-			return getTotalTokensFromApiReqMessage(msg) > 0
+			return getApiReqContextTokens(msg) > 0
 		})
 
-		const lastApiReqTotalTokens = lastApiReqMessage ? getTotalTokensFromApiReqMessage(lastApiReqMessage) : 0
+		const lastApiReqTotalTokens = lastApiReqMessage ? getApiReqContextTokens(lastApiReqMessage) : 0
 		const usagePercentage = Math.round((lastApiReqTotalTokens / contextWindow) * 100)
 
 		// Determine if context window info should be displayed

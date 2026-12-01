@@ -2,7 +2,8 @@ import { Anthropic } from "@anthropic-ai/sdk"
 import { ApiHandler } from "@core/api"
 import { formatResponse } from "@core/prompts/responses"
 import { GlobalFileNames } from "@core/storage/disk"
-import { ClineApiReqInfo, ClineMessage } from "@shared/ExtensionMessage"
+import { ClineMessage } from "@shared/ExtensionMessage"
+import { getApiReqContextTokens } from "@shared/getApiMetrics"
 import { fileExistsAtPath } from "@utils/fs"
 import cloneDeep from "clone-deep"
 import fs from "fs/promises"
@@ -157,8 +158,7 @@ export class ContextManager {
 			const previousRequestText = clineMessages[previousApiReqIndex]?.text
 			if (previousRequestText) {
 				try {
-					const { tokensIn, tokensOut, cacheWrites, cacheReads }: ClineApiReqInfo = JSON.parse(previousRequestText)
-					const totalTokens = (tokensIn || 0) + (tokensOut || 0) + (cacheWrites || 0) + (cacheReads || 0)
+					const totalTokens = getApiReqContextTokens(clineMessages[previousApiReqIndex])
 
 					const { contextWindow, maxAllowedSize } = getContextWindowInfo(api)
 					const roundedThreshold = thresholdPercentage
@@ -204,8 +204,7 @@ export class ContextManager {
 			const targetRequestText = clineMessages[targetIndex]?.text
 			if (targetRequestText) {
 				try {
-					const { tokensIn, tokensOut, cacheWrites, cacheReads }: ClineApiReqInfo = JSON.parse(targetRequestText)
-					const tokensUsed = (tokensIn || 0) + (tokensOut || 0) + (cacheWrites || 0) + (cacheReads || 0)
+					const tokensUsed = getApiReqContextTokens(clineMessages[targetIndex])
 
 					const { contextWindow } = getContextWindowInfo(api)
 
@@ -241,8 +240,7 @@ export class ContextManager {
 				const previousRequestText = clineMessages[previousApiReqIndex]?.text
 				if (previousRequestText) {
 					const timestamp = clineMessages[previousApiReqIndex].ts
-					const { tokensIn, tokensOut, cacheWrites, cacheReads }: ClineApiReqInfo = JSON.parse(previousRequestText)
-					const totalTokens = (tokensIn || 0) + (tokensOut || 0) + (cacheWrites || 0) + (cacheReads || 0)
+					const totalTokens = getApiReqContextTokens(clineMessages[previousApiReqIndex])
 					const { maxAllowedSize } = getContextWindowInfo(api)
 
 					// This is the most reliable way to know when we're close to hitting the context window.

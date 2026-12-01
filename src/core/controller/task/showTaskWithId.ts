@@ -1,69 +1,85 @@
+import { HistoryItem } from "@shared/HistoryItem"
 import { StringRequest } from "@shared/proto/cline/common"
 import { TaskResponse } from "@shared/proto/cline/task"
+import { ShowMessageType } from "@shared/proto/host/window"
+import { HostProvider } from "@/hosts/host-provider"
 import { Logger } from "@/shared/services/Logger"
 import { Controller } from ".."
 import { sendChatButtonClickedEvent } from "../ui/subscribeToChatButtonClicked"
 
+function toTaskResponse(item: HistoryItem): TaskResponse {
+	return TaskResponse.create({
+		id: item.id,
+		task: item.task || "",
+		ts: item.ts || 0,
+		isFavorited: item.isFavorited || false,
+		size: item.size || 0,
+		totalCost: item.totalCost || 0,
+		tokensIn: item.tokensIn || 0,
+		tokensOut: item.tokensOut || 0,
+		cacheWrites: item.cacheWrites || 0,
+		cacheReads: item.cacheReads || 0,
+	})
+}
+
 /**
- * Shows a task with the specified ID
- * @param controller The controller instance
- * @param request The request containing the task ID
- * @returns TaskResponse with task details
+ * Shows a task with the specified ID.
+ *
+ * The recent-tasks card depends on this being forgiving: a stale in-memory
+ * history row (or a failed chat-navigation event) must not leave the user
+ * stuck on Welcome with only a console error. If the cached row fails to
+ * initialize we re-read the task from disk once and retry.
  */
 export async function showTaskWithId(controller: Controller, request: StringRequest): Promise<TaskResponse> {
 	try {
 		const id = request.value
 
-		// First check if task exists in global state for faster access
+		// Fast path: the row already in ExtensionState.
 		const taskHistory = controller.stateManager.getGlobalStateKey("taskHistory")
-		const historyItem = taskHistory.find((item) => item.id === id)
+		const cachedItem = taskHistory.find((item) => item.id === id)
 
-		// We need to initialize the task before returning data
-		if (historyItem) {
-			// Always initialize the task with the history item
-			await controller.initTask(undefined, undefined, undefined, historyItem)
-
-			// Send UI update to show the chat view
-			await sendChatButtonClickedEvent()
-
-			// Return task data for gRPC response
-			return TaskResponse.create({
-				id: historyItem.id,
-				task: historyItem.task || "",
-				ts: historyItem.ts || 0,
-				isFavorited: historyItem.isFavorited || false,
-				size: historyItem.size || 0,
-				totalCost: historyItem.totalCost || 0,
-				tokensIn: historyItem.tokensIn || 0,
-				tokensOut: historyItem.tokensOut || 0,
-				cacheWrites: historyItem.cacheWrites || 0,
-				cacheReads: historyItem.cacheReads || 0,
-			})
+		let historyItem: HistoryItem | undefined
+		if (cachedItem) {
+			try {
+				await controller.initTask(undefined, undefined, undefined, cachedItem)
+				historyItem = cachedItem
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error)
+				Logger.error(`[showTaskWithId] cached row failed for ${id}: ${reason}; retrying from disk`)
+			}
 		}
 
-		// If not in global state, fetch from storage
-		const { historyItem: fetchedItem } = await controller.getTaskWithId(id)
+		if (!historyItem) {
+			// Read metadata fresh. This also repairs a history row that was
+			// persisted before a field was added (e.g. ulid/range metadata).
+			const fetched = await controller.getTaskWithId(id)
+			historyItem = fetched.historyItem
+			await controller.initTask(undefined, undefined, undefined, historyItem)
+		}
 
-		// Initialize the task with the fetched item
-		await controller.initTask(undefined, undefined, undefined, fetchedItem)
+		// Navigation is cosmetic once the task is initialized; never fail the
+		// open because the chat-button stream is temporarily unavailable.
+		try {
+			await sendChatButtonClickedEvent()
+		} catch (error) {
+			Logger.error(
+				`[showTaskWithId] task ${id} opened but chat navigation failed: ${
+					error instanceof Error ? error.message : String(error)
+				}`,
+			)
+		}
 
-		// Send UI update to show the chat view
-		await sendChatButtonClickedEvent()
-
-		return TaskResponse.create({
-			id: fetchedItem.id,
-			task: fetchedItem.task || "",
-			ts: fetchedItem.ts || 0,
-			isFavorited: fetchedItem.isFavorited || false,
-			size: fetchedItem.size || 0,
-			totalCost: fetchedItem.totalCost || 0,
-			tokensIn: fetchedItem.tokensIn || 0,
-			tokensOut: fetchedItem.tokensOut || 0,
-			cacheWrites: fetchedItem.cacheWrites || 0,
-			cacheReads: fetchedItem.cacheReads || 0,
-		})
+		return toTaskResponse(historyItem)
 	} catch (error) {
-		Logger.error("Error in showTaskWithId:", error)
+		// Logger intentionally omits error args outside verbose builds, so include
+		// the message in the primary string. Without this the log only said
+		// "Error in showTaskWithId:" and the webview silently stayed on Welcome.
+		const message = error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)
+		Logger.error(`Error in showTaskWithId: ${message}`)
+		HostProvider.window.showMessage({
+			type: ShowMessageType.ERROR,
+			message: `Could not open task: ${error instanceof Error ? error.message : String(error)}`,
+		})
 		throw error
 	}
 }

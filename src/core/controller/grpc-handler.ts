@@ -92,7 +92,7 @@ async function handleUnaryRequest(
 		})
 	} catch (error) {
 		// Send error response
-		Logger.log("Protobus error:", error)
+		Logger.log(`Protobus error: ${error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)}`)
 		await postMessageToWebview({
 			type: "grpc_response",
 			grpc_response: {
@@ -139,7 +139,7 @@ async function handleStreamingRequest(
 		// The stream will be closed when the client disconnects or when the service explicitly ends it
 	} catch (error) {
 		// Send error response
-		Logger.log("Protobus error:", error)
+		Logger.log(`Protobus error: ${error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)}`)
 		await postMessageToWebview({
 			type: "grpc_response",
 			grpc_response: {

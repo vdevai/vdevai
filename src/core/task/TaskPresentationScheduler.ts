@@ -14,8 +14,13 @@ export class TaskPresentationScheduler {
 	private scheduledTimer: ReturnType<typeof setTimeout> | undefined
 	private scheduledPriority: PresentationPriority | undefined
 	private pendingPriority: PresentationPriority | undefined
-	private flushInProgress = false
-	private currentFlushCompletion: Promise<{ error?: unknown }> | undefined
+	/**
+	 * The one authoritative in-flight flush. Keeping the "is flushing" signal
+	 * and the promise in a single field prevents the wedged state where
+	 * `flushInProgress` is true but there is no promise to await (which used to
+	 * spin `while (flushInProgress) await undefined` and starve the event loop).
+	 */
+	private activeFlush: Promise<{ error?: unknown }> | undefined
 	private disposed = false
 
 	private readonly flush: () => Promise<void>
@@ -39,9 +44,9 @@ export class TaskPresentationScheduler {
 
 		this.pendingPriority = this.mergePriority(this.pendingPriority, priority)
 
-		if (this.flushInProgress) {
-			// pendingPriority is already set above; runFlushCycle's post-flush
-			// continuation will pick it up after the in-flight flush completes.
+		if (this.activeFlush) {
+			// pendingPriority is already set above; the active flush's
+			// continuation will pick it up when it settles.
 			return
 		}
 
@@ -104,25 +109,14 @@ export class TaskPresentationScheduler {
 			this.scheduledPriority = undefined
 		}
 
-		// If a flush is already in-flight, wait for it to complete. After it
-		// finishes, the post-flush continuation in runFlushCycle may have already
-		// consumed our pendingPriority. We therefore set pendingPriority *after*
-		// the in-flight flush resolves so it cannot be stolen by the continuation.
-		if (this.flushInProgress) {
-			await (this.currentFlushCompletion ?? Promise.resolve())
-			// Another concurrent caller may have started a new flush cycle after
-			// the same in-flight flush resolved. If one is now in progress, wait
-			// for it too — we need a flush to run *after* we set pendingPriority.
-			while (this.flushInProgress) {
-				await (this.currentFlushCompletion ?? Promise.resolve())
-			}
-		}
+		// Wait for all in-flight flushes to drain before setting our immediate
+		// request, so the active flush's continuation cannot consume it first.
+		await this.drainActiveFlushes()
 
 		if (this.disposed) {
 			return
 		}
 
-		// Now that no flush is in-flight, set pendingPriority and run our own cycle.
 		this.pendingPriority = this.mergePriority(this.pendingPriority, "immediate")
 		await this.runFlushCycle({ rethrowErrors: true })
 	}
@@ -148,9 +142,9 @@ export class TaskPresentationScheduler {
 		}
 		this.scheduledPriority = undefined
 		this.pendingPriority = undefined
-		// Note: we intentionally do NOT clear flushInProgress or currentFlushCompletion
-		// here. If a flush is in-flight it will complete naturally. The reset only
-		// prevents *new* timer-driven flushes from firing on stale state.
+		// Note: we intentionally do NOT clear the active flush here. If a flush
+		// is in-flight it will complete naturally. The reset only prevents *new*
+		// timer-driven flushes from firing on stale state.
 	}
 
 	async dispose(): Promise<void> {
@@ -162,10 +156,51 @@ export class TaskPresentationScheduler {
 		this.scheduledPriority = undefined
 		this.pendingPriority = undefined
 
-		const inFlightFlush = this.currentFlushCompletion
-		if (inFlightFlush) {
-			await inFlightFlush
+		await this.drainActiveFlushes()
+	}
+
+	/**
+	 * Wait until no flush is running. `activeFlush` is the single source of
+	 * truth, so this loop always has a real promise to await and cannot spin on
+	 * `undefined`.
+	 */
+	private async drainActiveFlushes(): Promise<void> {
+		while (this.activeFlush) {
+			const inFlight = this.activeFlush
+			// executeFlush() converts rejections into `{ error }`, so this await
+			// is safe. Errors from someone else's flush are intentionally not
+			// rethrown here; flushNow() only rethrows its own flush below.
+			await inFlight
+			if (this.activeFlush === inFlight) {
+				this.activeFlush = undefined
+			}
 		}
+	}
+
+	private async executeFlush(): Promise<{ error?: unknown }> {
+		try {
+			await this.flush()
+			return {}
+		} catch (error) {
+			this.onFlushError?.(error)
+			return { error }
+		}
+	}
+
+	/**
+	 * Publish the in-flight promise *before* invoking `flush()`. `flush()` starts
+	 * synchronously and may request another flush from inside presentation, so
+	 * assigning afterwards would momentarily expose an idle scheduler and allow
+	 * a second concurrent flush.
+	 */
+	private startFlush(): Promise<{ error?: unknown }> {
+		let resolveCompletion!: (result: { error?: unknown }) => void
+		const completion = new Promise<{ error?: unknown }>((resolve) => {
+			resolveCompletion = resolve
+		})
+		this.activeFlush = completion
+		void this.executeFlush().then(resolveCompletion)
+		return completion
 	}
 
 	private async runFlushCycle(options: { rethrowErrors: boolean }): Promise<void> {
@@ -174,45 +209,24 @@ export class TaskPresentationScheduler {
 		}
 
 		while (true) {
-			if (this.flushInProgress) {
-				// flushNow() handles the in-flight case itself before calling runFlushCycle,
-				// so this branch is only reached from requestFlush() (which returns early when
-				// flushInProgress is true) — meaning this path should not be hit in practice.
-				// Guard it defensively anyway.
-				const inFlightResult = await this.currentFlushCompletion
-				if (options.rethrowErrors && inFlightResult?.error) {
-					throw inFlightResult.error
-				}
-				// Re-check flushInProgress: another concurrent caller may have already
-				// started a new flush cycle after the same in-flight flush resolved.
-				// Without this guard both callers would proceed past the pendingPriority
-				// check and start concurrent flushes against the same presentation state.
-				if (this.flushInProgress || this.disposed || !this.pendingPriority) {
-					return
-				}
+			// Serialize every cycle behind the one active flush. A concurrent
+			// caller may start the next flush while we were waiting, so re-check
+			// the single source of truth rather than a separate boolean flag.
+			if (this.activeFlush) {
+				await this.drainActiveFlushes()
 			}
 
-			if (!this.pendingPriority) {
+			if (this.disposed || !this.pendingPriority) {
 				return
 			}
 
-			this.flushInProgress = true
 			this.pendingPriority = undefined
+			const completion = this.startFlush()
 
-			this.currentFlushCompletion = (async () => {
-				try {
-					await this.flush()
-					return {}
-				} catch (error) {
-					this.onFlushError?.(error)
-					return { error }
-				} finally {
-					this.flushInProgress = false
-				}
-			})()
-
-			const result = await this.currentFlushCompletion
-			this.currentFlushCompletion = undefined
+			const result = await completion
+			if (this.activeFlush === completion) {
+				this.activeFlush = undefined
+			}
 			if (result.error && options.rethrowErrors) {
 				throw result.error
 			}
@@ -221,20 +235,19 @@ export class TaskPresentationScheduler {
 				return
 			}
 
-			const priorityToRun = this.pendingPriority
-			if (!priorityToRun) {
+			const nextPriority = this.pendingPriority
+			if (!nextPriority) {
 				return
 			}
 
-			if (priorityToRun !== "immediate") {
-				this.requestFlush(priorityToRun)
+			if (nextPriority !== "immediate") {
+				this.requestFlush(nextPriority)
 				return
 			}
 
-			// Continue the loop synchronously for immediate follow-up work. Because
-			// there is no await between clearing currentFlushCompletion above and
-			// re-entering the loop here, no other caller can observe an interleaved
-			// "idle" state before the immediate flush is started.
+			// Continue synchronously for immediate follow-up work. No await
+			// occurs between clearing activeFlush and re-entering the loop, so
+			// another caller cannot observe an interleaved idle state.
 		}
 	}
 

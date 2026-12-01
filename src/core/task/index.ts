@@ -1466,9 +1466,10 @@ export class Task {
 		// model to "reassess" the whole task. It then fell back to the original task.
 		const resumeContext = getTaskResumeContext(savedClineMessages)
 		const wasCompletedTask = resumeContext.hasCompletedWork || lastClineMessage?.ask === "completion_result"
-		// A message typed into the resume box is the newest instruction and is sent
-		// separately below; otherwise pin the latest surviving user request.
-		const latestUserRequest = responseText?.trim() ? undefined : resumeContext.latestUserRequest
+		// Always pin the latest surviving user request. If the user also typed new
+		// instructions into the resume box, those are appended separately below —
+		// they refine the active request, they do not erase it.
+		const latestUserRequest = resumeContext.latestUserRequest
 		const [taskResumptionMessage, userResponseMessage] = formatResponse.taskResumption(
 			mode === "plan" ? "plan" : "act",
 			agoText,

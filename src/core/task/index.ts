@@ -137,6 +137,7 @@ import { TaskState } from "./TaskState"
 import { ToolExecutor } from "./ToolExecutor"
 import { detectAvailableCliTools, extractProviderDomainFromUrl, updateApiReqMsg } from "./utils"
 import { buildUserFeedbackContent } from "./utils/buildUserFeedbackContent"
+import { getTaskResumeContext } from "./utils/getTaskResumeContext"
 
 export type ToolResponse = ClineToolResponseContent
 
@@ -1459,10 +1460,15 @@ export class Task {
 		const hasPendingFileContextWarnings = pendingContextWarning && pendingContextWarning.length > 0
 
 		const mode = this.stateManager.getGlobalSettingsKey("mode")
-		// If the last interaction was a completion_result, this is a follow-up on an already
-		// completed task. Signal that so the prompt does NOT tell the model the task was
-		// "interrupted" and to re-run prior work.
-		const wasCompletedTask = lastClineMessage?.ask === "completion_result"
+		// Do not infer "completed" from the last message alone: after an interrupted
+		// follow-up the last row is usually `checkpoint_created` or an unfinished
+		// `api_req_started`, so that check missed the earlier completion and told the
+		// model to "reassess" the whole task. It then fell back to the original task.
+		const resumeContext = getTaskResumeContext(savedClineMessages)
+		const wasCompletedTask = resumeContext.hasCompletedWork || lastClineMessage?.ask === "completion_result"
+		// A message typed into the resume box is the newest instruction and is sent
+		// separately below; otherwise pin the latest surviving user request.
+		const latestUserRequest = responseText?.trim() ? undefined : resumeContext.latestUserRequest
 		const [taskResumptionMessage, userResponseMessage] = formatResponse.taskResumption(
 			mode === "plan" ? "plan" : "act",
 			agoText,
@@ -1471,6 +1477,7 @@ export class Task {
 			responseText,
 			hasPendingFileContextWarnings,
 			wasCompletedTask,
+			latestUserRequest,
 		)
 
 		if (taskResumptionMessage !== "") {

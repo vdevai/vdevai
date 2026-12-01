@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Resuming an interrupted follow-up now pins the latest user request instead of falling back to the original completed task; completion is detected from conversation history rather than the last checkpoint row.
 - Aligned context window accounting with Cline: the active model's reported window is the denominator, the 55% mid-task pruning path is removed, and truncation/condensation share a single 85% trigger.
 - Removed the dormant Cline Kanban upsell and its unused social icon assets.
 - Fixed the packaged-docs links so terminal, rules, MCP and checkpoint help points to VdevAI routes.

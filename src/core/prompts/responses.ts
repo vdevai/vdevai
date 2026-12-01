@@ -235,16 +235,39 @@ Otherwise, if you have not completed the task and do not need additional informa
 		wasRecent: boolean | 0 | undefined,
 		responseText?: string,
 		hasPendingFileContextWarnings?: boolean,
+		taskCompleted?: boolean,
+		latestUserRequest?: string,
 	): [string, string] => {
-		const taskResumptionMessage = `[TASK RESUMPTION] ${
-			mode === "plan"
-				? `This task was interrupted ${agoText}. The conversation may have been incomplete. Be aware that the project state may have changed since then. The current working directory is now '${cwd.toPosix()}'.\n\nNote: If you previously attempted a tool use that the user did not provide a result for, you should assume the tool use was not successful. However you are in PLAN MODE, so rather than continuing the task, you must respond to the user's message.`
-				: `This task was interrupted ${agoText}. It may or may not be complete, so please reassess the task context. Be aware that the project state may have changed since then. The current working directory is now '${cwd.toPosix()}'. If the task has not been completed, retry the last step before interruption and proceed with completing the task.\n\nNote: If you previously attempted a tool use that the user did not provide a result for, you should assume the tool use was not successful and assess whether you should retry. If the last tool was a browser_action, the browser has been closed and you must launch a new browser if needed.`
-		}${
-			wasRecent && !hasPendingFileContextWarnings
-				? "\n\nIMPORTANT: If the last tool use was a replace_in_file or write_to_file that was interrupted, the file was reverted back to its original state before the interrupted edit, and you do NOT need to re-read the file as you already have its up-to-date contents."
-				: ""
-		}`
+		// Anchor resume on the latest real user request. Without this the model
+		// "reassesses" the conversation and can fall back to the first task even
+		// though that work is finished and a newer follow-up was interrupted.
+		const requestAnchor = latestUserRequest?.trim()
+			? `\n\nThis is the latest user request and the work that must be continued:\n<user_message>\n${latestUserRequest.trim()}\n</user_message>`
+			: ""
+		const continueAnchor = latestUserRequest?.trim()
+			? " Continue THIS latest request from where it was interrupted. Do NOT go back to, reassess, or redo an earlier request unless the latest request explicitly asks you to."
+			: ""
+
+		// When the task was ALREADY completed and the user is sending a follow-up,
+		// do NOT tell the model the task was "interrupted" / to "retry the last step".
+		// That wording made the model re-run previously completed work.
+		const taskResumptionMessage = taskCompleted
+			? latestUserRequest?.trim()
+				? `[TASK RESUMPTION] Earlier work in this task was already COMPLETED ${agoText}. Be aware that the project state may have changed since then. The current working directory is now '${cwd.toPosix()}'. Do NOT repeat, retry, or re-do any previously completed work (including the task this conversation originally started with).${requestAnchor}${continueAnchor}`
+				: `[TASK RESUMPTION] The previous task was already COMPLETED ${agoText}. Be aware that the project state may have changed since then. The current working directory is now '${cwd.toPosix()}'. Do NOT repeat, retry, or re-do any previously completed work. Treat the new instructions below as a fresh follow-up and only perform the work they require.`
+			: `[TASK RESUMPTION] ${
+					mode === "plan"
+						? `This task was interrupted ${agoText}. The conversation may have been incomplete. Be aware that the project state may have changed since then. The current working directory is now '${cwd.toPosix()}'.\n\nNote: If you previously attempted a tool use that the user did not provide a result for, you should assume the tool use was not successful. However you are in PLAN MODE, so rather than continuing the task, you must respond to the user's message.`
+						: `This task was interrupted ${agoText}. ${
+								latestUserRequest?.trim()
+									? "The conversation may have been incomplete."
+									: "It may or may not be complete, so please reassess the task context."
+							} Be aware that the project state may have changed since then. The current working directory is now '${cwd.toPosix()}'. If the task has not been completed, retry the last step before interruption and proceed with completing the task.\n\nNote: If you previously attempted a tool use that the user did not provide a result for, you should assume the tool use was not successful and assess whether you should retry. If the last tool was a browser_action, the browser has been closed and you must launch a new browser if needed.`
+				}${requestAnchor}${continueAnchor}${
+					wasRecent && !hasPendingFileContextWarnings
+						? "\n\nIMPORTANT: If the last tool use was a replace_in_file or write_to_file that was interrupted, the file was reverted back to its original state before the interrupted edit, and you do NOT need to re-read the file as you already have its up-to-date contents."
+						: ""
+				}`
 
 		const userResponseMessage = `${
 			responseText

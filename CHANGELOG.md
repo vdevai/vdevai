@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- Context usage now normalizes provider token accounting: VdevAI Key Rotation, VdevAI Cloud, OpenAI-compatible and other providers no longer double-count cached prompt tokens (98K real prompt was shown as 188K / 94%), so the 85% compaction trigger applies consistently.
+- Bounded environment details to 20 open tabs and 10 visible files per request; a 368-tab workspace was re-injecting ~16.5K characters on every tool round and exhausting the context window prematurely.
 - Terminal commands now finish from the shell-integration `OSC 633;D` end marker or VS Code's shell-execution end event even when the output stream stays open, with timeout-bounded clipboard snapshots and a 10s no-output fallback for fast commands, eliminating the 2-minute "Running command" stall.
 - Resuming an interrupted follow-up now pins the latest user request instead of falling back to the original completed task; completion is detected from conversation history rather than the last checkpoint row.
 - Aligned context window accounting with Cline: the active model's reported window is the denominator, the 55% mid-task pruning path is removed, and truncation/condensation share a single 85% trigger.

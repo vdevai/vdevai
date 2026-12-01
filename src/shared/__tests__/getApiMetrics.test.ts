@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert"
 import { describe, it } from "mocha"
 import type { ClineMessage } from "../ExtensionMessage"
-import { getApiMetrics, getLastApiReqTotalTokens } from "../getApiMetrics"
+import { getApiMetrics, getApiReqContextTokens, getLastApiReqTotalTokens } from "../getApiMetrics"
 
 describe("getApiMetrics", () => {
 	it("includes subagent_usage in aggregate totals", () => {
@@ -99,5 +99,50 @@ describe("getLastApiReqTotalTokens", () => {
 
 		const total = getLastApiReqTotalTokens(messages)
 		assert.equal(total, 23)
+	})
+
+	it("does not double-count cached input for the pool/OpenAI shape", () => {
+		const message: ClineMessage = {
+			ts: 1,
+			type: "say",
+			say: "api_req_started",
+			modelInfo: { providerId: "omniroute", modelId: "deepseek/deepseek-v4.1-flash-1017", mode: "act" },
+			text: JSON.stringify({
+				tokensIn: 98_585,
+				tokensOut: 397,
+				cacheWrites: 0,
+				cacheReads: 89_344,
+			}),
+		}
+
+		assert.equal(getApiReqContextTokens(message), 98_982)
+	})
+
+	it("adds cached input when the provider reports it separately", () => {
+		const message: ClineMessage = {
+			ts: 1,
+			type: "say",
+			say: "api_req_started",
+			modelInfo: { providerId: "anthropic", modelId: "claude-sonnet-4.5", mode: "act" },
+			text: JSON.stringify({
+				tokensIn: 10_000,
+				tokensOut: 500,
+				cacheWrites: 2_000,
+				cacheReads: 80_000,
+			}),
+		}
+
+		assert.equal(getApiReqContextTokens(message), 92_500)
+	})
+
+	it("falls back to adding cache when provider metadata is unavailable", () => {
+		const message: ClineMessage = {
+			ts: 1,
+			type: "say",
+			say: "api_req_started",
+			text: JSON.stringify({ tokensIn: 11, tokensOut: 7, cacheWrites: 2, cacheReads: 3 }),
+		}
+
+		assert.equal(getApiReqContextTokens(message), 23)
 	})
 })

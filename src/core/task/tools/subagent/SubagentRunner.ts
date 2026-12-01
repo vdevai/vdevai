@@ -7,12 +7,13 @@ import { formatResponse } from "@core/prompts/responses"
 import { PromptRegistry } from "@core/prompts/system-prompt"
 import type { SystemPromptContext } from "@core/prompts/system-prompt/types"
 import { StreamResponseHandler } from "@core/task/StreamResponseHandler"
+import { AUTO_CONDENSE_THRESHOLD } from "@shared/contextWindow"
 import { ClineAssistantToolUseBlock, ClineStorageMessage, ClineTextContentBlock, ClineUserContent } from "@shared/messages"
 import { Logger } from "@shared/services/Logger"
 import { ClineDefaultTool, ClineTool } from "@shared/tools"
 import { ContextManager } from "@/core/context/context-management/ContextManager"
 import { checkContextWindowExceededError } from "@/core/context/context-management/context-error-handling"
-import { CONTEXT_COMPACT_THRESHOLD, getContextWindowInfo } from "@/core/context/context-management/context-window-utils"
+import { getContextWindowInfo } from "@/core/context/context-management/context-window-utils"
 import { HostRegistryInfo } from "@/registry"
 import { ClineError, ClineErrorType } from "@/services/error"
 import { ApiFormat } from "@/shared/proto/cline/models"
@@ -815,7 +816,9 @@ export class SubagentRunner {
 		const { contextWindow, maxAllowedSize } = getContextWindowInfo(api)
 		const useAutoCondense = this.baseConfig.services.stateManager.getGlobalSettingsKey("useAutoCondense")
 		if (useAutoCondense && isNextGenModelFamily(modelId)) {
-			const roundedThreshold = Math.floor(contextWindow * CONTEXT_COMPACT_THRESHOLD)
+			// Cline's auto-condense threshold: 75% of the window, never above
+			// the window-specific maxAllowedSize (which reserves output/tool space).
+			const roundedThreshold = Math.floor(contextWindow * AUTO_CONDENSE_THRESHOLD)
 			return requestTotalTokens >= Math.min(roundedThreshold, maxAllowedSize)
 		}
 

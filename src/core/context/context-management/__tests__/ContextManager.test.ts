@@ -445,19 +445,19 @@ describe("ContextManager", () => {
 			expect(result).to.equal(true)
 		})
 
-		it("falls back to the 85% trigger when threshold is undefined", () => {
+		it("falls back to maxAllowedSize when threshold is undefined", () => {
 			const api = createMockApi(200_000)
-			// 155K tokens is below the 170K (85% of 200K) trigger.
+			// 155K tokens is below Cline's 160K maxAllowedSize for a 200K window.
 			const clineMessages: ClineMessage[] = [createApiReqMessage({ tokensIn: 150_000, tokensOut: 5_000 })]
 
 			const result = contextManager.shouldCompactContextWindow(clineMessages, api, 0, undefined)
 			expect(result).to.equal(false)
 		})
 
-		it("triggers at exactly 85% of the model's real context window", () => {
+		it("triggers at exactly maxAllowedSize (160K for a 200K window)", () => {
 			const api = createMockApi(200_000)
-			const below: ClineMessage[] = [createApiReqMessage({ tokensIn: 169_999 })]
-			const at: ClineMessage[] = [createApiReqMessage({ tokensIn: 170_000 })]
+			const below: ClineMessage[] = [createApiReqMessage({ tokensIn: 159_999 })]
+			const at: ClineMessage[] = [createApiReqMessage({ tokensIn: 160_000 })]
 
 			expect(contextManager.shouldCompactContextWindow(below, api, 0, undefined)).to.equal(false)
 			expect(contextManager.shouldCompactContextWindow(at, api, 0, undefined)).to.equal(true)
@@ -491,9 +491,9 @@ describe("ContextManager", () => {
 			expect(result).to.equal(false)
 		})
 
-		it("threshold is capped at the 85% trigger even when percentage is very high", () => {
+		it("threshold is capped at maxAllowedSize even when percentage is very high", () => {
 			const api = createMockApi(200_000)
-			// threshold of 1.0 → floor(200000 * 1.0) = 200000, but min(200000, 170000) = 170000
+			// threshold of 1.0 -> floor(200000 * 1.0) = 200000, but min(200000, 160000) = 160000
 			const clineMessages: ClineMessage[] = [createApiReqMessage({ tokensIn: 171_000 })]
 
 			const result = contextManager.shouldCompactContextWindow(clineMessages, api, 0, 1.0)

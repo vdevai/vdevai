@@ -4,7 +4,7 @@ import { ApiStream } from "@core/api/transform/stream"
 import { AssistantMessageContent, parseAssistantMessageV2, ToolUse } from "@core/assistant-message"
 import { ContextManager } from "@core/context/context-management/ContextManager"
 import { checkContextWindowExceededError } from "@core/context/context-management/context-error-handling"
-import { CONTEXT_COMPACT_THRESHOLD, getContextWindowInfo } from "@core/context/context-management/context-window-utils"
+import { getContextWindowInfo } from "@core/context/context-management/context-window-utils"
 import { EnvironmentContextTracker } from "@core/context/context-tracking/EnvironmentContextTracker"
 import { FileContextTracker } from "@core/context/context-tracking/FileContextTracker"
 import { ModelContextTracker } from "@core/context/context-tracking/ModelContextTracker"
@@ -58,6 +58,7 @@ import { getApiReqContextTokens } from "@shared/apiReqContextTokens"
 import { findLast, findLastIndex } from "@shared/array"
 import { combineApiRequests } from "@shared/combineApiRequests"
 import { combineCommandSequences } from "@shared/combineCommandSequences"
+import { AUTO_CONDENSE_THRESHOLD } from "@shared/contextWindow"
 import { ClineApiReqCancelReason, ClineApiReqInfo, ClineAsk, ClineSay } from "@shared/ExtensionMessage"
 import { HistoryItem } from "@shared/HistoryItem"
 import { DEFAULT_LANGUAGE_SETTINGS, getLanguageKey, LanguageDisplay } from "@shared/Languages"
@@ -2681,7 +2682,7 @@ export class Task {
 
 		// Standard Cline behavior: auto-condense is opt-in and only applies to
 		// next-gen models. The ContextManager uses the model's real context window
-		// and the shared 85% trigger for both paths.
+		// and Cline's buffer-based maxAllowedSize for both paths.
 		if (useAutoCondense && isNextGenModelFamily(this.api.getModel().id)) {
 			// When we initially trigger context cleanup, we increase the context window size, so we need state `currentlySummarizing`
 			// to track if we've already started the context summarization flow. After summarizing, we increment
@@ -3976,11 +3977,12 @@ export class Task {
 		const isNextGenModel = isClaude4PlusModelFamily(currentModelId) || isGPT5ModelFamily(currentModelId)
 
 		let shouldShowContextWindow = true
-		// For next-gen models, only show context window usage once it reaches the
-		// same 85% trigger used by truncation/condensation.
+		// For next-gen models, only show context window usage once it approaches
+		// Cline's auto-condense threshold (75% - 15% = 60%).
 		if (isNextGenModel) {
+			const displayThreshold = AUTO_CONDENSE_THRESHOLD - 0.15
 			const currentUsageRatio = lastApiReqTotalTokens / contextWindow
-			shouldShowContextWindow = currentUsageRatio >= CONTEXT_COMPACT_THRESHOLD
+			shouldShowContextWindow = currentUsageRatio >= displayThreshold
 		}
 
 		if (shouldShowContextWindow) {

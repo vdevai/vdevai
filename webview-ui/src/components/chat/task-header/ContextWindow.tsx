@@ -1,4 +1,4 @@
-import { FoldVerticalIcon } from "lucide-react"
+import { getCompactThresholdRatio } from "@shared/contextWindow"
 import { useMemo } from "react"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import { ContextWindowSummary } from "./ContextWindowSummary"
@@ -17,9 +17,6 @@ interface ContextWindowProgressProps extends ContextWindowInfoProps {
 	contextWindow?: number
 }
 
-const COMPACT_THRESHOLD = 85
-const COMPACT_THRESHOLD_RATIO = 0.85
-
 export interface ContextChipState {
 	percentage: number
 	label: "Compact" | "Compact Now" | "Auto-compact"
@@ -27,15 +24,16 @@ export interface ContextChipState {
 	autoCompactThreshold: number
 }
 
-export function getContextChipState(percentage: number, useAutoCondense: boolean): ContextChipState {
+export function getContextChipState(percentage: number, useAutoCondense: boolean, contextWindow = 200_000): ContextChipState {
 	const clamped = Math.max(0, Math.min(100, percentage))
-	const atThreshold = clamped >= COMPACT_THRESHOLD
+	const autoCompactThreshold = getCompactThresholdRatio(contextWindow, useAutoCondense)
+	const atThreshold = clamped >= autoCompactThreshold * 100
 
 	return {
 		percentage: clamped,
 		label: useAutoCondense && atThreshold ? "Auto-compact" : atThreshold ? "Compact Now" : "Compact",
 		tone: useAutoCondense && atThreshold ? "auto" : atThreshold ? "warm" : "neutral",
-		autoCompactThreshold: COMPACT_THRESHOLD_RATIO,
+		autoCompactThreshold,
 	}
 }
 
@@ -46,8 +44,9 @@ export function getContextChipState(percentage: number, useAutoCondense: boolean
  * percentage used. The manual "compact" action lives next to the Attach button
  * in the chat input, so this chip never triggers compaction itself.
  *
- * Tone still reflects pressure (< 85% neutral, >= 85% warm; auto-compact
- * enabled at the same 85% threshold -> auto) for at-a-glance awareness.
+ * Tone still reflects pressure (< threshold neutral, >= threshold warm;
+ * auto-compact enabled uses Cline's 75% threshold -> auto) for at-a-glance
+ * awareness.
  */
 const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	contextWindow = 0,
@@ -74,7 +73,7 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 	}
 
 	const percentage = Math.max(0, Math.min(100, tokenData.percentage))
-	const chip = getContextChipState(percentage, useAutoCondense)
+	const chip = getContextChipState(percentage, useAutoCondense, tokenData.max)
 	const title = `${chip.percentage.toFixed(1)}% context used${chip.tone !== "neutral" ? ` · ${chip.label}` : ""}`
 
 	return (
@@ -97,7 +96,6 @@ const ContextWindow: React.FC<ContextWindowProgressProps> = ({
 						aria-label={`${chip.percentage.toFixed(0)}% conversation context used`}
 						className={`vd-context-chip vd-context-chip--${chip.tone}`}
 						title={title}>
-						<FoldVerticalIcon className="size-3" />
 						<span>{chip.percentage.toFixed(0)}%</span>
 					</span>
 				</HoverCardTrigger>

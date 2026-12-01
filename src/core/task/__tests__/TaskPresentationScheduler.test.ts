@@ -187,6 +187,62 @@ describe("TaskPresentationScheduler", () => {
 		flushCount.should.equal(3)
 	})
 
+	it("serializes concurrent flushNow calls without starting overlapping flushes", async () => {
+		let inFlight = 0
+		let maxInFlight = 0
+		let flushCount = 0
+		const releases: Array<() => void> = []
+
+		const scheduler = new TaskPresentationScheduler({
+			flush: async () => {
+				flushCount += 1
+				inFlight += 1
+				maxInFlight = Math.max(maxInFlight, inFlight)
+				await new Promise<void>((resolve) => releases.push(resolve))
+				inFlight -= 1
+			},
+			getDelayMs: () => 0,
+		})
+
+		scheduler.requestFlush("immediate")
+		await Promise.resolve()
+		await Promise.resolve()
+
+		const concurrent = Promise.all([scheduler.flushNow(), scheduler.flushNow(), scheduler.flushNow()])
+		let settled = false
+		void concurrent.then(() => {
+			settled = true
+		})
+
+		const deadline = Date.now() + 2000
+		while (!settled) {
+			releases.shift()?.()
+			await new Promise<void>((resolve) => setImmediate(resolve))
+			if (Date.now() > deadline) {
+				throw new Error("flushNow calls did not settle")
+			}
+		}
+		await concurrent
+
+		maxInFlight.should.equal(1)
+		flushCount.should.be.greaterThanOrEqual(3)
+	})
+
+	it("does not spin forever if stale in-flight fields have no completion promise", async () => {
+		const scheduler = new TaskPresentationScheduler({
+			flush: async () => {},
+			getDelayMs: () => 0,
+		})
+
+		// Regression guard for the old two-field state. A clobbered
+		// `currentFlushCompletion` left `flushInProgress` true, so flushNow()
+		// looped on `await Promise.resolve()` and starved the extension host.
+		;(scheduler as any).flushInProgress = true
+		;(scheduler as any).currentFlushCompletion = undefined
+
+		await scheduler.flushNow()
+	})
+
 	it("reset() cancels pending timers without marking the scheduler as disposed", () => {
 		const clock = sinon.useFakeTimers()
 		const flushSpy = sinon.spy(async () => {})

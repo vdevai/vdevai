@@ -7,26 +7,32 @@ import { describe, expect, it } from "vitest"
 import { getContextChipState } from "../ContextWindow"
 
 describe("getContextChipState", () => {
-	it("shows neutral Compact below 85%", () => {
-		expect(getContextChipState(84.9, false)).toMatchObject({
+	it("uses Cline's 80% effective trigger for a 200K window", () => {
+		expect(getContextChipState(79.9, false, 200_000)).toMatchObject({
 			label: "Compact",
 			tone: "neutral",
-			autoCompactThreshold: 0.85,
+			autoCompactThreshold: 0.8,
 		})
+		expect(getContextChipState(80, false, 200_000)).toMatchObject({ label: "Compact Now", tone: "warm" })
 	})
 
-	it("shows Compact Now at the 85% trigger", () => {
-		expect(getContextChipState(85, false)).toMatchObject({ label: "Compact Now", tone: "warm" })
-		expect(getContextChipState(100, false)).toMatchObject({ label: "Compact Now", tone: "warm" })
-	})
-
-	it("shows Auto-compact from 85% when auto-compact is enabled", () => {
-		expect(getContextChipState(85, true)).toMatchObject({
+	it("uses Cline's 75% auto-condense threshold when enabled", () => {
+		expect(getContextChipState(75, true, 200_000)).toMatchObject({
 			label: "Auto-compact",
 			tone: "auto",
-			autoCompactThreshold: 0.85,
+			autoCompactThreshold: 0.75,
 		})
-		expect(getContextChipState(84.9, true)).toMatchObject({ label: "Compact", tone: "neutral" })
+		expect(getContextChipState(74.9, true, 200_000)).toMatchObject({ label: "Compact", tone: "neutral" })
+	})
+
+	it("respects the smaller buffer for 64K windows (37K usable)", () => {
+		expect(getContextChipState(57.7, false, 64_000)).toMatchObject({ label: "Compact", tone: "neutral" })
+		expect(getContextChipState(57.9, false, 64_000)).toMatchObject({ label: "Compact Now", tone: "warm" })
+	})
+
+	it("respects the 128K buffer (98K usable)", () => {
+		expect(getContextChipState(76.5, false, 128_000)).toMatchObject({ label: "Compact", tone: "neutral" })
+		expect(getContextChipState(76.6, false, 128_000)).toMatchObject({ label: "Compact Now", tone: "warm" })
 	})
 
 	it("clamps percentages to the context window range", () => {

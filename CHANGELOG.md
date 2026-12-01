@@ -17,12 +17,13 @@
 
 ### Fixed
 
+- Context compaction now follows Cline's model-specific buffers: 64K → 37K usable, 128K → 98K, 200K → 160K, otherwise `max(window - 40K, 80%)`; auto-condense triggers at 75%, and the context chip reflects the same thresholds.
 - Opening a task from the home screen's Recent list no longer fails silently: cached history rows that fail to initialize are re-read from disk and retried, chat navigation can no longer abort an already-opened task, and failures surface as a visible error with the real message.
-- Context usage now normalizes provider token accounting: VdevAI Key Rotation, VdevAI Cloud, OpenAI-compatible and other providers no longer double-count cached prompt tokens (98K real prompt was shown as 188K / 94%), so the 85% compaction trigger applies consistently.
+- Context usage now normalizes provider token accounting: VdevAI Key Rotation, VdevAI Cloud, OpenAI-compatible and other providers no longer double-count cached prompt tokens (98K real prompt was shown as 188K / 94%), so provider-aware compaction triggers consistently.
 - Bounded environment details to 20 open tabs and 10 visible files per request; a 368-tab workspace was re-injecting ~16.5K characters on every tool round and exhausting the context window prematurely.
 - Terminal commands now finish from the shell-integration `OSC 633;D` end marker or VS Code's shell-execution end event even when the output stream stays open, with timeout-bounded clipboard snapshots and a 10s no-output fallback for fast commands, eliminating the 2-minute "Running command" stall.
 - Resuming an interrupted follow-up now pins the latest user request instead of falling back to the original completed task; completion is detected from conversation history rather than the last checkpoint row.
-- Aligned context window accounting with Cline: the active model's reported window is the denominator, the 55% mid-task pruning path is removed, and truncation/condensation share a single 85% trigger.
+- Aligned context window accounting with Cline: the active model's reported window is the denominator, the 55% mid-task pruning path is removed, and truncation/condensation use Cline's buffer-based `maxAllowedSize`.
 - Removed the dormant Cline Kanban upsell and its unused social icon assets.
 - Fixed the packaged-docs links so terminal, rules, MCP and checkpoint help points to VdevAI routes.
 

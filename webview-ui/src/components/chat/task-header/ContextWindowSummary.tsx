@@ -126,14 +126,11 @@ export const ContextWindowSummary: React.FC<TaskContextWindowButtonsProps> = ({
 				<AccordionItem
 					isExpanded={expandedSections.has("threshold")}
 					onToggle={(event) => toggleSection("threshold", event)}
-					title="Auto-compact threshold"
+					title="Compaction threshold"
 					value={<span className="text-muted-foreground">{`${(autoCompactThreshold * 100).toFixed(0)}%`}</span>}>
 					<div className="space-y-1">
 						<p className="text-xs leading-relaxed text-white">
 							VdevAI compacts automatically before the next request when this context threshold is reached.
-						</p>
-						<p className="text-xs leading-relaxed mt-0 mb-0">
-							At 92% the safety threshold applies even when automatic compaction is off.
 						</p>
 					</div>
 				</AccordionItem>

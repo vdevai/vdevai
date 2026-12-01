@@ -48,6 +48,14 @@ export const COMPLETION_TIMEOUT_MS = 6000 // 6 seconds
 export const TERMINAL_SNAPSHOT_TIMEOUT_MS = 3000 // 3 seconds
 
 /**
+ * How long a fast command may produce no shell-integration data and no end
+ * event before we fall back to a terminal snapshot. Long-running commands
+ * (builds, installs, servers) are exempt; this targets quick `grep`/`sed`
+ * style commands whose stream can silently never start.
+ */
+export const NO_OUTPUT_STALL_MS = 10_000 // 10 seconds
+
+/**
  * How long the terminal may stay silent without ever reporting completion
  * before the orchestrator recovers on its own.
  *

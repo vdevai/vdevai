@@ -995,10 +995,9 @@ body:not([data-vd-cost="on"]) #price-tag {
 }
 
 /* --------------------------------------------- global floating action bar */
-/* Rendered once at the app root so it shows on every page. Fixed + high
- * z-index so it floats above the full-bleed views (account = position:fixed,
- * settings = 100vh) which have no shared in-flow header. The strip is
- * click-through; only the pill re-enables pointer events. */
+/* Rendered once at the app root so it shows on every page. Full-length, thin
+ * (28px) bar rather than a floating pill, to reclaim vertical space in the
+ * sidebar. Left: brand logo (acts as New). Right: flat control group. */
 .vd-globalbar {
 	/* In normal document flow as the first flex child of the app column, and
 	 * sticky so it pins to the top while the column scrolls. Because it occupies
@@ -1007,25 +1006,79 @@ body:not([data-vd-cost="on"]) #price-tag {
 	top: 0;
 	z-index: 55;
 	flex: none;
+	box-sizing: border-box;
 	width: 100%;
+	height: 28px;
+	min-height: 28px;
 	display: flex;
-	justify-content: center;
-	padding: 8px 8px 4px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 0 6px;
 	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
 	border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
 }
+
+/* Left brand mark in the bar — clicking it starts a new task (same as [+ New]).
+ * Always highlighted (never plain) so the logo + wordmark read as the app badge. */
+.vd-globalbar-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 22px;
+	padding: 0 7px;
+	border: 1px solid rgba(99, 102, 241, 0.4);
+	border-radius: 7px;
+	background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(6, 182, 212, 0.1));
+	color: var(--vscode-foreground);
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background 120ms ease,
+		border-color 120ms ease;
+}
+.vd-globalbar-brand:hover {
+	border-color: rgba(99, 102, 241, 0.7);
+	background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(6, 182, 212, 0.16));
+}
+/* The bare glyph is meant to be on a dark tile; on the highlighted pill invert it
+ * to the accent so it stays visible on light themes. */
+.vd-globalbar-brand .vd-glyph {
+	color: var(--vscode-foreground);
+}
+.vd-globalbar-brand-label {
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.2px;
+	line-height: 1;
+	white-space: nowrap;
+}
+.vd-globalbar-brand-ai {
+	color: var(--vscode-textLink-foreground, #22d3ee);
+}
+.vd-globalbar-brand-call {
+	font-weight: 500;
+	color: color-mix(in srgb, var(--vscode-foreground) 55%, transparent);
+}
+/* Hide the wordmark label in the very narrow sidebar; the glyph alone remains. */
+@media (max-width: 300px) {
+	.vd-globalbar-brand-label {
+		display: none;
+	}
+}
+/* Flat control group flush on the bar — no pill, no shadow, to keep the bar
+ * itself as the only container (thin 28px strip). */
 .vd-globalbar .vd-navbar-group {
-	padding: 4px;
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-editor-background)) 88%, transparent);
-	border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
-	box-shadow:
-		0 6px 20px rgba(0, 0, 0, 0.28),
-		0 0 0 1px rgba(255, 255, 255, 0.03) inset;
-	backdrop-filter: blur(8px);
+	padding: 0;
+	border-radius: 0;
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	backdrop-filter: none;
+	margin-left: auto;
 }
 .vd-globalbar .vd-navbar-tab {
-	border-radius: 999px !important;
+	border-radius: 6px !important;
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--vscode-foreground);
@@ -1042,6 +1095,18 @@ body:not([data-vd-cost="on"]) #price-tag {
 }
 .vd-globalbar .vd-navbar-tab--primary:hover {
 	background: linear-gradient(135deg, #4f7cf7, #3b76f0) !important;
+}
+/* Active page highlight (History / Account / Settings / Chat). Muted brand tint
+ * so the current page is clear without competing with the primary button. */
+.vd-globalbar .vd-navbar-tab--active,
+.vd-globalbar .vd-navbar-tab[data-active="true"] {
+	background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(6, 182, 212, 0.14)) !important;
+	color: var(--vscode-foreground) !important;
+	box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.55);
+}
+.vd-globalbar .vd-navbar-tab--active:hover,
+.vd-globalbar .vd-navbar-tab[data-active="true"]:hover {
+	background: linear-gradient(135deg, rgba(99, 102, 241, 0.3), rgba(6, 182, 212, 0.2)) !important;
 }
 .vd-navbar-label {
 	white-space: nowrap;

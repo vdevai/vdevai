@@ -1,6 +1,6 @@
 import type { ClineMessage } from "@shared/ExtensionMessage"
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import ErrorRow from "./ErrorRow"
 
 // Mock the auth context
@@ -56,12 +56,27 @@ describe("ErrorRow", () => {
 		expect(screen.getByText("Mistake limit reached")).toBeInTheDocument()
 	})
 
-	it("renders diff error", () => {
-		render(<ErrorRow errorType="diff_error" message={mockMessage} />)
+	it("renders diff error for a search-not-found reason", () => {
+		const searchMsg = { ...mockMessage, text: "The SEARCH block ...does not match anything in the file." }
+		render(<ErrorRow errorType="diff_error" message={searchMsg} />)
 
 		expect(
 			screen.getByText("The model used search patterns that don't match anything in the file. Retrying..."),
 		).toBeInTheDocument()
+	})
+
+	it("renders the real reason for a directory (EISDIR) diff error", () => {
+		const dirMsg = { ...mockMessage, text: "Cannot write to 'src/foo' because it is a directory, not a file." }
+		render(<ErrorRow errorType="diff_error" message={dirMsg} />)
+
+		expect(screen.getByText(/The edit target is a directory, not a file/)).toBeInTheDocument()
+	})
+
+	it("falls back to a generic message when no reason is provided", () => {
+		const emptyMsg = { ...mockMessage, text: "" }
+		render(<ErrorRow errorType="diff_error" message={emptyMsg} />)
+
+		expect(screen.getByText("The edit could not be applied. Retrying...")).toBeInTheDocument()
 	})
 
 	it("renders clineignore error", () => {

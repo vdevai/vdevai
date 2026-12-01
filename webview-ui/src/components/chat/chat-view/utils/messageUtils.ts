@@ -110,6 +110,104 @@ export function filterVisibleMessages(messages: ClineMessage[]): ClineMessage[] 
 }
 
 /**
+ * Messages that describe machine work (tool calls, command output, browser
+ * automation, MCP calls) rather than plain-English results. Hidden when
+ * verbose mode is OFF — visibility only, messages stay in history.
+ */
+export function isVerboseOnlyMessage(message: ClineMessage): boolean {
+	// Only `say` rows describe completed machine work (tool output, command
+	// output, search/read results, browser/MCP activity). `ask` rows are
+	// approval prompts and must stay visible even when verbose is OFF, or the
+	// task would stall waiting on a prompt the user cannot see.
+	if (message.type !== "say") {
+		return false
+	}
+
+	const toolish = (value?: string) =>
+		value === "tool" ||
+		value === "command" ||
+		value === "command_output" ||
+		value === "use_mcp_server" ||
+		value === "browser_action" ||
+		value === "browser_action_launch" ||
+		value === "browser_action_result" ||
+		value === "checkpoint_created" ||
+		value === "subagent" ||
+		value === "use_subagents" ||
+		value === "hook_status"
+
+	return toolish(message.say)
+}
+
+/** Marker used on synthetic rows that summarise a run of routing rows. */
+export type CollapsedRoutingSummary = { collapsed: number }
+
+const parseCollapsedSummary = (message: ClineMessage): CollapsedRoutingSummary | undefined => {
+	if (message.type !== "say" || message.say !== "provider_trace" || !message.text) {
+		return undefined
+	}
+	try {
+		const parsed = JSON.parse(message.text) as CollapsedRoutingSummary
+		return typeof parsed?.collapsed === "number" ? parsed : undefined
+	} catch {
+		return undefined
+	}
+}
+
+/**
+ * Routing telemetry rows ("you → router → provider · model · tokens · ms") repeat
+ * once per API request. Plain mode collapses a contiguous run of them into a
+ * single muted summary row so the transcript does not become a wall of cards.
+ */
+export function collapseRoutingNoise(messages: ClineMessage[]): ClineMessage[] {
+	const out: ClineMessage[] = []
+	let run: ClineMessage[] = []
+
+	const flush = () => {
+		if (run.length === 0) {
+			return
+		}
+		// A lone request is pure noise in plain mode - drop it entirely.
+		if (run.length > 1) {
+			out.push({
+				...run[0],
+				text: JSON.stringify({ collapsed: run.length }),
+				ts: run[run.length - 1].ts,
+			} as ClineMessage)
+		}
+		run = []
+	}
+
+	for (const message of messages) {
+		if (message.type === "say" && message.say === "provider_trace") {
+			run.push(message)
+			continue
+		}
+		flush()
+		out.push(message)
+	}
+	flush()
+
+	return out
+}
+
+/**
+ * Filter tool/command rows out of the visible message list.
+ *
+ * Plain mode first collapses repeated routing rows into one summary, then removes
+ * the machine-work rows. Summary rows survive so the user still sees that
+ * requests were served without the per-request detail.
+ */
+export function filterVerboseMessages(messages: ClineMessage[], verbose: boolean): ClineMessage[] {
+	if (verbose) {
+		return messages
+	}
+	return collapseRoutingNoise(messages).filter(
+		(message) => parseCollapsedSummary(message) !== undefined || !isVerboseOnlyMessage(message),
+	)
+}
+
+/**
  * Check if a message is part of a browser session
  */
 export function isBrowserSessionMessage(message: ClineMessage): boolean {

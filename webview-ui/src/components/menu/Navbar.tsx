@@ -77,10 +77,7 @@ export const Navbar = () => {
 	)
 
 	return (
-		<nav
-			aria-label="VdevAI actions"
-			className="vd-navbar flex-none inline-flex w-full justify-end bg-transparent gap-2 mb-1 z-10 border-none items-center px-2"
-			id="cline-navbar-container">
+		<nav aria-label="VdevAI actions" className="vd-globalbar" id="cline-navbar-container">
 			<div className="vd-navbar-group" role="toolbar">
 				{TABS.map((tab) => (
 					<Tooltip key={`navbar-tooltip-${tab.id}`}>
@@ -88,12 +85,13 @@ export const Navbar = () => {
 						<TooltipTrigger asChild>
 							<Button
 								aria-label={tab.label}
-								className={`vd-navbar-tab p-0 h-7${tab.primary ? " vd-navbar-tab--primary" : ""}`}
+								className={`vd-navbar-tab h-7 gap-1.5 px-2.5${tab.primary ? " vd-navbar-tab--primary" : ""}`}
 								data-testid={`tab-${tab.id}`}
 								onClick={() => tab.navigate()}
-								size="icon"
+								size="sm"
 								variant="icon">
-								<tab.icon className="stroke-1 [svg]:size-4" size={18} />
+								<tab.icon className="stroke-1 [svg]:size-3.5" size={16} />
+								<span className="vd-navbar-label">{tab.label.split(" ")[0]}</span>
 								{tab.dot ? <span aria-hidden className="vd-navbar-dot" /> : null}
 							</Button>
 						</TooltipTrigger>

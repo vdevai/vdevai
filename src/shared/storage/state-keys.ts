@@ -302,6 +302,11 @@ const USER_SETTINGS_FIELDS = {
 	 * task (and after compaction). Same behaviour on every plan.
 	 */
 	projectIntelligenceEnabled: { default: true as boolean },
+	/**
+	 * VdevAI: verbose chat transcript. On by default — tool/command/browser/MCP
+	 * rows are visible. Off hides machine-work rows, leaving plain-English output.
+	 */
+	verboseModeEnabled: { default: true as boolean },
 
 	// OpenTelemetry configuration
 	openTelemetryEnabled: { default: true as boolean },

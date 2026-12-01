@@ -288,7 +288,11 @@ const HistoryView = (_props: HistoryViewProps) => {
 	)
 
 	return (
-		<div className="fixed overflow-hidden inset-0 flex flex-col w-full" data-vd="history">
+		// In-flow (not `fixed inset-0`) so it fills the space *below* the sticky
+		// global Navbar instead of covering it. A fixed overlay hid the navbar
+		// (content overlapped on top) and swallowed its clicks, so Maximize did
+		// nothing from the History view.
+		<div className="flex flex-1 flex-col w-full min-h-0 overflow-hidden" data-vd="history">
 			{/* HERO */}
 			<div className="vd-history-hero">
 				<div className="vd-history-hero-main">

@@ -57,12 +57,24 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 	async handlePartialBlock(block: ToolUse, uiHelpers: StronglyTypedUIHelpers): Promise<void> {
 		const rawResult = uiHelpers.removeClosingTag(block, "result", block.params.result)
 		// Never flash `<pi_update>` / `<pi_init>` in the completion UI.
-		const result = stripPiUpdateFromPartial(rawResult)
-			?.replace(/<pi_init>[\s\S]*$/i, "")
-			.trimEnd()
+		let result = stripPiUpdateFromPartial(rawResult)?.replace(/<pi_init>[\s\S]*$/i, "")
+		if (result) {
+			// `removeClosingTag` only strips *partial* trailing tags. A fully streamed
+			// `</result>` followed by `<command>…</command>`, a `<task_progress…>` block,
+			// or `</attempt_completion>` would still leak into the rendered completion
+			// message — especially when the XML is malformed (e.g. a stray quote in
+			// `<task_progress">`). Cut everything from the first structural tag that
+			// follows <result>; only the content before it is the visible result.
+			const boundary = result.search(/<\s*\/?\s*(?:command|task_progress|attempt_completion)\b|<\/\s*result\b/i)
+			if (boundary !== -1) {
+				result = result.slice(0, boundary)
+			}
+			result = result.replace(/<\/\s*result\s*$/i, "").trimEnd()
+		}
 		if (result) {
 			await uiHelpers.say("completion_result", result, undefined, undefined, block.partial)
 		}
+
 		// We will handle command in the final execution step
 	}
 

@@ -299,6 +299,7 @@ body {
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
+	margin-left: 6px;
 	margin-right: 6px;
 	padding: 1px 3px;
 	border-radius: 999px;
@@ -327,6 +328,31 @@ body {
 	font-size: 10px;
 	font-variant-numeric: tabular-nums;
 	color: var(--vscode-descriptionForeground);
+}
+
+/* Verbose/Plain transcript switch — sits beside the PI badge in the composer bar */
+.vd-verbose-toggle {
+	gap: 3px;
+	margin-left: 6px;
+	margin-right: 6px;
+	border-radius: 999px;
+	border: 1px solid var(--vd-hairline);
+	background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+	color: var(--vscode-descriptionForeground);
+	line-height: 1;
+	white-space: nowrap;
+}
+.vd-verbose-toggle:hover {
+	background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+	color: var(--vscode-foreground);
+}
+.vd-verbose-toggle[data-on="true"] {
+	border-color: var(--vscode-focusBorder);
+	color: var(--vscode-foreground);
+}
+.vd-verbose-toggle[data-on="false"] {
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.9;
 }
 
 /* ------------------------------------------------------------------ welcome */
@@ -968,6 +994,66 @@ body:not([data-vd-cost="on"]) #price-tag {
 	pointer-events: none;
 }
 
+/* --------------------------------------------- global floating action bar */
+/* Rendered once at the app root so it shows on every page. Fixed + high
+ * z-index so it floats above the full-bleed views (account = position:fixed,
+ * settings = 100vh) which have no shared in-flow header. The strip is
+ * click-through; only the pill re-enables pointer events. */
+.vd-globalbar {
+	/* In normal document flow as the first flex child of the app column, and
+	 * sticky so it pins to the top while the column scrolls. Because it occupies
+	 * flow space it no longer overlaps the task card underneath. */
+	position: sticky;
+	top: 0;
+	z-index: 55;
+	flex: none;
+	width: 100%;
+	display: flex;
+	justify-content: center;
+	padding: 8px 8px 4px;
+	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+	border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.vd-globalbar .vd-navbar-group {
+	padding: 4px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--vscode-editorWidget-background, var(--vscode-editor-background)) 88%, transparent);
+	border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+	box-shadow:
+		0 6px 20px rgba(0, 0, 0, 0.28),
+		0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+	backdrop-filter: blur(8px);
+}
+.vd-globalbar .vd-navbar-tab {
+	border-radius: 999px !important;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--vscode-foreground);
+	display: inline-flex;
+	align-items: center;
+}
+.vd-globalbar .vd-navbar-tab:hover {
+	background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent) !important;
+}
+.vd-globalbar .vd-navbar-tab--primary {
+	background: linear-gradient(135deg, #3b6ef5, #2563eb) !important;
+	color: #fff !important;
+	box-shadow: 0 2px 10px rgba(59, 110, 245, 0.4);
+}
+.vd-globalbar .vd-navbar-tab--primary:hover {
+	background: linear-gradient(135deg, #4f7cf7, #3b76f0) !important;
+}
+.vd-navbar-label {
+	white-space: nowrap;
+	line-height: 1;
+}
+/* In the narrow sidebar, drop the text labels so the pill stays compact. */
+@media (max-width: 420px) {
+	.vd-navbar-label {
+		display: none;
+	}
+}
+
 /* ------------------------------------------------------------ view header */
 .vd-view-header {
 	position: relative;
@@ -1218,6 +1304,68 @@ body:not([data-vd-cost="on"]) #price-tag {
 	}
 	to {
 		transform: rotate(0deg);
+	}
+}
+
+/* -------------------------------------------- focus-chain step indicators */
+/* Solid colors (no color-mix chain) so the tick / ring are always visible even
+ * when a theme omits the chart color variables. Muted teal for done steps,
+ * cobalt for the step in progress. */
+:root {
+	--vd-teal-check: #4f9e91;
+	--vd-cobalt: #3b6ef5;
+}
+/* Namespaced as checklist-step-* to avoid colliding with the older .vd-step-dot
+ * activity-strip rules further down this file. */
+
+/* Cobalt spinning ring for the step the agent is actively working on. */
+.checklist-step-ring {
+	box-sizing: border-box;
+	width: 14px;
+	height: 14px;
+	border-radius: 9999px;
+	/* Solid fallback FIRST so the ring is always visible even if the theme
+	 * lacks color-mix support or omits the custom property; the color-mix line
+	 * then refines the muted track where it is supported. */
+	border: 2px solid rgba(59, 110, 245, 0.35);
+	border: 2px solid color-mix(in srgb, var(--vd-cobalt) 25%, transparent);
+	border-top-color: var(--vd-cobalt);
+	border-right-color: var(--vd-cobalt);
+	display: inline-block;
+	flex-shrink: 0;
+	animation: checklist-step-spin 0.8s linear infinite;
+}
+
+@keyframes checklist-step-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Quiet hollow dot for steps that are queued but not yet started. */
+.checklist-step-pending {
+	box-sizing: border-box;
+	width: 10px;
+	height: 10px;
+	border-radius: 9999px;
+	border: 1.5px solid color-mix(in srgb, var(--vscode-foreground, #fff) 38%, transparent);
+	display: inline-block;
+}
+
+/* Completed step tick: force the muted teal regardless of inherited color. */
+.checklist-step-check {
+	color: var(--vd-teal-check);
+}
+
+/* Respect reduced-motion: keep the ring but stop the animation. */
+@media (prefers-reduced-motion: reduce) {
+	.checklist-step-ring {
+		animation: none;
+		border-top-color: var(--vd-cobalt);
+		border-right-color: var(--vd-cobalt);
 	}
 }
 

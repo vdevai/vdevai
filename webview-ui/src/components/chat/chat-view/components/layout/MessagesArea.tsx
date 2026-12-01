@@ -236,6 +236,11 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 					className="scrollable grow overflow-y-scroll"
 					components={virtuosoComponents}
 					data={displayedGroupedMessages}
+					// Auto-follow new content only while the user is at the bottom.
+					// Virtuoso pauses following the moment the user scrolls up and
+					// resumes automatically once they scroll back to the bottom, so
+					// the latest message is always visible unless explicitly scrolled away.
+					followOutput={(atBottom) => (atBottom && !disableAutoScrollRef.current ? "smooth" : false)}
 					// increasing top by 3_000 to prevent jumping around when user collapses a row
 					increaseViewportBy={{
 						top: 3_000,

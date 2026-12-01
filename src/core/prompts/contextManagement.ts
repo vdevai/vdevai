@@ -25,23 +25,22 @@ Before providing your final summary, wrap your analysis in <thinking> tags to or
    - Specific details like file names, full code snippets, function signatures, file edits, etc
 2. Double-check for technical accuracy and completeness, addressing each required element thoroughly.
 
-Your summary should include the following sections:
-1. Primary Request and Intent: Capture all of the user's explicit requests and intents in detail
-2. Key Technical Concepts: List all important technical concepts, technologies, and frameworks discussed.
-3. Files and Code Sections: Enumerate specific files and code sections examined, modified, or created. Pay special attention to the most recent messages and include full code snippets where applicable and include a summary of why this file read or edit is important.
-4. Problem Solving: Document problems solved and any ongoing troubleshooting efforts.
-5. Pending Tasks: Outline any pending tasks that you have explicitly been asked to work on.
-6. Task Evolution: If the user provided additional requests or modified the original task during the conversation, document this progression:
-   - Original Task: [Summary of the initial user request, including copying verbatim any relevant information/steps required to continue working]
-   - Task Modifications: [Chronological list of how the user redirected or modified the work since the original task]
-   - Current Active Task: [What the user most recently asked to work on]
-   - Context for Changes: [Why the task evolved - user feedback, new requirements, etc. (Include direct quotes from user messages that caused task changes to prevent drift after context compacting)]
-7. Current Work: Describe in detail precisely what was being worked on immediately before this summary request, paying special attention to the most recent messages from both user and assistant. Include file names and code snippets where applicable.
-8. Next Step: List the next step that you will take that is related to the most recent work you were doing. IMPORTANT: ensure that this step is DIRECTLY in line with the user's explicit requests, and the task you were working on immediately before this summary request. If your last task was concluded, then only list next steps if they are explicitly in line with the users request. Do not start on tangential requests without confirming with the user first.
-                     If there is a next step, include direct quotes from the most recent conversation showing exactly what task you were working on and where you left off. This should be verbatim to ensure there's no drift in task interpretation.
-9. Required Files: List the most important files needed for continuing the work you laid out in Next Step. This is optional and if no files are required or there is no next step then simply don't include this section. List each file path on a new line starting with "- " such as: - src/main.js. List the files from most important to least important. You must list the minimum number of files necessary to continue with the task.
-                     Only list files you know will for sure be necessary, rather than speculating. The file paths must be relative to the current working directory ${CWD}.${MULTI_ROOT_HINT}
-10. You should pay special attention to the most recent user message, as it indicates the user's most recent intent.
+Your summary MUST use this exact three-section schema. Do not merge, reorder, or blur these sections — keeping completed work strictly separate from the active request is what prevents the model from re-running finished work after compaction.
+
+## COMPLETED & VERIFIED TASKS (DO NOT REPEAT)
+List every prior user request that already reached reality — i.e. a successful attempt_completion — together with the files it created/modified and any commands that were already run and verified. State explicitly that these are DONE and must NOT be re-run, re-investigated, or re-summarized.
+
+## CURRENT ACTIVE REQUEST (EXECUTE ONLY THIS)
+Reproduce the latest, still-uncompleted user prompt VERBATIM. Do not paraphrase, merge, or blend it with completed history. If the user issued follow-ups that redirect the work, list them chronologically beneath the verbatim current request. This is the ONLY thing to execute next.
+
+## KEY TECHNICAL STATE
+Only the file paths, constraints, environment facts, and in-progress details required to execute Section 2. Omit anything that is purely historical or already covered by Section 1.
+
+In your analysis process:
+- For each message, identify the user's explicit request, your approach, key decisions, code patterns, and specific file names / code snippets / signatures.
+- Treat any request that produced a successful attempt_completion as COMPLETED & VERIFIED and never place it in Section 2.
+- The most recent user message defines Section 2: preserve it verbatim and pay special attention to it.
+- Required files may be listed (relative to the current working directory ${CWD}) under Section 3 when strictly needed to execute Section 2.${MULTI_ROOT_HINT}
 
 ${
 	focusChainSettings?.enabled
@@ -64,33 +63,20 @@ Here's an example of how your output should be structured:
 </thinking>
 <summarize_task>
 <context>
-1. Primary Request and Intent:
-   [Detailed description]
-2. Key Technical Concepts:
-   - [Concept 1]
-   - [Concept 2]
-   - [...]
-3. Files and Code Sections:
-   - [File Name 1]
-      - [Summary of why this file is important]
-      - [Summary of the changes made to this file, if any]
-      - [Important Code Snippet]
-   - [File Name 2]
-      - [Important Code Snippet]
-   - [...]
-4. Problem Solving:
-   [Description of solved problems and ongoing troubleshooting]
-5. Pending Tasks:
-   - [Task 1]
-   - [Task 2]
-   - [...]
-6. Current Work:
-   [Precise description of current work]
-7. Optional Next Step:
-   [Optional Next step to take]
-8. Optional Required Files:
-   - [file path 1]
-   - [file path 2]
+## COMPLETED & VERIFIED TASKS (DO NOT REPEAT)
+- [Prior user request that already reached attempt_completion]
+   - Files: [files created/modified]
+   - Commands run & verified: [commands]
+   - Status: DONE — do not re-run, re-investigate, or re-summarize.
+
+## CURRENT ACTIVE REQUEST (EXECUTE ONLY THIS)
+[The latest uncompleted user prompt, reproduced VERBATIM]
+- Follow-ups (chronological, if any): [verbatim redirects]
+
+## KEY TECHNICAL STATE
+- Active progress: [what is in-flight right now]
+- Constraints: [requirements, gotchas]
+- Required files: [file path 1, file path 2]
 </context>
 ${
 	focusChainSettings?.enabled
@@ -110,9 +96,13 @@ ${
 }
 
 export const continuationPrompt = (summaryText: string) => `
-This session is being continued from a previous conversation that ran out of context. The conversation is summarized below:
+This session is being continued from a previous conversation that ran out of context. The conversation is summarized below using a strict three-section schema:
 ${summaryText}.
 
-Please continue the conversation from where we left it off without asking the user any further questions. Continue with the last task that you were asked to work on. Pay special attention to the most recent user message when responding rather than the initial task message, if applicable.
-If the most recent user's message starts with "/newtask", "/smol", "/compact", "/newrule", or "/reportbug", you should indicate to the user that they will need to run this command again.
+IMPORTANT RULES for resuming from this summary:
+- Treat everything under "COMPLETED & VERIFIED TASKS (DO NOT REPEAT)" as DONE. Do NOT re-run, re-investigate, or re-summarize any of that prior work.
+- Execute ONLY the request under "CURRENT ACTIVE REQUEST (EXECUTE ONLY THIS)". That request is reproduced verbatim; do not blur it with completed history.
+- Use "KEY TECHNICAL STATE" solely to support executing the current active request.
+
+Continue the conversation from where it left off without asking the user any further questions. Pay special attention to the current active request above rather than any earlier task message. If the current active request or its follow-ups start with "/newtask", "/smol", "/compact", "/newrule", or "/reportbug", indicate to the user that they will need to run that command again.
 `

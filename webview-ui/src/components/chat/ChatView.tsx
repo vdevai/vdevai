@@ -8,13 +8,12 @@ import { useCallback, useEffect, useMemo } from "react"
 import { useMount } from "react-use"
 import { normalizeApiConfiguration } from "@/components/settings/utils/providerUtils"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { useShowNavbar } from "@/context/PlatformContext"
 import { CloudProviderNotice } from "@/custom/cloud/CloudProviderNotice"
 import { useCloudProviderState } from "@/custom/cloud/useCloudProviderState"
 import { toggleChatWindow } from "@/custom/extMessage"
 import { useChatPanelOpen } from "@/custom/useChatPanelOpen"
+import { useVerboseMode } from "@/custom/useVerboseMode"
 import { FileServiceClient, UiServiceClient } from "@/services/grpc-client"
-import { Navbar } from "../menu/Navbar"
 import AutoApproveBar from "./auto-approve-menu/AutoApproveBar"
 // Import utilities and hooks from the new structure
 import {
@@ -22,6 +21,7 @@ import {
 	CHAT_CONSTANTS,
 	ChatLayout,
 	convertHtmlToMarkdown,
+	filterVerboseMessages,
 	filterVisibleMessages,
 	groupLowStakesTools,
 	groupMessages,
@@ -46,7 +46,6 @@ const MAX_IMAGES_AND_FILES_PER_MESSAGE = CHAT_CONSTANTS.MAX_IMAGES_AND_FILES_PER
 const QUICK_WINS_HISTORY_THRESHOLD = 3
 
 const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryView }: ChatViewProps) => {
-	const showNavbar = useShowNavbar()
 	const {
 		version,
 		clineMessages: messages,
@@ -59,6 +58,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 		focusChainSettings,
 		hooksEnabled,
 	} = useExtensionState()
+	const verboseMode = useVerboseMode()
 	const cloudProvider = useCloudProviderState()
 	const cloudSendBlocked = cloudProvider.isCloudSelected && (!cloudProvider.ready || !cloudProvider.signedIn)
 	const isProdHostedApp = userInfo?.apiBaseUrl === "https://vdevai.com"
@@ -300,7 +300,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 	}, [isHidden, sendingDisabled, enableButtons])
 
 	const visibleMessages = useMemo(() => {
-		const filtered = filterVisibleMessages(modifiedMessages)
+		const filtered = filterVerboseMessages(filterVisibleMessages(modifiedMessages), verboseMode)
 		// Streaming leaves a partial completion_result followed by the identical
 		// final one; collapse consecutive duplicates so "Task Completed" renders once.
 		const deduped: typeof filtered = []
@@ -314,7 +314,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 			deduped.push(message)
 		}
 		return deduped
-	}, [modifiedMessages])
+	}, [modifiedMessages, verboseMode])
 
 	const lastProgressMessageText = useMemo(() => {
 		if (!focusChainSettings.enabled) {
@@ -359,8 +359,8 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 					<span aria-hidden className="codicon codicon-screen-full text-2xl opacity-60" />
 					<h2 className="m-0 text-sm font-semibold">Chat is open in the editor</h2>
 					<p className="m-0 max-w-xs text-xs text-description">
-						The full-width chat tab holds the same task, so keep working there. Restore it here when you
-						want the sidebar back.
+						The full-width chat tab holds the same task, so keep working there. Restore it here when you want the
+						sidebar back.
 					</p>
 					<button
 						className="vdev-secondary-btn px-3 py-1.5 text-xs font-semibold"
@@ -370,8 +370,7 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 					</button>
 				</div>
 			) : null}
-			<div className={`flex flex-col flex-1 overflow-hidden ${chatHiddenClass}`} aria-hidden={chatPanelOpen || undefined}>
-				{showNavbar && <Navbar />}
+			<div aria-hidden={chatPanelOpen || undefined} className={`flex flex-col flex-1 overflow-hidden ${chatHiddenClass}`}>
 				{task ? (
 					<TaskSection
 						apiMetrics={apiMetrics}
@@ -425,7 +424,9 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 				<CloudProviderNotice className="mx-3 mt-1 mb-0" cloud={cloudProvider} context="chat" />
 				<InputSection
 					chatState={chatState}
+					hasMessages={messages.length > 0}
 					messageHandlers={messageHandlers}
+					onCompact={() => messageHandlers.handleSendMessage("/compact", [], [])}
 					placeholderText={placeholderText}
 					scrollBehavior={scrollBehavior}
 					selectFilesAndImages={selectFilesAndImages}

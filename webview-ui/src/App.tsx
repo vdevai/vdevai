@@ -4,10 +4,12 @@ import AccountView from "./components/account/AccountView"
 import ChatView from "./components/chat/ChatView"
 import HistoryView from "./components/history/HistoryView"
 import McpView from "./components/mcp/configuration/McpConfigurationView"
+import { Navbar } from "./components/menu/Navbar"
 import SettingsView from "./components/settings/SettingsView"
 import WorktreesView from "./components/worktrees/WorktreesView"
 import { useClineAuth } from "./context/ClineAuthContext"
 import { useExtensionState } from "./context/ExtensionStateContext"
+import { useShowNavbar } from "./context/PlatformContext"
 import { SetupWizard } from "./custom/onboarding/SetupWizard"
 import { Providers } from "./Providers"
 import { UiServiceClient } from "./services/grpc-client"
@@ -36,6 +38,7 @@ const AppContent = () => {
 		hideAnnouncement,
 	} = useExtensionState()
 	const { clineUser, organizations, activeOrganization } = useClineAuth()
+	const showNavbar = useShowNavbar()
 
 	const showUpdateAnnouncementModal = useCallback(() => {
 		setShowAnnouncement(true)
@@ -64,7 +67,12 @@ const AppContent = () => {
 	}
 
 	return (
-		<div className="flex h-screen w-full flex-col">
+		<div className="flex h-screen w-full flex-col overflow-hidden">
+			{/* Global action bar — rendered once at the app root so it appears on
+			    every page (chat, history, settings, MCP, account, worktrees). It now
+			    sits in normal document flow (sticky, first flex child) so it pins to
+			    the top without overlapping the task card underneath. */}
+			{showNavbar && <Navbar />}
 			{showSettings && <SettingsView onDone={hideSettings} targetSection={settingsTargetSection} />}
 			{showHistory && <HistoryView onDone={hideHistory} />}
 			{showMcp && <McpView initialTab={mcpTab} onDone={closeMcpView} />}

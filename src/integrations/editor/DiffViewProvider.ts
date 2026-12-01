@@ -1,6 +1,6 @@
 import { formatResponse } from "@core/prompts/responses"
 import { workspaceResolver } from "@core/workspace"
-import { createDirectoriesForFile } from "@utils/fs"
+import { createDirectoriesForFile, isDirectory } from "@utils/fs"
 import { getCwd } from "@utils/path"
 import * as diff from "diff"
 import * as fs from "fs/promises"
@@ -35,6 +35,17 @@ export abstract class DiffViewProvider {
 		this.absolutePath = typeof absolutePathResolved === "string" ? absolutePathResolved : absolutePathResolved.absolutePath
 		this.relPath = options?.displayPath ?? relPath
 		const fileExists = this.editType === "modify"
+
+		// A directory is not a valid edit target. Without this guard the read below
+		// fails with a bare `EISDIR: illegal operation on a directory, read`, which
+		// surfaces as an inscrutable tool error. Fail fast with an actionable one.
+		if (await isDirectory(this.absolutePath!)) {
+			this.isEditing = false
+			throw new Error(
+				`Cannot write to '${this.relPath}' because it is a directory, not a file. ` +
+					`Provide a file path (for example '${this.relPath}/index.ts') instead.`,
+			)
+		}
 
 		// if the file is already open, ensure it's not dirty before getting its contents
 		if (fileExists) {

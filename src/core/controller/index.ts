@@ -1011,6 +1011,7 @@ export class Controller {
 			lazyTeammateModeEnabled,
 			showFeatureTips,
 			projectIntelligenceEnabled,
+			verboseModeEnabled: this.stateManager.getGlobalSettingsKey("verboseModeEnabled") ?? true,
 			ollamaEnabled,
 			failoverRetryCount,
 			banners,

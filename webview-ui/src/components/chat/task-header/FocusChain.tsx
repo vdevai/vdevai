@@ -159,6 +159,9 @@ const parseCurrentTodoInfo = (text: string): TodoInfo | null => {
 // Main component with aggressive optimization
 export const FocusChain: React.FC<FocusChainProps> = memo(
 	({ currentTaskItemId, lastProgressMessageText, showPlaceholderWhenEmpty }) => {
+		// Default to collapsed so the to-do list stays minimized; the header row
+		// (progress counter + "All tasks completed!") is still visible, and the
+		// user can expand it to see the individual steps.
 		const [isExpanded, setIsExpanded] = useState(false)
 
 		// Parse todo info with caching

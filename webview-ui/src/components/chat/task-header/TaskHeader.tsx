@@ -11,6 +11,7 @@ import DeleteTaskButton from "./buttons/DeleteTaskButton"
 import NewTaskButton from "./buttons/NewTaskButton"
 import OpenDiskConversationHistoryButton from "./buttons/OpenDiskConversationHistoryButton"
 import { CheckpointError } from "./CheckpointError"
+import ContextWindow from "./ContextWindow"
 import { FocusChain } from "./FocusChain"
 
 const IS_DEV = process.env.IS_DEV === '"true"'
@@ -26,7 +27,6 @@ interface TaskHeaderProps {
 	lastProgressMessageText?: string
 	showFocusChainPlaceholder?: boolean
 	onClose: () => void
-	onSendMessage?: (command: string, files: string[], images: string[]) => void
 }
 
 const BUTTON_CLASS = "max-h-3 border-0 font-bold bg-transparent hover:opacity-100 text-foreground"
@@ -42,7 +42,6 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 	lastProgressMessageText,
 	showFocusChainPlaceholder,
 	onClose,
-	onSendMessage,
 }) => {
 	const {
 		apiConfiguration,
@@ -52,6 +51,7 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 		navigateToSettings,
 		mode,
 		expandTaskHeader: isTaskExpanded,
+		useAutoCondense,
 	} = useExtensionState()
 
 	const activeProvider = mode === "plan" ? apiConfiguration?.planModeApiProvider : apiConfiguration?.actModeApiProvider
@@ -84,6 +84,15 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 				{IS_DEV && <OpenDiskConversationHistoryButton className={BUTTON_CLASS} taskId={currentTaskItem?.id} />}
 			</div>
 			<div className="flex items-center gap-1">
+				<ContextWindow
+					cacheReads={cacheReads}
+					cacheWrites={cacheWrites}
+					contextWindow={selectedModelInfo?.contextWindow}
+					lastApiReqTotalTokens={lastApiReqTotalTokens}
+					tokensIn={tokensIn}
+					tokensOut={tokensOut}
+					useAutoCondense={useAutoCondense === true}
+				/>
 				{poolActive && <PoolStatusPill />}
 				{poolActive && <SavingsBadge />}
 				{isCostAvailable && (
@@ -108,18 +117,7 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 			{/* Task Header */}
 			<div className="relative overflow-hidden flex flex-col gap-1.5 z-10 py-1">
 				{/* Mission HUD: status, recent actions, token meter and pool activity */}
-				<MissionHud
-					cacheReads={cacheReads}
-					cacheWrites={cacheWrites}
-					contextWindow={selectedModelInfo?.contextWindow}
-					lastApiReqTotalTokens={lastApiReqTotalTokens}
-					onSendMessage={onSendMessage}
-					poolActive={poolActive}
-					taskText={task.text}
-					tokensIn={tokensIn}
-					tokensOut={tokensOut}
-					toolbar={toolbar}
-				/>
+				<MissionHud poolActive={poolActive} taskText={task.text} toolbar={toolbar} />
 
 				{/* Expand/Collapse Task Details */}
 				{isTaskExpanded && (

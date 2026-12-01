@@ -66,13 +66,14 @@ const McpConfigurationView = ({ onDone, initialTab }: McpViewProps) => {
 	}, [showMarketplace])
 
 	return (
+		// In-flow (not `position: fixed` covering the viewport) so the global
+		// Navbar stays visible and clickable above it — a fixed overlay hid the
+		// navbar on top and swallowed the Maximize button's clicks.
 		<div
 			style={{
-				position: "fixed",
-				top: 0,
-				left: 0,
-				right: 0,
-				bottom: 0,
+				flex: "1 1 auto",
+				minHeight: 0,
+				width: "100%",
 				display: "flex",
 				flexDirection: "column",
 			}}>

@@ -32,12 +32,27 @@ const barClass = (e: ProviderTraceEvent) => {
  */
 export const RoutingPulse = ({ text }: { text?: string }) => {
 	const [open, setOpen] = useState(false)
-	let trace: ProviderTrace | undefined
+	let parsed: unknown
 	try {
-		trace = text ? (JSON.parse(text) as ProviderTrace) : undefined
+		parsed = text ? JSON.parse(text) : undefined
 	} catch {
 		return null
 	}
+
+	// Plain-mode summary row: a run of routing rows collapsed into one muted line.
+	const collapsed = (parsed as { collapsed?: number } | undefined)?.collapsed
+	if (typeof collapsed === "number") {
+		return (
+			<div className="my-1 flex items-center gap-2 rounded-md px-2.5 py-1 text-[11px] opacity-60">
+				<ZapIcon className="size-3 text-(--vscode-charts-yellow)" />
+				<span className="font-mono">
+					{collapsed} request{collapsed === 1 ? "" : "s"} routed
+				</span>
+			</div>
+		)
+	}
+
+	const trace = parsed as ProviderTrace | undefined
 	if (!trace?.events?.length) return null
 
 	const success = trace.events.find((e) => e.kind === "success")

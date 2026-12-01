@@ -130,7 +130,7 @@ export async function addMcpServerShortcut(
 	const transportType = normalizeMcpTransportType(options.type)
 
 	const { DATA_DIR } = initializeCliContext({
-		clineDir: options.config,
+		vdevaiDir: options.config,
 		workspaceDir: options.cwd || process.cwd(),
 	})
 

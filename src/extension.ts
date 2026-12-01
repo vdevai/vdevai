@@ -46,6 +46,7 @@ import { SavingsTracker } from "./custom/savings/SavingsTracker"
 import { findMatchingNotebookCell, getContextForCommand, showWebview } from "./hosts/vscode/commandUtils"
 import { abortCommitGeneration, generateCommitMsg } from "./hosts/vscode/commit-message-generator"
 import { registerClineOutputChannel } from "./hosts/vscode/hostbridge/env/debugLog"
+import { cleanupLegacyClineGlobalState } from "./hosts/vscode/legacy-cline-storage-cleanup"
 import {
 	disposeVscodeCommentReviewController,
 	getVscodeCommentReviewController,
@@ -82,6 +83,14 @@ export async function activate(context: vscode.ExtensionContext) {
 	const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
 	const storageContext = createStorageContext({ workspacePath })
 	await exportVSCodeStorageToSharedFiles(context, storageContext)
+
+	// 3b. Remove VdevAI-only keys that older builds wrote into Cline's shared
+	// store. This is intentionally one-time, narrow and non-fatal.
+	try {
+		await cleanupLegacyClineGlobalState(storageContext)
+	} catch (error) {
+		Logger.warn("[VdevAI] Legacy Cline storage cleanup failed; continuing with isolated storage.", error)
+	}
 
 	// 4. Register services and perform common initialization
 	// IMPORTANT: Must be done after host provider is setup and migrations are complete

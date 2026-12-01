@@ -69,7 +69,9 @@ export type ClineSessionEvents = {
 export interface ClineAgentOptions {
 	/** Whether debug logging is enabled */
 	debug?: boolean
-	/** Cline Config Directory (defaults to ~/.vdevai) */
+	/** VdevAI config directory (defaults to VDEVAI_DIR or ~/.vdevai) */
+	vdevaiDir?: string
+	/** @deprecated Use vdevaiDir. */
 	clineDir?: string
 	/** Additional runtime hooks directory */
 	hooksDir?: string

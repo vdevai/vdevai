@@ -1,25 +1,21 @@
 import { mkdirSync } from "node:fs"
-import os from "os"
 import path from "path"
 import type { Extension, ExtensionContext } from "vscode"
 import { ExtensionKind, ExtensionMode } from "vscode"
 import { URI } from "vscode-uri"
 import { ExtensionRegistryInfo } from "@/registry"
+import { resolveVdevaiHomeDir, VDEVAI_DATA_DIRNAME } from "@/shared/storage/storage-paths"
 import { log } from "./utils"
 import { EnvironmentVariableCollection, MementoStore, readJson, SecretStore } from "./vscode-context-utils"
 
 log("Running standalone cline", ExtensionRegistryInfo.version)
 log(`CLINE_ENVIRONMENT: ${process.env.CLINE_ENVIRONMENT}`)
 
-// WE WILL HAVE TO MIGRATE THIS FROM DATA TO v1 LATER
-const SETTINGS_SUBFOLDER = "data"
-
 export function initializeContext(vdevaiDir?: string) {
-	// `VDEVAI_DIR` is the supported name; `CLINE_DIR` is honoured so an older
-	// shell profile keeps working, but nothing is created under `.cline` any more.
-	const VDEVAI_DIR =
-		vdevaiDir || process.env.VDEVAI_DIR || process.env.CLINE_DIR || `${os.homedir()}/.vdevai`
-	const DATA_DIR = path.join(VDEVAI_DIR, SETTINGS_SUBFOLDER)
+	// VdevAI owns ~/.vdevai. CLINE_DIR is intentionally ignored so a
+	// side-by-side Cline install cannot share provider/account state.
+	const VDEVAI_DIR = resolveVdevaiHomeDir(vdevaiDir)
+	const DATA_DIR = path.join(VDEVAI_DIR, VDEVAI_DATA_DIRNAME)
 	const INSTALL_DIR = process.env.INSTALL_DIR || __dirname
 	const WORKSPACE_STORAGE_DIR = process.env.WORKSPACE_STORAGE_DIR || path.join(DATA_DIR, "workspace")
 
@@ -75,6 +71,7 @@ export function initializeContext(vdevaiDir?: string) {
 
 	return {
 		extensionContext,
+		VDEVAI_DIR,
 		DATA_DIR,
 		EXTENSION_DIR,
 	}

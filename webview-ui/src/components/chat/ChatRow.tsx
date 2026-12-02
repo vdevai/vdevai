@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils"
 import { FileServiceClient, UiServiceClient } from "@/services/grpc-client"
 import { findMatchingResourceOrTemplate, getMcpServerDisplayName } from "@/utils/mcp"
 import CodeAccordian, { cleanPathPrefix } from "../common/CodeAccordian"
+import { AssistantStatusMarker } from "./AssistantStatusMarker"
 import { CommandOutputContent, CommandOutputRow } from "./CommandOutputRow"
 import { CompletionOutputRow } from "./CompletionOutputRow"
 import { DiffEditRow } from "./DiffEditRow"
@@ -930,20 +931,7 @@ export const ChatRowContent = memo(
 								<div className="flex items-start gap-1.5">
 									{/* Status marker: spinner while the assistant is still writing
 									   this row, a teal tick once the row is complete. */}
-									<span className="mt-0.5 inline-flex shrink-0 items-center justify-center size-4">
-										{message.partial && isLast ? (
-											<LoaderCircleIcon
-												aria-label="In progress"
-												className="size-3.5 animate-spin text-link"
-											/>
-										) : (
-											<CheckIcon
-												aria-label="Done"
-												className="size-3.5 text-[color:var(--vd-teal-check)]"
-												strokeWidth={3}
-											/>
-										)}
-									</span>
+									<AssistantStatusMarker streaming={message.partial === true && isLast} />
 									<div className={cn("flex-1 min-w-0 pl-1")}>
 										<CollapsibleText markdown={message.text ?? ""} showCursor={false} />
 									</div>

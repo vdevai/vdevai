@@ -1372,6 +1372,48 @@ body:not([data-vd-cost="on"]) #price-tag {
 	}
 }
 
+/* -------------------------------------------- assistant row status marker */
+/* Explicit dimensions keep the leading marker visible even when a theme
+ * overrides the font-size-derived `size-*` utilities. */
+.chat-row-assistant-status {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 18px;
+	width: 18px;
+	height: 18px;
+	margin-top: 2px;
+	color: var(--vd-teal-check, #4f9e91);
+	overflow: visible;
+}
+.chat-row-assistant-status svg {
+	display: block;
+	flex: none;
+	width: 14px;
+	height: 14px;
+	stroke: currentColor;
+}
+.chat-row-assistant-status__spinner {
+	color: var(--vscode-textLink-foreground, #3b82f6);
+	animation: vd-assistant-status-spin 1s linear infinite;
+}
+.chat-row-assistant-status__tick {
+	color: var(--vd-teal-check, #4f9e91);
+}
+@keyframes vd-assistant-status-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.chat-row-assistant-status__spinner {
+		animation: none;
+	}
+}
+
 /* -------------------------------------------- focus-chain step indicators */
 /* Solid colors (no color-mix chain) so the tick / ring are always visible even
  * when a theme omits the chart color variables. Muted teal for done steps,
@@ -1382,6 +1424,25 @@ body:not([data-vd-cost="on"]) #price-tag {
 }
 /* Namespaced as checklist-step-* to avoid colliding with the older .vd-step-dot
  * activity-strip rules further down this file. */
+
+/* Shared 18px status cell for transcript checklists. */
+.checklist-step-marker {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 18px;
+	width: 18px;
+	height: 18px;
+	margin-top: 2px;
+	color: var(--vd-teal-check, #4f9e91);
+	overflow: visible;
+}
+.checklist-step-marker svg {
+	display: block;
+	flex: none;
+	width: 14px;
+	height: 14px;
+}
 
 /* Cobalt spinning ring for the step the agent is actively working on. */
 .checklist-step-ring {

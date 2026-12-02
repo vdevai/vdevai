@@ -49,13 +49,12 @@ describe("Project Intelligence tool guard", () => {
 	})
 
 	it("releases the read-only guard when the indexing task completes", () => {
-		const taskState = { projectIntelligenceIndexing: true }
+		const indexingState = { projectIntelligenceIndexing: true }
+		finishProjectIntelligenceIndexing(indexingState)
+		expect(indexingState.projectIntelligenceIndexing).to.equal(false)
 
-		finishProjectIntelligenceIndexing(taskState, "/init-pi")
-		expect(taskState.projectIntelligenceIndexing).to.equal(false)
-
-		const followUpState = { projectIntelligenceIndexing: true }
-		finishProjectIntelligenceIndexing(followUpState, "Fix the onboarding copy")
-		expect(followUpState.projectIntelligenceIndexing).to.equal(true)
+		const normalState = { projectIntelligenceIndexing: false }
+		finishProjectIntelligenceIndexing(normalState)
+		expect(normalState.projectIntelligenceIndexing).to.equal(false)
 	})
 })

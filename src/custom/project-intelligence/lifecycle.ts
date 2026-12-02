@@ -6,7 +6,7 @@
 import { PI_FILE_TOOL_NAMES } from "./constants"
 import { formatProjectIntelligenceBlock, resolveProjectIntelligenceBudget } from "./promptBlock"
 import { mergeIntoProjectIntelligence, readProjectIntelligence } from "./store"
-import { deriveLocalUpdates, hasUpdateContent, type PiUpdate, parseSummaryForPi } from "./updates"
+import { hasUpdateContent, type PiUpdate, parseSummaryForPi } from "./updates"
 
 export interface PiClineMessageLike {
 	type?: string
@@ -89,21 +89,22 @@ export interface RecordCompletionInput {
  * Failures are swallowed: completion must never be blocked by this.
  */
 export async function recordProjectIntelligenceCompletion(input: RecordCompletionInput): Promise<void> {
-	const update = hasUpdateContent(input.update)
-		? (input.update as PiUpdate)
-		: deriveLocalUpdates({
-				title: input.title,
-				taskProgress: input.taskProgress,
-				editedFiles: collectEditedFiles(input.messages ?? []),
-			})
-
-	const progress = [...update.milestones, ...update.next]
-	const patterns = [...update.decisions, ...update.patterns]
-	if (!progress.length && !patterns.length) {
+	if (!hasUpdateContent(input.update)) {
+		// Do not manufacture progress from task titles, checklists or build/commit
+		// steps. A task only contributes when the model emits an explicit
+		// `<pi_update>` block.
 		return
 	}
 
-	await mergeIntoProjectIntelligence(input.cwd, { progress, patterns }, { now: input.now })
+	const update = input.update as PiUpdate
+	const progress = [...update.milestones, ...update.next]
+	const patterns = update.patterns
+	const decisions = update.decisions
+	if (!progress.length && !patterns.length && !decisions.length) {
+		return
+	}
+
+	await mergeIntoProjectIntelligence(input.cwd, { progress, patterns, decisions }, { now: input.now })
 }
 
 export interface FlushBeforeCompactionInput {
@@ -121,18 +122,7 @@ export interface FlushBeforeCompactionInput {
  */
 export async function flushProjectIntelligenceBeforeCompaction(input: FlushBeforeCompactionInput): Promise<void> {
 	const parsed = parseSummaryForPi(input.summary)
-	const fallback =
-		parsed.milestones.length || parsed.next.length
-			? undefined
-			: deriveLocalUpdates({
-					taskProgress: input.taskProgress,
-					editedFiles: collectEditedFiles(input.messages ?? []),
-				})
-
-	const progress =
-		parsed.milestones.length || parsed.next.length
-			? [...parsed.milestones, ...parsed.next]
-			: [...(fallback?.milestones ?? []), ...(fallback?.next ?? [])]
+	const progress = [...parsed.milestones, ...parsed.next]
 
 	if (!progress.length) {
 		return

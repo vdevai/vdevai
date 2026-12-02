@@ -235,9 +235,6 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 				await recordProjectIntelligenceCompletion({
 					cwd: config.cwd,
 					update: piUpdate,
-					taskProgress: block.params.task_progress,
-					title: firstTaskText?.split("\n")[0]?.slice(0, 140),
-					messages: config.messageState.getClineMessages(),
 				})
 				invalidateProjectIntelligenceStatusCache(config.cwd)
 			}

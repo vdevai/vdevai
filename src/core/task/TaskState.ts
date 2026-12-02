@@ -90,6 +90,6 @@ export class TaskState {
 	// stays stable in between (prompt caching).
 	projectIntelligenceInjected = false
 	projectIntelligenceNeedsReinject = false
-	/** True while the read-only `/init-pi` indexing task runs (shell commands refused). */
+	/** True while the read-only `/init-pi` indexing task runs (mutating tools refused). */
 	projectIntelligenceIndexing = false
 }

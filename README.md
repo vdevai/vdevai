@@ -63,16 +63,16 @@ VdevAI keeps a small, repository-scoped snapshot of your project in `.project-ai
 | File | Contents | Budget |
 |---|---|---|
 | `.project-ai/overview.md` | Stack, folder map, build/lint/test commands, entry points | 2,000 chars |
-| `.project-ai/patterns.md` | Architecture, state/API conventions, error handling, gotchas | 2,500 chars |
-| `.project-ai/progress.md` | Rolling log of milestones and next steps (older entries trimmed) | 1,500 chars |
+| `.project-ai/patterns.md` | Architecture, state/API conventions, error handling, gotchas, plus a capped `## Recent Decisions` section | 2,500 chars |
+| `.project-ai/progress.md` | Rolling log of explicit milestones and next steps (older entries trimmed) | 1,500 chars |
 
 - **Turn-1 injection.** The snapshot is read locally and injected once at the start of a task — and once more right after context compaction. It is never placed in the static system prompt, so the prompt prefix stays identical between turns and prompt caching keeps working.
-- **Zero extra AI turns.** Updates are merged locally inside the extension when a task completes (from an optional `<pi_update>` block in the completion result, with a deterministic fallback to the task checklist and touched files) and before conversation history is compacted. No standalone "update the memory" request, no extra quota burn.
+- **Zero extra AI turns.** Updates are merged locally inside the extension only when a task returns an explicit `<pi_update>` block, and from the existing summary before compaction. Task titles, checklists, touched files and build/commit steps are never synthesized into progress. No standalone "update the memory" request, no extra quota burn.
 - **Hard budgets.** 6,000 characters total (~1.5k tokens), automatically reduced to 2,000 when a pooled free key with a tight per-minute cap is active.
 - **Same on every plan.** Free, Pro and BYOK behave identically for the agent; there is no plan-based branching.
 - **Yours.** `.project-ai/` lives in your repository — commit it to share with your team. Chat transcripts stay in workspace-scoped extension storage and global user rules stay global.
 
-Initialize from the `PI` badge in the chat input, the dismissible banner shown for uninitialized projects, or the `/init-pi` slash command. Initialization writes a deterministic skeleton locally first (zero tokens), then runs one read-only indexing task. Turn the feature off in **Settings → Features → Project Intelligence**, or simply delete the folder.
+Initialize from the `PI` badge in the chat input, the dismissible banner shown for uninitialized projects, or the `/init-pi` slash command. Initialization writes a deterministic skeleton locally first (zero tokens), then runs one read-only indexing task. At the start of later tasks, if a manifest or lockfile is newer than `overview.md`, its stack/layout/commands/entry-point sections are refreshed locally without an LLM call. Turn the feature off in **Settings → Features → Project Intelligence**, or simply delete the folder.
 
 See [the Project Intelligence guide](https://github.com/vdevai/vdevai/blob/main/docs/project-intelligence.md) for the full guide.
 

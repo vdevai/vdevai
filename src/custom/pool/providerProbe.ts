@@ -76,10 +76,14 @@ export async function probeProvider(
 	}
 	// Custom endpoints may not expose /models; a 404 here is not fatal.
 	const path = provider === "custom" ? "/models" : (profile.authPath ?? "/models")
+	const authHeaders: Record<string, string> = {
+		Authorization: `Bearer ${apiKey}`,
+		...(profile.apiKeyHeader ? { [profile.apiKeyHeader]: apiKey } : {}),
+	}
 	try {
 		const res = await fetch(`${baseUrl}${path}`, {
 			headers: {
-				Authorization: `Bearer ${apiKey}`,
+				...authHeaders,
 				...(profile.extraHeaders ?? {}),
 			},
 			signal: AbortSignal.timeout(timeoutMs),

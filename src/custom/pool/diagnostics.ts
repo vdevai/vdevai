@@ -35,14 +35,14 @@ const TOOL_VERDICTS = new Set(["ready", "free-models-only", "rate-limited"])
  * ask for the pasted report instead of guessing.
  */
 export async function runPoolDiagnostics(
-	keys: Array<{ provider: string; label?: string; key: string }>,
+	keys: Array<{ provider: string; label?: string; key: string; baseUrl?: string; model?: string }>,
 ): Promise<DiagnosticReport> {
 	const rows: DiagnosticRow[] = []
 
 	for (const entry of keys) {
 		const provider = entry.provider
-		const probe = await probeProvider(provider, entry.key)
-		const test = await testProviderKey(entry.key, provider)
+		const probe = await probeProvider(provider, entry.key, entry.baseUrl)
+		const test = await testProviderKey(entry.key, provider, { baseUrl: entry.baseUrl, model: entry.model })
 		const cap = tpmFor(provider)
 
 		let verdict: DiagnosticRow["verdict"] = "ready"

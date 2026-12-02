@@ -143,7 +143,13 @@ export async function activate(context: vscode.ExtensionContext) {
 			channel.appendLine(`Checking ${pool.length} key(s)…`)
 			try {
 				const report = await runPoolDiagnostics(
-					pool.map((entry) => ({ provider: entry.provider, label: entry.label, key: entry.key })),
+					pool.map((entry) => ({
+						provider: entry.provider,
+						label: entry.label,
+						key: entry.key,
+						baseUrl: entry.baseUrl,
+						model: entry.model,
+					})),
 				)
 				channel.appendLine(formatDiagnosticReport(report))
 				void vscode.window.showInformationMessage(

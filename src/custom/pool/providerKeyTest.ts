@@ -47,17 +47,37 @@ const WRITE_TOOL = {
  * the probe and the chat call.
  */
 const DEFAULT_MODEL: Record<string, string> = {
-	gemini: "gemini-3.8-flash",
-	groq: "openai/gpt-oss-120b",
-	openrouter: "meta-llama/llama-3.3-70b-instruct",
-	openai: "gpt-4o-mini",
 	deepseek: "deepseek-chat",
+	anthropic: "claude-sonnet-4-5-20250929",
+	gemini: "gemini-3.8-flash",
+	openai: "gpt-4o-mini",
+	openrouter: "meta-llama/llama-3.3-70b-instruct",
+	groq: "openai/gpt-oss-120b",
 	mistral: "mistral-large-latest",
-}
-
-function chatUrl(provider: string): string | undefined {
-	const base = getProvider(provider)?.baseUrl
-	return base ? `${base.replace(/\/$/, "")}/chat/completions` : undefined
+	xai: "grok-4",
+	cerebras: "gpt-oss-120b",
+	together: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+	fireworks: "accounts/fireworks/models/kimi-k2p5",
+	qwen: "qwen3-coder-plus",
+	moonshot: "kimi-k2.5",
+	sambanova: "Meta-Llama-3.3-70B-Instruct",
+	minimax: "MiniMax-M2.7",
+	doubao: "doubao-1-5-pro-256k-250115",
+	zai: "glm-5.1",
+	huggingface: "moonshotai/Kimi-K2-Instruct",
+	nebius: "Qwen/Qwen2.5-32B-Instruct-fast",
+	baseten: "zai-org/GLM-4.6",
+	nousresearch: "Hermes-4-405B",
+	wandb: "meta-llama/Llama-3.3-70B-Instruct",
+	"vercel-ai-gateway": "anthropic/claude-sonnet-4.5",
+	requesty: "anthropic/claude-3-7-sonnet-latest",
+	aihubmix: "gpt-4o-mini",
+	hicap: "gpt-4o",
+	litellm: "gpt-4o-mini",
+	github: "openai/gpt-4o-mini",
+	"huawei-cloud-maas": "DeepSeek-V3",
+	dify: "dify-workflow",
+	asksage: "claude-4-sonnet",
 }
 
 /** Reasoning models spend the budget on analysis before emitting a tool call. */
@@ -70,7 +90,14 @@ interface ProbeOptions {
 	minimal?: boolean
 }
 
-async function postChat(url: string, key: string, model: string, opts: ProbeOptions, timeoutMs = TIMEOUT_MS) {
+async function postChat(
+	url: string,
+	key: string,
+	model: string,
+	opts: ProbeOptions,
+	timeoutMs = TIMEOUT_MS,
+	extraHeaders: Record<string, string> = {},
+) {
 	const body: Record<string, unknown> = {
 		model,
 		messages: [{ role: "user", content: "Create hello.py that prints hi using the write_to_file tool." }],
@@ -88,7 +115,7 @@ async function postChat(url: string, key: string, model: string, opts: ProbeOpti
 	}
 	const response = await fetch(url, {
 		method: "POST",
-		headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+		headers: { "Content-Type": "application/json", ...extraHeaders, Authorization: `Bearer ${key}` },
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
 	})
@@ -122,6 +149,101 @@ function hasToolCall(json: Awaited<ReturnType<typeof postChat>>["json"]): boolea
 	return Array.isArray(calls) && calls.length > 0
 }
 
+/** Provider-declared attribution/gateway headers (never credentials). */
+function providerHeaders(provider: string, key: string): Record<string, string> {
+	const profile = getProvider(provider)
+	return {
+		...(profile?.extraHeaders ?? {}),
+		...(profile?.apiKeyHeader ? { [profile.apiKeyHeader]: key } : {}),
+	}
+}
+
+/**
+ * Dify app keys authenticate against the app's `/parameters` endpoint, not an
+ * OpenAI `/chat/completions` endpoint. Tool use is configured inside Dify, so
+ * the key can still be saved (and rotated) without the strict tool probe.
+ */
+async function testDifyKey(baseUrl: string, key: string, note: string): Promise<KeyTestResult> {
+	try {
+		const res = await fetch(`${baseUrl.replace(/\/$/, "")}/parameters`, {
+			headers: { Authorization: `Bearer ${key}` },
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		})
+		if (!res.ok) {
+			const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180)
+			return {
+				ok: false,
+				provider: "dify",
+				model: "dify-workflow",
+				toolSupport: false,
+				message: `Dify key rejected (${res.status})${detail ? `: ${detail}` : ""}.${note}`,
+			}
+		}
+		return {
+			ok: true,
+			provider: "dify",
+			model: "dify-workflow",
+			toolSupport: false,
+			message: `Dify app key accepted. Tool use is configured in your Dify app.${note}`,
+		}
+	} catch (error) {
+		return {
+			ok: false,
+			provider: "dify",
+			model: "dify-workflow",
+			toolSupport: false,
+			message: `Could not reach Dify: ${error instanceof Error ? error.message : String(error)}.${note}`,
+		}
+	}
+}
+
+/** AskSage uses its own token endpoint; validate it without spending a query. */
+async function testAskSageKey(baseUrl: string, key: string, note: string): Promise<KeyTestResult> {
+	try {
+		const res = await fetch(`${baseUrl.replace(/\/$/, "")}/count-monthly-tokens`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", "x-access-tokens": key },
+			body: JSON.stringify({ app_name: "vdevai" }),
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		})
+		if (res.status === 401 || res.status === 403) {
+			const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180)
+			return {
+				ok: false,
+				provider: "asksage",
+				model: "claude-4-sonnet",
+				toolSupport: false,
+				message: `AskSage key rejected (${res.status})${detail ? `: ${detail}` : ""}.${note}`,
+			}
+		}
+		if (!res.ok) {
+			const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180)
+			return {
+				ok: false,
+				provider: "asksage",
+				model: "claude-4-sonnet",
+				toolSupport: false,
+				message: `AskSage validation failed (${res.status})${detail ? `: ${detail}` : ""}.${note}`,
+			}
+		}
+		return {
+			ok: true,
+			provider: "asksage",
+			model: "claude-4-sonnet",
+			toolSupport: false,
+			message: `AskSage key accepted.${note}`,
+		}
+	} catch (error) {
+		return {
+			ok: false,
+			provider: "asksage",
+			model: "claude-4-sonnet",
+			toolSupport: false,
+			message: `Could not reach AskSage: ${error instanceof Error ? error.message : String(error)}.${note}`,
+		}
+	}
+}
+
 export interface KeyTestOptions {
 	/** Custom endpoints: origin (e.g. http://localhost:1234/v1). */
 	baseUrl?: string
@@ -139,20 +261,48 @@ export async function testProviderKey(key: string, providerHint?: string, option
 	if (!trimmed) {
 		return { ok: false, provider, model: "", toolSupport: false, message: "API key is empty" }
 	}
-	// Custom endpoints supply their own origin and model.
+	const profile = getProvider(provider)
+	if (!profile) {
+		return {
+			ok: false,
+			provider,
+			model: "",
+			toolSupport: false,
+			message: "Pick a supported provider or use OpenAI Compatible (Custom endpoint).",
+		}
+	}
+	// Providers whose API is not an OpenAI-compatible chat endpoint.
 	const customBase = options.baseUrl?.trim().replace(/\/$/, "")
-	const url = provider === "custom" ? (customBase ? `${customBase}/chat/completions` : undefined) : chatUrl(provider)
-	const defaultModel = provider === "custom" ? options.model?.trim() : DEFAULT_MODEL[provider]
+	if (profile.transport === "dify") {
+		if (!customBase) {
+			return {
+				ok: false,
+				provider,
+				model: "dify-workflow",
+				toolSupport: false,
+				message: "Dify needs its app API URL (for example https://api.dify.ai/v1).",
+			}
+		}
+		return testDifyKey(customBase, trimmed, note)
+	}
+	if (profile.transport === "asksage") {
+		return testAskSageKey(customBase || profile.baseUrl, trimmed, note)
+	}
+	// LiteLLM and custom endpoints supply their own origin/model; all other
+	// providers use their profile origin.
+	const usesCustomBase = provider === "custom" || Boolean(profile.requiresBaseUrl)
+	const baseUrl = usesCustomBase ? customBase : profile.baseUrl
+	const url = baseUrl ? `${baseUrl}/chat/completions` : undefined
+	const defaultModel = usesCustomBase ? options.model?.trim() : DEFAULT_MODEL[provider]
 	if (!url || !defaultModel) {
 		return {
 			ok: false,
 			provider,
 			model: "",
 			toolSupport: false,
-			message:
-				provider === "custom"
-					? "A custom endpoint needs a base URL and a model id (e.g. http://localhost:1234/v1 + your model)."
-					: "Pick a supported provider (Groq, Gemini, GitHub Models, OpenRouter, DeepSeek, OpenAI or a custom endpoint).",
+			message: usesCustomBase
+				? `${profile.label} needs a base URL and a model id (e.g. http://localhost:1234/v1 + your model).`
+				: `Pick a supported provider or use OpenAI Compatible (Custom endpoint).`,
 		}
 	}
 
@@ -195,15 +345,16 @@ export async function testProviderKey(key: string, providerHint?: string, option
 	// Ask the provider which models it actually serves, so a retired id (Groq's
 	// llama-3.3-70b is now Enterprise-only -> 404) does not fail the key test.
 	const startedAt = Date.now()
+	const requestHeaders = providerHeaders(provider, trimmed)
 	let step = "discovering the model list"
 	const remaining = () => TEST_BUDGET_MS - (Date.now() - startedAt)
 	const stepTimeout = () => Math.min(TIMEOUT_MS, Math.max(1500, remaining()))
-	let model = (await resolveModelId(provider, trimmed, defaultModel)) ?? defaultModel
+	let model = usesCustomBase ? defaultModel : ((await resolveModelId(provider, trimmed, defaultModel)) ?? defaultModel)
 
 	try {
 		const probe: ProbeOptions = { maxTokens: 768, toolChoice: "auto" }
 		step = `waiting for ${model}`
-		let { response, json, detail, bodyCode } = await postChat(url, trimmed, model, probe, stepTimeout())
+		let { response, json, detail, bodyCode } = await postChat(url, trimmed, model, probe, stepTimeout(), requestHeaders)
 
 		// Model vanished between discovery and call: rediscover once.
 		const modelMissing = response.status === 404 && /model/i.test(detail ?? "")
@@ -214,7 +365,14 @@ export async function testProviderKey(key: string, providerHint?: string, option
 			if (retryModel && retryModel !== model) {
 				model = retryModel
 				step = `waiting for ${model}`
-				;({ response, json, detail, bodyCode } = await postChat(url, trimmed, model, probe, stepTimeout()))
+				;({ response, json, detail, bodyCode } = await postChat(
+					url,
+					trimmed,
+					model,
+					probe,
+					stepTimeout(),
+					requestHeaders,
+				))
 			}
 		}
 
@@ -223,7 +381,14 @@ export async function testProviderKey(key: string, providerHint?: string, option
 		// Retry with the bare minimum before failing the key.
 		if (response.status === 400) {
 			step = `retrying ${model} without optional parameters`
-			const bare = await postChat(url, trimmed, model, { maxTokens: 256, toolChoice: null, minimal: true }, stepTimeout())
+			const bare = await postChat(
+				url,
+				trimmed,
+				model,
+				{ maxTokens: 256, toolChoice: null, minimal: true },
+				stepTimeout(),
+				requestHeaders,
+			)
 			if (bare.response.ok) {
 				;({ response, json, detail, bodyCode } = bare)
 			} else if (bare.detail) {
@@ -240,7 +405,7 @@ export async function testProviderKey(key: string, providerHint?: string, option
 			/(limit exceeded|insufficient|quota|credit|balance)/i.test(detail ?? "") ||
 			bodyCode === 402
 		if (outOfCredit && freeModel && freeModel !== model) {
-			const freeProbe = await postChat(url, trimmed, freeModel, probe, stepTimeout())
+			const freeProbe = await postChat(url, trimmed, freeModel, probe, stepTimeout(), requestHeaders)
 			if (freeProbe.response.ok) {
 				model = freeModel
 				;({ response, json, detail, bodyCode } = freeProbe)
@@ -279,7 +444,7 @@ export async function testProviderKey(key: string, providerHint?: string, option
 				for (const alt of alternates) {
 					if (remaining() < 8000) break
 					step = `waiting for alternate model ${alt}`
-					const altProbe = await postChat(url, trimmed, alt, probe, stepTimeout())
+					const altProbe = await postChat(url, trimmed, alt, probe, stepTimeout(), requestHeaders)
 					if (altProbe.response.ok && hasToolCall(altProbe.json)) {
 						return {
 							ok: true,
@@ -315,7 +480,14 @@ export async function testProviderKey(key: string, providerHint?: string, option
 		// hence the 1024-token budget above).
 		if (!toolSupport) {
 			step = `forcing a tool call on ${model}`
-			const forced = await postChat(url, trimmed, model, { maxTokens: 512, toolChoice: "required" }, stepTimeout())
+			const forced = await postChat(
+				url,
+				trimmed,
+				model,
+				{ maxTokens: 512, toolChoice: "required" },
+				stepTimeout(),
+				requestHeaders,
+			)
 			if (forced.response.ok && hasToolCall(forced.json)) {
 				toolSupport = true
 				verified = " (forced tool_choice=required)"
@@ -329,7 +501,7 @@ export async function testProviderKey(key: string, providerHint?: string, option
 			for (const alt of alternates) {
 				if (remaining() < 4000) break
 				step = `waiting for alternate model ${alt}`
-				const altProbe = await postChat(url, trimmed, alt, probe, stepTimeout())
+				const altProbe = await postChat(url, trimmed, alt, probe, stepTimeout(), requestHeaders)
 				if (altProbe.response.ok && hasToolCall(altProbe.json)) {
 					model = alt
 					toolSupport = true

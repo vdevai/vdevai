@@ -1024,7 +1024,7 @@ body:not([data-vd-cost="on"]) #price-tag {
 .vd-globalbar-brand {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 2px;
 	height: 22px;
 	padding: 0 7px;
 	border: 1px solid rgba(99, 102, 241, 0.4);
@@ -1554,7 +1554,6 @@ body:not([data-vd-cost="on"]) #price-tag {
 .vd-rot-select:hover {
 	border-color: var(--vd-hairline);
 }
-.vd-rot-free,
 .vd-rot-ready {
 	font-size: 9px;
 	font-weight: 700;
@@ -1562,10 +1561,6 @@ body:not([data-vd-cost="on"]) #price-tag {
 	text-transform: uppercase;
 	padding: 1px 5px;
 	border-radius: 999px;
-}
-.vd-rot-free {
-	color: #22d3ee;
-	background: rgba(34, 211, 238, 0.12);
 }
 .vd-rot-ready {
 	color: #10b981;

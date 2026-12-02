@@ -34,6 +34,10 @@ export interface ProviderProfile {
 	/** Origin and model are supplied per key (custom OpenAI-compatible endpoints). */
 	requiresBaseUrl?: boolean
 	requiresModel?: boolean
+	/** Optional gateway transport. Defaults to OpenAI-compatible chat completions. */
+	transport?: "openai" | "dify" | "asksage"
+	/** Header used for the credential when it is not `Authorization: Bearer`. */
+	apiKeyHeader?: string
 }
 
 /**
@@ -122,7 +126,7 @@ export const PROVIDERS: Record<string, ProviderProfile> = {
 	 */
 	custom: {
 		id: "custom",
-		label: "Custom endpoint",
+		label: "OpenAI Compatible (Custom endpoint)",
 		baseUrl: "",
 		models: [],
 		requiresBaseUrl: true,
@@ -139,6 +143,204 @@ export const PROVIDERS: Record<string, ProviderProfile> = {
 			{ id: "gpt-4o", tools: true },
 		],
 	},
+	anthropic: {
+		id: "anthropic",
+		label: "Anthropic",
+		baseUrl: "https://api.anthropic.com/v1",
+		keyPattern: "^sk-ant-",
+		keyHelpUrl: "https://console.anthropic.com/settings/keys",
+		extraHeaders: { "anthropic-version": "2023-06-01" },
+		models: [{ id: "claude-sonnet-4-5-20250929", tools: true }],
+	},
+	xai: {
+		id: "xai",
+		label: "xAI",
+		baseUrl: "https://api.x.ai/v1",
+		keyPattern: "^xai-",
+		keyHelpUrl: "https://console.x.ai",
+		models: [{ id: "grok-4", tools: true }],
+	},
+	cerebras: {
+		id: "cerebras",
+		label: "Cerebras",
+		baseUrl: "https://api.cerebras.ai/v1",
+		keyPattern: "^csk-",
+		keyHelpUrl: "https://cloud.cerebras.ai",
+		models: [
+			{ id: "gpt-oss-120b", tools: true },
+			{ id: "zai-glm-4.7", tools: true },
+		],
+	},
+	together: {
+		id: "together",
+		label: "Together",
+		baseUrl: "https://api.together.xyz/v1",
+		keyHelpUrl: "https://api.together.ai/settings/api-keys",
+		models: [{ id: "meta-llama/Llama-3.3-70B-Instruct-Turbo", tools: true }],
+	},
+	fireworks: {
+		id: "fireworks",
+		label: "Fireworks AI",
+		baseUrl: "https://api.fireworks.ai/inference/v1",
+		keyHelpUrl: "https://fireworks.ai/account/api-keys",
+		models: [{ id: "accounts/fireworks/models/kimi-k2p5", tools: true }],
+	},
+	qwen: {
+		id: "qwen",
+		label: "Alibaba Qwen",
+		baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+		keyHelpUrl: "https://bailian.console.alibabacloud.com",
+		models: [
+			{ id: "qwen3-coder-plus", tools: true },
+			{ id: "qwen3-coder-flash", tools: true },
+		],
+	},
+	moonshot: {
+		id: "moonshot",
+		label: "Moonshot",
+		baseUrl: "https://api.moonshot.ai/v1",
+		keyHelpUrl: "https://platform.moonshot.ai/console/api-keys",
+		models: [
+			{ id: "kimi-k2.5", tools: true },
+			{ id: "kimi-k2-0905-preview", tools: true },
+		],
+	},
+	sambanova: {
+		id: "sambanova",
+		label: "SambaNova",
+		baseUrl: "https://api.sambanova.ai/v1",
+		keyHelpUrl: "https://cloud.sambanova.ai/apis",
+		models: [
+			{ id: "Meta-Llama-3.3-70B-Instruct", tools: true },
+			{ id: "DeepSeek-R1-0528", tools: true },
+		],
+	},
+	minimax: {
+		id: "minimax",
+		label: "MiniMax",
+		baseUrl: "https://api.minimax.io/v1",
+		keyHelpUrl: "https://platform.minimax.io/user-center/basic-information/interface-key",
+		models: [{ id: "MiniMax-M2.7", tools: true }],
+	},
+	doubao: {
+		id: "doubao",
+		label: "Bytedance Doubao",
+		baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+		keyHelpUrl: "https://console.volcengine.com/ark",
+		models: [{ id: "doubao-1-5-pro-256k-250115", tools: true }],
+	},
+	zai: {
+		id: "zai",
+		label: "Z AI",
+		baseUrl: "https://api.z.ai/api/paas/v4",
+		keyHelpUrl: "https://z.ai/manage-apikey/apikey-list",
+		extraHeaders: { "HTTP-Referer": "https://vdevai.com", "X-Title": "VdevAI" },
+		models: [{ id: "glm-5.1", tools: true }],
+	},
+	huggingface: {
+		id: "huggingface",
+		label: "Hugging Face",
+		baseUrl: "https://router.huggingface.co/v1",
+		keyPattern: "^hf_",
+		keyHelpUrl: "https://huggingface.co/settings/tokens",
+		models: [{ id: "moonshotai/Kimi-K2-Instruct", tools: true }],
+	},
+	nebius: {
+		id: "nebius",
+		label: "Nebius AI Studio",
+		baseUrl: "https://api.studio.nebius.ai/v1",
+		keyHelpUrl: "https://studio.nebius.ai/settings/api-keys",
+		models: [{ id: "Qwen/Qwen2.5-32B-Instruct-fast", tools: true }],
+	},
+	baseten: {
+		id: "baseten",
+		label: "Baseten",
+		baseUrl: "https://inference.baseten.co/v1",
+		keyHelpUrl: "https://app.baseten.co/settings/api_keys",
+		models: [{ id: "zai-org/GLM-4.6", tools: true }],
+	},
+	/** Stored provider ids are case-sensitive in the UI, but this registry is lowercased. */
+	nousresearch: {
+		id: "nousresearch",
+		label: "NousResearch",
+		baseUrl: "https://inference-api.nousResearch.com/v1",
+		keyHelpUrl: "https://portal.nousresearch.com",
+		models: [{ id: "Hermes-4-405B", tools: true }],
+	},
+	wandb: {
+		id: "wandb",
+		label: "W&B Inference by CoreWeave",
+		baseUrl: "https://api.inference.wandb.ai/v1",
+		keyHelpUrl: "https://wandb.ai/authorize",
+		models: [{ id: "meta-llama/Llama-3.3-70B-Instruct", tools: true }],
+	},
+	"vercel-ai-gateway": {
+		id: "vercel-ai-gateway",
+		label: "Vercel AI Gateway",
+		baseUrl: "https://ai-gateway.vercel.sh/v1",
+		keyHelpUrl: "https://vercel.com/dashboard",
+		extraHeaders: { "http-referer": "https://vdevai.com", "x-title": "VdevAI" },
+		models: [{ id: "anthropic/claude-sonnet-4.5", tools: true }],
+	},
+	requesty: {
+		id: "requesty",
+		label: "Requesty",
+		baseUrl: "https://router.requesty.ai/v1",
+		keyHelpUrl: "https://app.requesty.ai/api-keys",
+		extraHeaders: { "HTTP-Referer": "https://vdevai.com", "X-Title": "VdevAI" },
+		models: [{ id: "anthropic/claude-3-7-sonnet-latest", tools: true }],
+	},
+	aihubmix: {
+		id: "aihubmix",
+		label: "AIhubmix",
+		baseUrl: "https://aihubmix.com/v1",
+		keyHelpUrl: "https://aihubmix.com/token",
+		extraHeaders: { "APP-Code": "KUWF9311" },
+		models: [
+			{ id: "gpt-4o-mini", tools: true },
+			{ id: "claude-sonnet-4-5-20250929", tools: true },
+		],
+	},
+	hicap: {
+		id: "hicap",
+		label: "Hicap",
+		baseUrl: "https://api.hicap.ai/v2/openai",
+		keyHelpUrl: "https://hicap.ai",
+		apiKeyHeader: "api-key",
+		models: [{ id: "gpt-4o", tools: true }],
+	},
+	litellm: {
+		id: "litellm",
+		label: "LiteLLM",
+		baseUrl: "",
+		models: [],
+		requiresBaseUrl: true,
+		requiresModel: true,
+	},
+	dify: {
+		id: "dify",
+		label: "Dify.ai",
+		baseUrl: "https://api.dify.ai/v1",
+		keyHelpUrl: "https://cloud.dify.ai/apps",
+		transport: "dify",
+		requiresBaseUrl: true,
+		models: [{ id: "dify-workflow", tools: true }],
+	},
+	asksage: {
+		id: "asksage",
+		label: "AskSage",
+		baseUrl: "https://api.asksage.ai/server",
+		keyHelpUrl: "https://app.asksage.ai",
+		transport: "asksage",
+		models: [{ id: "claude-4-sonnet", tools: true }],
+	},
+	"huawei-cloud-maas": {
+		id: "huawei-cloud-maas",
+		label: "Huawei Cloud MaaS",
+		baseUrl: "https://api.modelarts-maas.com/v1",
+		keyHelpUrl: "https://console.huaweicloud.com/modelarts",
+		models: [{ id: "DeepSeek-V3", tools: true }],
+	},
 	ollama: {
 		id: "ollama",
 		label: "Ollama (local)",
@@ -148,7 +350,40 @@ export const PROVIDERS: Record<string, ProviderProfile> = {
 }
 
 /** Provider ids offered in onboarding/settings (Ollama handled separately). */
-export const SELECTABLE_PROVIDERS = ["groq", "gemini", "openrouter", "mistral", "deepseek", "openai"] as const
+export const SELECTABLE_PROVIDERS = [
+	"deepseek",
+	"anthropic",
+	"gemini",
+	"openai",
+	"openrouter",
+	"groq",
+	"mistral",
+	"xai",
+	"cerebras",
+	"together",
+	"fireworks",
+	"qwen",
+	"moonshot",
+	"sambanova",
+	"minimax",
+	"doubao",
+	"zai",
+	"huggingface",
+	"nebius",
+	"baseten",
+	"nousresearch",
+	"wandb",
+	"vercel-ai-gateway",
+	"requesty",
+	"aihubmix",
+	"hicap",
+	"litellm",
+	"dify",
+	"asksage",
+	"huawei-cloud-maas",
+	"github",
+	"custom",
+] as const
 
 // ---------------------------------------------------------------------------
 // Token budgets
@@ -223,6 +458,9 @@ export function inferProviderFromKey(key: string): string | undefined {
 	if (k.startsWith("AIza")) return "gemini"
 	if (k.startsWith("gsk_")) return "groq"
 	if (k.startsWith("sk-or-")) return "openrouter"
+	if (k.startsWith("sk-ant-")) return "anthropic"
+	if (k.startsWith("xai-")) return "xai"
+	if (k.startsWith("hf_")) return "huggingface"
 	if (k.startsWith("sk-proj-") || k.startsWith("sk-")) return "openai"
 	return undefined
 }
@@ -268,8 +506,13 @@ export async function listProviderModels(provider: string, apiKey: string): Prom
 		return hit.ids
 	}
 	try {
+		const profileForHeaders = getProvider(provider)
+		const authHeaders: Record<string, string> = {
+			Authorization: `Bearer ${apiKey}`,
+			...(profileForHeaders?.apiKeyHeader ? { [profileForHeaders.apiKeyHeader]: apiKey } : {}),
+		}
 		const res = await fetch(`${profile.baseUrl.replace(/\/$/, "")}/models`, {
-			headers: { Authorization: `Bearer ${apiKey}` },
+			headers: { ...authHeaders, ...(profileForHeaders?.extraHeaders ?? {}) },
 			signal: AbortSignal.timeout(15_000),
 		})
 		if (!res.ok) return []

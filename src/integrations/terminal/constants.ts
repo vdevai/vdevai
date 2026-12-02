@@ -56,6 +56,20 @@ export const TERMINAL_SNAPSHOT_TIMEOUT_MS = 3000 // 3 seconds
 export const NO_OUTPUT_STALL_MS = 10_000 // 10 seconds
 
 /**
+ * How long a command may stay quiet after producing output before we treat the
+ * missing shell-integration end event as lost.
+ *
+ * VS Code's `execution.read()` stream can stay open forever after the command
+ * has already returned to the prompt (observed on remote/SSH terminals and on
+ * multi-command lines). The end event is the primary signal; this is the
+ * safety net so a finished command cannot leave the task on "VdevAI is on it"
+ * until the orchestrator's much longer stall watchdog fires. Long-running
+ * commands (builds, installs, dev servers) are exempt and keep the existing
+ * long watchdog.
+ */
+export const OUTPUT_SETTLE_COMPLETION_MS = 5_000 // 5 seconds of silence after output
+
+/**
  * How long the terminal may stay silent without ever reporting completion
  * before the orchestrator recovers on its own.
  *

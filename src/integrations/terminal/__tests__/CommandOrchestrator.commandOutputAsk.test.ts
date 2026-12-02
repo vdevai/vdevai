@@ -209,6 +209,39 @@ describe("CommandOrchestrator command_output ask lifecycle", () => {
 		}
 	})
 
+	it("preserves buffered output when the command_output ask is rejected", async () => {
+		const process = new FakeTerminalProcess()
+		const said: string[] = []
+
+		const callbacks = createCallbacks()
+		callbacks.ask = async () => {
+			throw new Error("Current ask promise was ignored")
+		}
+		callbacks.say = async (_type, text) => {
+			if (text) {
+				said.push(String(text))
+			}
+			return undefined
+		}
+
+		const orchestrationPromise = orchestrateCommandExecution(process.asResultPromise(), createTerminalManager(), callbacks, {
+			command: "echo test",
+		})
+
+		process.emit("line", "line one")
+		await new Promise((resolve) => setTimeout(resolve, CHUNK_DEBOUNCE_MS + 40))
+		process.complete({ exitCode: 0, signal: null })
+
+		const result = await orchestrationPromise
+		assert.equal(result.completed, true)
+		assert.match(String(result.result), /line one/, "the command result keeps the terminal output")
+		assert.equal(
+			said.some((text) => text.includes("line one")),
+			true,
+			"the output is preserved as a plain say when the ask is dead",
+		)
+	})
+
 	it("does not attempt to resolve the same pending ask twice across lifecycle events", async () => {
 		const process = new FakeTerminalProcess()
 		let askCalls = 0

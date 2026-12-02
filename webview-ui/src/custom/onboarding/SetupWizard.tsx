@@ -10,7 +10,7 @@ import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import { updateSetting } from "@/components/settings/utils/settingsHandlers"
 import { useApiConfigurationHandlers } from "@/components/settings/utils/useApiConfigurationHandlers"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { getProviderPreset, PROVIDER_PRESETS, UI_BRAND } from "@/custom/brand"
+import { DEFAULT_KEY_ROTATION_PROVIDERS, getProviderPreset, UI_BRAND } from "@/custom/brand"
 import { VdevHeroCard } from "@/custom/brand/VdevHeroCard"
 import { summarizeTrial } from "@/custom/cloud/trial"
 import { useCloud } from "@/custom/cloud/useCloud"
@@ -256,7 +256,7 @@ export const SetupWizard = () => {
 							<div className="vd-onb-card-head">
 								<span className="vd-onb-pill vd-onb-pill--indigo">Unlimited AI Key Rotation</span>
 								<span className="vd-onb-pill vd-onb-pill--green">
-									{readyCount}/{PROVIDER_PRESETS.length} ready
+									{readyCount}/{Math.max(DEFAULT_KEY_ROTATION_PROVIDERS.length, readyCount)} ready
 								</span>
 							</div>
 							<p>

@@ -4,6 +4,8 @@
  */
 
 import type { ApiHandler, ApiHandlerModel } from "@core/api"
+import { AskSageHandler } from "@core/api/providers/asksage"
+import { DifyHandler } from "@core/api/providers/dify"
 import { OpenAiHandler } from "@core/api/providers/openai"
 import type { ApiStream } from "@core/api/transform/stream"
 import { StateManager } from "@core/storage/StateManager"
@@ -156,6 +158,43 @@ export class FailoverHandler implements ApiHandler {
 		})[0]
 	}
 
+	/** Native handlers for providers that are not OpenAI-compatible gateways. */
+	private createHandler(slot: Slot, info: typeof omnirouteModelInfo): ApiHandler {
+		if (slot.provider === "dify") {
+			return new DifyHandler({ difyApiKey: slot.apiKey, difyBaseUrl: slot.baseUrl })
+		}
+		if (slot.provider === "asksage") {
+			return new AskSageHandler({
+				asksageApiKey: slot.apiKey,
+				asksageApiUrl: slot.baseUrl,
+				apiModelId: slot.model,
+			})
+		}
+		const profile = getProvider(slot.provider)
+		return new OpenAiHandler({
+			openAiApiKey: slot.apiKey,
+			openAiBaseUrl: slot.baseUrl,
+			openAiModelId: slot.model,
+			openAiModelInfo: info,
+			// The user controls how many attempts happen before rotating.
+			retryMaxRetries: this.retryCount(),
+			// Provider-declared headers (attribution etc.) — data-driven, no branching.
+			openAiHeaders: {
+				...(profile?.extraHeaders ?? {}),
+				...(profile?.apiKeyHeader ? { [profile.apiKeyHeader]: slot.apiKey } : {}),
+			},
+			// Bound thinking time: Gemini 3.x/4.x default to heavy reasoning and
+			// can stream nothing visible for minutes without this.
+			reasoningEffort: /gemini-2\.5/.test(slot.model)
+				? "none"
+				: /gemini-3|gemini-4/.test(slot.model)
+					? "minimal"
+					: /gpt-oss/.test(slot.model)
+						? "low"
+						: undefined,
+		})
+	}
+
 	async *createMessage(
 		systemPrompt: string,
 		messages: ClineStorageMessage[],
@@ -204,8 +243,9 @@ export class FailoverHandler implements ApiHandler {
 			const othersRemain = index < candidates.length - 1
 			if (Date.now() > deadline) break
 			// Self-heal retired model ids: ask the provider what it serves today.
-			// Custom endpoints have no reliable catalogue — trust the stored model.
-			if (slot.provider !== "ollama" && slot.provider !== "custom") {
+			// Custom endpoints, LiteLLM proxies, Dify and AskSage have no reliable
+			// OpenAI model catalogue — trust the stored/configured model.
+			if (!["ollama", "custom", "litellm", "dify", "asksage"].includes(slot.provider)) {
 				try {
 					const live = await resolveModelId(slot.provider, slot.apiKey, slot.model)
 					if (live && live !== slot.model) {
@@ -278,25 +318,7 @@ export class FailoverHandler implements ApiHandler {
 				}
 			}
 
-			const handler: ApiHandler = new OpenAiHandler({
-				openAiApiKey: slot.apiKey,
-				openAiBaseUrl: slot.baseUrl,
-				openAiModelId: slot.model,
-				openAiModelInfo: info,
-				// The user controls how many attempts happen before rotating.
-				retryMaxRetries: this.retryCount(),
-				// Provider-declared headers (attribution etc.) — data-driven, no branching.
-				openAiHeaders: getProvider(slot.provider)?.extraHeaders,
-				// Bound thinking time: Gemini 3.x/4.x default to heavy reasoning and
-				// can stream nothing visible for minutes without this.
-				reasoningEffort: /gemini-2\.5/.test(slot.model)
-					? "none"
-					: /gemini-3|gemini-4/.test(slot.model)
-						? "minimal"
-						: /gpt-oss/.test(slot.model)
-							? "low"
-							: undefined,
-			})
+			const handler: ApiHandler = this.createHandler(slot, info)
 			this.current = handler
 			this.currentSlot = slot
 			let started = false
@@ -380,18 +402,7 @@ export class FailoverHandler implements ApiHandler {
 								`${slot.provider} · learned ${learned} TPM cap · retrying with ${estInputTokens} tokens`,
 							)
 							try {
-								const retryHandler = new OpenAiHandler({
-									openAiApiKey: slot.apiKey,
-									openAiBaseUrl: slot.baseUrl,
-									openAiModelId: slot.model,
-									openAiModelInfo: info,
-									retryMaxRetries: this.retryCount(),
-									reasoningEffort: /gemini/.test(slot.model)
-										? "minimal"
-										: /gpt-oss/.test(slot.model)
-											? "low"
-											: undefined,
-								})
+								const retryHandler = this.createHandler(slot, info)
 								this.current = retryHandler
 								let retried = false
 								for await (const chunk of retryHandler.createMessage(prompt, messages, tools as never)) {

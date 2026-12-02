@@ -444,7 +444,6 @@ body.vscode-dark .vd-onb-keyboard .vd-rot-row--ready {
 	flex: none;
 }
 
-.vd-onb-keyboard .vd-rot-free,
 .vd-onb-keyboard .vd-rot-ready {
 	padding: 1px 6px;
 	border-radius: 999px;
@@ -453,22 +452,10 @@ body.vscode-dark .vd-onb-keyboard .vd-rot-row--ready {
 	letter-spacing: 0.04em;
 }
 
-.vd-onb-keyboard .vd-rot-free {
-	color: #4f46e5;
-	background: rgba(79, 70, 229, 0.1);
-	border: 1px solid rgba(79, 70, 229, 0.28);
-}
-
 .vd-onb-keyboard .vd-rot-ready {
 	color: #047857;
 	background: rgba(16, 185, 129, 0.12);
 	border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-body.vscode-dark .vd-onb-keyboard .vd-rot-free {
-	color: #a5b4fc;
-	background: rgba(99, 102, 241, 0.16);
-	border-color: rgba(99, 102, 241, 0.35);
 }
 
 body.vscode-dark .vd-onb-keyboard .vd-rot-ready {

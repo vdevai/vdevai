@@ -6,7 +6,7 @@
 import { VSCodeButton, VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import { ChevronDownIcon, GripVerticalIcon, PlusIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { getProviderPreset, PROVIDER_PRESETS } from "@/custom/brand"
+import { DEFAULT_KEY_ROTATION_PROVIDERS, getProviderPreset, PROVIDER_PRESETS } from "@/custom/brand"
 import { useOmniRoute } from "@/custom/omniroute/useOmniRoute"
 
 type Slot = {
@@ -49,11 +49,13 @@ export const KeyRotationBoard = ({
 	const [dragging, setDragging] = useState<string | null>(null)
 	const [overUid, setOverUid] = useState<string | null>(null)
 
-	// Seed the board with every preset, in the default rotation order, so the plan
-	// is visible before any key exists.
+	// Seed the board with the five default providers so the plan is visible
+	// before any key exists. The full provider list stays available in the
+	// dropdown and via "Add another key"; saved keys for other providers are
+	// appended below during hydration so existing rotations never disappear.
 	useEffect(() => {
 		setSlots((current) =>
-			current.length > 0 ? current : PROVIDER_PRESETS.map((p) => ({ uid: uid(), provider: p.id, value: "" })),
+			current.length > 0 ? current : DEFAULT_KEY_ROTATION_PROVIDERS.map((p) => ({ uid: uid(), provider: p.id, value: "" })),
 		)
 	}, [])
 
@@ -73,6 +75,15 @@ export const KeyRotationBoard = ({
 				claimed.add(match.id)
 				return { ...slot, savedId: match.id }
 			})
+
+			// Saved keys for providers outside the five default rows must remain
+			// visible (and removable/reorderable); append one row per orphan key.
+			const attached = new Set(next.map((slot) => slot.savedId).filter(Boolean) as string[])
+			for (const key of pool) {
+				if (attached.has(key.id)) continue
+				next.push({ uid: uid(), provider: key.provider, value: "", savedId: key.id })
+				attached.add(key.id)
+			}
 
 			if (!orderApplied.current && keys.length > 0) {
 				const rank = new Map(pool.map((k, index) => [k.id, index]))
@@ -128,7 +139,12 @@ export const KeyRotationBoard = ({
 		if (slot.savedId) onChange?.()
 	}
 
-	const addSlot = () => setSlots((current) => [...current, { uid: uid(), provider: PROVIDER_PRESETS[0].id, value: "" }])
+	const addSlot = () =>
+		setSlots((current) => {
+			const used = new Set(current.map((slot) => slot.provider))
+			const nextProvider = PROVIDER_PRESETS.find((preset) => !used.has(preset.id)) ?? PROVIDER_PRESETS[0]
+			return [...current, { uid: uid(), provider: nextProvider.id, value: "" }]
+		})
 
 	const move = (fromUid: string, toUid: string) => {
 		if (fromUid === toUid) return
@@ -207,7 +223,6 @@ export const KeyRotationBoard = ({
 											</option>
 										))}
 									</select>
-									{preset?.freeTier && <span className="vd-rot-free">free tier</span>}
 									{ready && <span className="vd-rot-ready">ready</span>}
 								</div>
 
@@ -225,6 +240,10 @@ export const KeyRotationBoard = ({
 													placeholder="Base URL (http://localhost:1234/v1)"
 													value={slot.baseUrl ?? ""}
 												/>
+											</div>
+										)}
+										{preset?.requiresModel && (
+											<div className="vd-rot-input">
 												<input
 													className="vd-rot-url"
 													onChange={(e) => patch(slot.uid, { model: e.target.value })}

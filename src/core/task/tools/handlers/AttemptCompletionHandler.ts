@@ -148,7 +148,7 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 		// guard set would disable every edit/command in that follow-up.
 		const firstTaskText = config.messageState.getClineMessages().find((message) => message.say === "task")?.text
 		const isPiInitTask = isProjectIntelligenceInitTask(firstTaskText)
-		finishProjectIntelligenceIndexing(config.taskState, firstTaskText)
+		finishProjectIntelligenceIndexing(config.taskState)
 
 		if (piInitFiles) {
 			if (isPiInitTask) {

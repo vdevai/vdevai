@@ -5,7 +5,6 @@
 
 import { CLINE_MCP_TOOL_IDENTIFIER } from "@shared/mcp"
 import { ClineDefaultTool } from "@shared/tools"
-import { isProjectIntelligenceInitTask } from "./updates"
 
 /**
  * Tools that can mutate the workspace, spawn another writable task, or run an
@@ -40,11 +39,6 @@ export function projectIntelligenceToolError(toolName: string): string {
  * chat. Keeping the flag set forever made every later tool call look like it
  * was still indexing, so mutating tools and commands stayed disabled.
  */
-export function finishProjectIntelligenceIndexing(
-	taskState: { projectIntelligenceIndexing: boolean },
-	firstTaskText: string | undefined,
-): void {
-	if (isProjectIntelligenceInitTask(firstTaskText)) {
-		taskState.projectIntelligenceIndexing = false
-	}
+export function finishProjectIntelligenceIndexing(taskState: { projectIntelligenceIndexing: boolean }): void {
+	taskState.projectIntelligenceIndexing = false
 }

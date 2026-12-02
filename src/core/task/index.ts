@@ -86,6 +86,7 @@ import { getSystemPrompt } from "@/core/prompts/system-prompt"
 import {
 	buildProjectIntelligenceContext,
 	flushProjectIntelligenceBeforeCompaction,
+	isProjectIntelligenceInitTask,
 	PI_INIT_INJECTION_BUDGET,
 	PI_INIT_MARKER,
 	refreshProjectIntelligenceOverviewIfStale,
@@ -1192,7 +1193,7 @@ export class Task {
 		// centrally in ToolExecutor (see PI_FORBIDDEN_TOOLS), including shell
 		// commands, so a recursive listing or accidental write cannot blow a
 		// free-tier TPM budget.
-		if (task && (task.includes(PI_INIT_MARKER) || /(^|\s)\/init-pi(?=\s|$)/.test(task))) {
+		if (isProjectIntelligenceInitTask(task)) {
 			this.taskState.projectIntelligenceIndexing = true
 		}
 

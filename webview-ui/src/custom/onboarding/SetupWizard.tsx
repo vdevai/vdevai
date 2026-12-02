@@ -136,8 +136,9 @@ export const SetupWizard = () => {
 								<div>
 									<h3>Automatic multi-key rotation</h3>
 									<p>
-										Chain 40+ providers including Groq, Gemini, OpenRouter, DeepSeek, Bedrock, Vertex, Copilot, Claude Code and ChatGPT
-										etc.). VdevAI auto-hops to the next key the instant one hits a rate limit.
+										Chain 40+ providers including Groq, Gemini, OpenRouter, DeepSeek, Bedrock, Vertex,
+										Copilot, Claude Code and ChatGPT etc.). VdevAI auto-hops to the next key the instant one
+										hits a rate limit.
 									</p>
 								</div>
 							</div>
@@ -186,6 +187,71 @@ export const SetupWizard = () => {
 							<span className="vd-onb-step-count">Step 1 of 3</span>
 						</div>
 
+						{/* Free credits hint — surfaced first so users know hosted credits exist before adding keys */}
+						<div className="vd-onb-card vd-onb-cloud" data-testid="onboarding-free-credits">
+							{!cloud.state.signedIn ? (
+								<>
+									<div className="vd-onb-feature">
+										<span className="vd-onb-feature-icon vd-onb-feature-icon--green">
+											<CheckCircle2Icon className="size-3.5" />
+										</span>
+										<div>
+											<h3>No API keys yet? Get 10 free credits</h3>
+											<p>
+												Sign in with a GitHub account that is at least 30 days old to unlock{" "}
+												<strong>10 one-time VdevAI Credits</strong> (AI-AUTO) — no card needed. Or skip
+												and keep using your own keys.
+											</p>
+										</div>
+									</div>
+									{cloud.state.error && <p className="vd-onb-caption text-red-400">{cloud.state.error}</p>}
+									<div className="vd-onb-actions">
+										<button
+											className="vd-onb-primary"
+											disabled={cloud.busy}
+											onClick={() => void cloud.startLogin()}
+											type="button">
+											{cloud.busy ? "Waiting for GitHub…" : "Sign in with GitHub · get 10 credits"}
+										</button>
+										{cloud.state.login && (
+											<span className="vd-onb-caption">
+												Code: <strong className="font-mono">{cloud.state.login.userCode}</strong>
+											</span>
+										)}
+									</div>
+								</>
+							) : (cloud.state.usage?.trialRemainingCredits ?? 0) > 0 ? (
+								<div className="vd-onb-actions">
+									<span className="vd-onb-pill vd-onb-pill--green">
+										{cloud.state.usage?.trialRemainingCredits} / {cloud.state.usage?.trialGrantedCredits}{" "}
+										Credits · AUTO only
+									</span>
+									{!cloud.state.usage?.trialClaimed && (
+										<button
+											className="vd-onb-primary"
+											disabled={cloud.busy}
+											onClick={() => void cloud.claimTrial()}
+											type="button">
+											Claim 10 free credits
+										</button>
+									)}
+									{cloud.state.usage && cloud.state.usage.trialDailyRemainingUsd <= 0 && (
+										<span className="vd-onb-caption">
+											Today's shared free pool is full — credits unlock at 00:00 UTC.
+										</span>
+									)}
+								</div>
+							) : (
+								<div className="vd-onb-actions">
+									<span className="vd-onb-caption">
+										Free credits used up. Upgrade for 1,000 monthly credits + DEEP, or keep using your own
+										keys.
+									</span>
+									<VSCodeButtonLink href={`${UI_BRAND.cloudAppUrl}/plans`}>See Pro</VSCodeButtonLink>
+								</div>
+							)}
+						</div>
+
 						<div className="vd-onb-card vd-onb-card--highlight">
 							<div className="vd-onb-card-head">
 								<span className="vd-onb-pill vd-onb-pill--indigo">Unlimited AI Key Rotation</span>
@@ -194,7 +260,7 @@ export const SetupWizard = () => {
 								</span>
 							</div>
 							<p>
-								<strong>You control the failover order.</strong> Add two or more free keys — VdevAI hops to the
+								<strong>You control the failover order.</strong> Add all your AI API keys — VdevAI hops to the
 								next key automatically on rate limits.
 							</p>
 						</div>
@@ -213,8 +279,8 @@ export const SetupWizard = () => {
 										<h3>Try hosted AI-AUTO free — 10 VdevAI Credits</h3>
 										<p>
 											Sign in with a GitHub account that is at least 30 days old to unlock{" "}
-											<strong>10 one-time VdevAI Credits</strong> (AI-AUTO). Or skip and keep
-											using your own keys.
+											<strong>10 one-time VdevAI Credits</strong> (AI-AUTO). Or skip and keep using your own
+											keys.
 										</p>
 									</div>
 								</div>
@@ -318,8 +384,8 @@ export const SetupWizard = () => {
 										<div>
 											<h3>No API keys yet? Get 10 free credits</h3>
 											<p>
-												Sign in with GitHub and VdevAI Cloud runs AI-AUTO for you — no keys, no card, 64k
-												context. The 10 credits are one-time; add your own keys later whenever you like.
+												Sign in with GitHub and VdevAI Cloud runs AI-AUTO for you — no keys, no card. The
+												10 credits are one-time; add your own keys later whenever you like.
 											</p>
 										</div>
 									</div>

@@ -28,7 +28,7 @@ export function resolveProjectIntelligenceBudget(providerId?: string, useCompact
  * One short instruction, inside the cached prefix, so updates cost nothing on
  * every turn and nothing at all when Project Intelligence is disabled.
  */
-export const PI_MAINTENANCE_INSTRUCTION = `<!-- Project Intelligence: when you finish this task, append exactly one <pi_update> block to your attempt_completion result. Groups: milestones, decisions, patterns, next. Max 3 one-line bullets per group, facts only, no code. -->`
+export const PI_MAINTENANCE_INSTRUCTION = `<!-- Project Intelligence: when you finish this task, append exactly one <pi_update> block to your attempt_completion result only when you have durable facts. Groups: milestones (real completed outcomes), decisions (durable choices made), patterns (reusable conventions only), next. Max 3 one-line bullets per group, facts only, no code, no build/install/commit steps. -->`
 
 /** Removes the leading `# Heading` from a section file. */
 export function stripLeadingHeading(markdown: string): string {

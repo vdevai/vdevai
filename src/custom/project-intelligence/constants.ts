@@ -45,6 +45,36 @@ export const PI_BULLET_MAX_CHARS = 160
 export const PI_MAX_BULLETS_PER_GROUP = 3
 
 /**
+ * Task-level decisions are useful, but they are not architecture. Keep them in
+ * a separate capped section at the bottom of `patterns.md` so they cannot push
+ * reusable conventions out of the way.
+ */
+export const PI_RECENT_DECISIONS_SECTION = "Recent Decisions"
+export const PI_RECENT_DECISIONS_MAX_BULLETS = 5
+
+/** The only section pattern updates may be merged into. */
+export const PI_PATTERNS_SECTION = "Conventions"
+
+/** Manifest/lockfiles whose mtime invalidates the deterministic overview. */
+export const PI_MANIFEST_FILES = [
+	"package.json",
+	"package-lock.json",
+	"pnpm-lock.yaml",
+	"yarn.lock",
+	"bun.lockb",
+	"pyproject.toml",
+	"setup.py",
+	"Cargo.toml",
+	"go.mod",
+	"pom.xml",
+	"build.gradle",
+	"build.gradle.kts",
+	"composer.json",
+	"Gemfile",
+	"mix.exs",
+] as const
+
+/**
  * Smaller cap when the snapshot is injected into the indexing task itself: the
  * task already reads the repository, and pooled free keys have very tight TPM
  * budgets (Groq: 8k).

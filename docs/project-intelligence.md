@@ -23,8 +23,8 @@ Project Intelligence moves those facts into a tiny, committed snapshot and injec
 | File | Contents | Hard cap |
 |---|---|---|
 | `.project-ai/overview.md` | Stack, framework versions, folder map, build/lint/test commands, entry points | 2,000 chars |
-| `.project-ai/patterns.md` | Architecture, state/API/database conventions, error handling, gotchas | 2,500 chars |
-| `.project-ai/progress.md` | Active work, recently completed milestones, next steps | 1,500 chars, max 20 bullets |
+| `.project-ai/patterns.md` | Architecture, state/API/database conventions, error handling, gotchas, plus a capped `## Recent Decisions` section | 2,500 chars |
+| `.project-ai/progress.md` | Explicit milestones and next steps from `<pi_update>` blocks, or from the summary before compaction | 1,500 chars, max 20 bullets |
 
 The injected block is capped at **6,000 characters (~1.5k tokens)** in total. When a pooled free key with a tight per-minute cap is in use (for example Groq's free tier), the budget drops to **2,000 characters** automatically, and the indexing task itself receives a **1,200-character** snapshot so it fits alongside its own instructions.
 
@@ -43,7 +43,7 @@ You have three entry points:
 Initialization is cheap by design:
 
 - First, a deterministic **local skeleton** is written from `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, the top-level folder list, detected commands and entry points. This costs **zero tokens** and gives you a usable snapshot immediately.
-- Then a single **read-only indexing task** inspects the tree, manifests, README and a few entry points and returns all three files in one structured response. The extension caps and writes them atomically — no file-approval prompts, no half-written folder. Shell commands are refused during this task (so a recursive listing cannot blow a free-tier token budget); the model is steered to `list_files` and `read_file`.
+- Then a single **read-only indexing task** inspects the tree, manifests, README and a few entry points and returns all three files in one structured response. The extension caps and writes them atomically — no file-approval prompts, no half-written folder. Shell commands and every file-mutating/side-effecting tool are refused during this task (so a recursive listing or accidental write cannot blow a free-tier token budget); the model is steered to `list_files` and `read_file`.
 
 
 ---
@@ -57,6 +57,12 @@ Initialization is cheap by design:
 
 The block also carries a one-line maintenance note, so the model knows to report what it learned when it finishes.
 
+### Deterministic overview refresh
+
+At the start of a new task, the extension checks the mtimes of supported manifests and lockfiles (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, and their package-manager lockfiles). If any is newer than `.project-ai/overview.md`, it rebuilds the zero-token manifest/layout/commands/entry-point sections locally and updates `overview.md` without an LLM call.
+
+The refresh only happens when `.project-ai/` already exists. It preserves custom sections and user-added notes, never recreates a deleted folder, and never touches `patterns.md` or `progress.md`.
+
 ---
 
 ## How updates work (no extra AI turns)
@@ -65,11 +71,11 @@ VdevAI never starts a standalone "update the memory" request. Updates are merged
 
 | Boundary | What is merged |
 |---|---|
-| Task completion | Optional `<pi_update>` block in the `attempt_completion` result: `milestones`, `decisions`, `patterns`, `next`. Stripped from the result before it is shown. |
-| Task completion (fallback) | `task_progress` checklist, touched files, task title — used when the model did not emit the block. |
+| Task completion | Only an explicit `<pi_update>` block in the `attempt_completion` result: `milestones`, `decisions`, `patterns`, `next`. Stripped from the result before it is shown. |
+| Task completion without a block | Nothing. Task titles, checklists, touched files and build/commit steps are never synthesized into progress. |
 | Before context compaction (summarize, `/compact`, or automatic truncation) | Milestones and next steps parsed from the summary that was already produced. |
 
-Decision and pattern updates go to `patterns.md`; milestones and next steps go to `progress.md` with an ISO date. Duplicates are ignored, and caps are enforced on every write.
+Reusable pattern updates are merged into `## Conventions`; task-level decisions go into a capped `## Recent Decisions` section (max 5 bullets) at the bottom of `patterns.md`, so they cannot displace architecture or conventions. Milestones and next steps go to `progress.md` with an ISO date. Duplicates are ignored, and caps are enforced on every write.
 
 ---
 
@@ -98,7 +104,7 @@ No. The folder is read locally when a task starts, and updates are merged locall
 No. The block is capped at 6,000 characters (2,000 on tight free-tier caps) and only on the first turn and after compaction.
 
 **What if the model produces a malformed update block?**
-The parser tolerates partial and malformed output, and falls back to the task checklist and touched files. A bad block can never block task completion.
+The parser tolerates partial and malformed output and ignores an empty block. A bad block can never block task completion, and it is never replaced by an invented task-title/checklist summary.
 
 **Does it work with a free BYOK key?**
 Yes. Behaviour is identical; only the injected budget shrinks so it fits tight per-minute caps.

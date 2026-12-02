@@ -2,6 +2,7 @@ import type { ToolUse } from "@core/assistant-message"
 import { formatResponse } from "@core/prompts/responses"
 import { processFilesIntoText } from "@integrations/misc/extract-text"
 import { showSystemNotification } from "@integrations/notifications"
+import { projectIntelligenceToolError } from "@/custom/project-intelligence/toolGuard"
 import { ClineDefaultTool } from "@/shared/tools"
 import type { ToolResponse } from "../../index"
 import type { IPartialBlockHandler, IToolHandler } from "../ToolExecutorCoordinator"
@@ -25,6 +26,10 @@ export class NewTaskHandler implements IToolHandler, IPartialBlockHandler {
 	}
 
 	async execute(config: TaskConfig, block: ToolUse): Promise<ToolResponse> {
+		if (config.taskState.projectIntelligenceIndexing) {
+			return formatResponse.toolError(projectIntelligenceToolError(block.name))
+		}
+
 		const context: string | undefined = block.params.context
 
 		// Validate required parameters

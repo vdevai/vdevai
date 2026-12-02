@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises"
 import { resolve as resolvePath } from "node:path"
 import type { ToolUse } from "@core/assistant-message"
+import { formatResponse } from "@core/prompts/responses"
 import { resolveWorkspacePath } from "@core/workspace"
 import { processFilesIntoText } from "@integrations/misc/extract-text"
 import type { ClineSayTool } from "@shared/ExtensionMessage"
 import { fileExistsAtPath } from "@utils/fs"
 import { getReadablePath, isLocatedInWorkspace } from "@utils/path"
 import { applyPatch } from "diff"
+import { projectIntelligenceToolError } from "@/custom/project-intelligence/toolGuard"
 import { telemetryService } from "@/services/telemetry"
 import { BASH_WRAPPERS, DiffError, PATCH_MARKERS, type Patch, PatchActionType, type PatchChunk } from "@/shared/Patch"
 import { preserveEscaping } from "@/shared/string"
@@ -208,6 +210,10 @@ export class ApplyPatchHandler implements IFullyManagedTool {
 	}
 
 	async execute(config: TaskConfig, block: ToolUse): Promise<ToolResponse> {
+		if (config.taskState.projectIntelligenceIndexing) {
+			return formatResponse.toolError(projectIntelligenceToolError(block.name))
+		}
+
 		const provider = config.services.diffViewProvider
 		const rawInput = block.params.input
 

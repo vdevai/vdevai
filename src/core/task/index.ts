@@ -88,6 +88,7 @@ import {
 	flushProjectIntelligenceBeforeCompaction,
 	PI_INIT_INJECTION_BUDGET,
 	PI_INIT_MARKER,
+	refreshProjectIntelligenceOverviewIfStale,
 } from "@/custom/project-intelligence"
 import { SavingsTracker } from "@/custom/savings/SavingsTracker"
 import { HostProvider } from "@/hosts/host-provider"
@@ -1160,6 +1161,15 @@ export class Task {
 			Logger.error("Failed to initialize ClineIgnoreController:", error)
 			// Optionally, inform the user or handle the error appropriately
 		}
+		// Project Intelligence: refresh only the deterministic overview sections
+		// when a manifest changed. This is local-only and never starts an LLM call.
+		try {
+			const piEnabled = this.stateManager.getGlobalSettingsKey("projectIntelligenceEnabled") ?? true
+			await refreshProjectIntelligenceOverviewIfStale(this.cwd, { enabled: piEnabled })
+		} catch (error) {
+			Logger.warn("[ProjectIntelligence] Overview refresh skipped (non-fatal):", error)
+		}
+
 		// conversationHistory (for API) and clineMessages (for webview) need to be in sync
 		// if the extension process were killed, then on restart the clineMessages might not be empty, so we need to set it to [] when we create a new VdevAI client (otherwise webview would show stale messages from previous session)
 		this.messageStateHandler.setClineMessages([])
@@ -1169,8 +1179,10 @@ export class Task {
 
 		await this.say("task", task, images, files)
 
-		// Project Intelligence indexing is read-only: block shell commands so a
-		// recursive listing cannot blow a free-tier TPM budget (see ExecuteCommandToolHandler).
+		// Project Intelligence indexing is read-only: mutating tools are blocked
+		// centrally in ToolExecutor (see PI_FORBIDDEN_TOOLS), including shell
+		// commands, so a recursive listing or accidental write cannot blow a
+		// free-tier TPM budget.
 		if (task && (task.includes(PI_INIT_MARKER) || /(^|\s)\/init-pi(?=\s|$)/.test(task))) {
 			this.taskState.projectIntelligenceIndexing = true
 		}

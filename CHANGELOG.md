@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Project Intelligence now keeps `.project-ai/` high-signal: reusable patterns go under `## Conventions`, task decisions are isolated in a capped `## Recent Decisions` section (max 5), and `progress.md` only records explicit `<pi_update>` milestones plus compaction-summary milestones instead of task titles, checklists or build/commit steps. `/init-pi` now blocks every file-mutating or side-effecting tool, and `overview.md` is refreshed deterministically from manifests/lockfiles when they change, without an LLM call.
 - Replaced user-facing Cline documentation, wiki, social and marketplace links with VdevAI pages, GitHub issues and
   VdevAI marketplace/Open VSX identifiers.
 - VSIX packaging now includes `CHANGELOG.md` and excludes local runtime state and repository memory from the artifact.

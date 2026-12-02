@@ -12,7 +12,10 @@ import {
 	PI_FILE_BUDGETS,
 	PI_FILE_NAMES,
 	PI_FILE_ORDER,
+	PI_PATTERNS_SECTION,
 	PI_PROGRESS_MAX_BULLETS,
+	PI_RECENT_DECISIONS_MAX_BULLETS,
+	PI_RECENT_DECISIONS_SECTION,
 	type PiFileName,
 } from "./constants"
 
@@ -213,6 +216,124 @@ export function mergeBullets(markdown: string, newBullets: string[], options: Me
 	return truncateMarkdown(capBulletLines(merged, maxBullets).join("\n"), maxChars)
 }
 
+interface MarkdownSection {
+	headingIndex: number
+	bodyStart: number
+	end: number
+	title: string
+}
+
+const LEVEL_TWO_HEADING_RE = /^##\s+(.+?)\s*$/
+const SECTION_BOUNDARY_RE = /^#{1,2}\s+/
+
+/** Finds a level-2 section and its body boundaries. */
+function findMarkdownSection(lines: string[], title: string): MarkdownSection | undefined {
+	const needle = title.trim().toLowerCase()
+	for (let index = 0; index < lines.length; index++) {
+		const match = LEVEL_TWO_HEADING_RE.exec(lines[index].trim())
+		if (!match || match[1].trim().toLowerCase() !== needle) {
+			continue
+		}
+		let end = lines.length
+		for (let cursor = index + 1; cursor < lines.length; cursor++) {
+			if (SECTION_BOUNDARY_RE.test(lines[cursor].trim())) {
+				end = cursor
+				break
+			}
+		}
+		return { headingIndex: index, bodyStart: index + 1, end, title: match[1].trim() }
+	}
+	return undefined
+}
+
+/**
+ * Merges bullets into one named `##` section, creating the section when needed.
+ * New bullets are inserted at the top of the section (newest first) and only
+ * that section is capped, so unrelated architecture content is never displaced.
+ */
+export function mergeSectionBullets(
+	markdown: string,
+	sectionTitle: string,
+	newBullets: string[],
+	options: MergeBulletsOptions = {},
+): string {
+	const { maxBullets = PI_RECENT_DECISIONS_MAX_BULLETS } = options
+	const normalized = markdown.replace(/\r\n/g, "\n").trim()
+	const lines = normalized ? normalized.split("\n") : ["# Patterns"]
+	const existingKeys = new Set<string>()
+	for (const line of lines) {
+		const match = BULLET_LINE_RE.exec(line)
+		if (match?.[1]) {
+			existingKeys.add(normalizeBulletKey(match[1]))
+		}
+	}
+
+	const additions: string[] = []
+	for (const bullet of newBullets) {
+		const cleaned = cleanBullet(bullet)
+		const key = normalizeBulletKey(cleaned)
+		if (!key || existingKeys.has(key) || additions.some((existing) => normalizeBulletKey(existing) === key)) {
+			continue
+		}
+		additions.push(cleaned)
+	}
+	if (!additions.length) {
+		return normalized
+	}
+
+	const section = findMarkdownSection(lines, sectionTitle)
+	if (!section) {
+		const next = normalizeBlankLines([
+			...lines,
+			"",
+			`## ${sectionTitle}`,
+			"",
+			...additions.slice(0, maxBullets).map((bullet) => `- ${bullet}`),
+		])
+		return next.join("\n")
+	}
+
+	// Keep any prose immediately after the heading, then prepend the new
+	// bullets. `normalizeBlankLines` restores the blank line before headings.
+	let insertAt = section.bodyStart
+	while (insertAt < section.end && lines[insertAt].trim() === "") {
+		insertAt += 1
+	}
+	const body = normalizeBlankLines([
+		...lines.slice(section.bodyStart, insertAt),
+		...additions.map((bullet) => `- ${bullet}`),
+		...lines.slice(insertAt, section.end),
+	])
+	const cappedBody = capBulletLines(body, maxBullets)
+	const next = normalizeBlankLines([...lines.slice(0, section.bodyStart), ...cappedBody, ...lines.slice(section.end)])
+	return next.join("\n")
+}
+
+/**
+ * Truncates the file while keeping a trailing section (Recent Decisions) intact.
+ * Without this, the final budget pass would cut the newest decisions because
+ * they live at the bottom of `patterns.md`.
+ */
+export function truncatePreservingSection(markdown: string, sectionTitle: string, maxChars: number): string {
+	const normalized = markdown.replace(/\r\n/g, "\n").trim()
+	if (normalized.length <= maxChars) {
+		return normalized
+	}
+	const lines = normalized.split("\n")
+	const section = findMarkdownSection(lines, sectionTitle)
+	if (!section) {
+		return truncateMarkdown(normalized, maxChars)
+	}
+	const tail = lines.slice(section.headingIndex).join("\n").trim()
+	if (tail.length >= maxChars) {
+		return truncateMarkdown(tail, maxChars)
+	}
+	const head = lines.slice(0, section.headingIndex).join("\n").trim()
+	const headBudget = Math.max(40, maxChars - tail.length - 2)
+	const truncatedHead = truncateMarkdown(head, headBudget).trimEnd()
+	return `${truncatedHead}\n\n${tail}`.trim()
+}
+
 /** Enforces the rolling caps on `progress.md` (newest entries are kept). */
 export function enforceRollingProgress(
 	progress: string,
@@ -361,7 +482,7 @@ export async function writeProjectIntelligenceFiles(
  */
 export async function mergeIntoProjectIntelligence(
 	cwd: string,
-	update: { progress?: string[]; patterns?: string[] },
+	update: { progress?: string[]; patterns?: string[]; decisions?: string[] },
 	options: { now?: number } = {},
 ): Promise<PiFileInfo[]> {
 	const now = options.now ?? Date.now()
@@ -386,16 +507,29 @@ export async function mergeIntoProjectIntelligence(
 		}
 	}
 
-	if (update.patterns?.length) {
+	if (update.patterns?.length || update.decisions?.length) {
 		const existing = await readTextIfExists(getProjectIntelligenceFilePath(cwd, "patterns"))
-		const base = existing.trim() ? existing : "# Patterns\n\n## Conventions"
-		const merged = mergeBullets(base, update.patterns, {
-			dated: false,
-			maxBullets: 40,
-			maxChars: PI_FILE_BUDGETS.patterns,
-		})
+		let merged = existing.trim() ? existing : "# Patterns"
+
+		// Reusable conventions belong in the existing Conventions section.
+		if (update.patterns?.length) {
+			merged = mergeSectionBullets(merged, PI_PATTERNS_SECTION, update.patterns, {
+				maxBullets: 30,
+				maxChars: PI_FILE_BUDGETS.patterns,
+			})
+		}
+
+		// Task-level choices are isolated in their own capped section at the
+		// bottom, so they never displace architecture or conventions.
+		if (update.decisions?.length) {
+			merged = mergeSectionBullets(merged, PI_RECENT_DECISIONS_SECTION, update.decisions, {
+				maxBullets: PI_RECENT_DECISIONS_MAX_BULLETS,
+				maxChars: PI_FILE_BUDGETS.patterns,
+			})
+		}
+
 		if (merged.trim()) {
-			files.patterns = merged
+			files.patterns = truncatePreservingSection(merged, PI_RECENT_DECISIONS_SECTION, PI_FILE_BUDGETS.patterns)
 		}
 	}
 

@@ -6,6 +6,7 @@ import {
 	ClineSubagentUsageInfo,
 	SubagentStatusItem,
 } from "@shared/ExtensionMessage"
+import { projectIntelligenceToolError } from "@/custom/project-intelligence/toolGuard"
 import { telemetryService } from "@/services/telemetry"
 import { ClineDefaultTool } from "@/shared/tools"
 import type { ToolResponse } from "../../index"
@@ -84,6 +85,10 @@ export class UseSubagentsToolHandler implements IFullyManagedTool {
 	}
 
 	async execute(config: TaskConfig, block: ToolUse): Promise<ToolResponse> {
+		if (config.taskState.projectIntelligenceIndexing) {
+			return formatResponse.toolError(projectIntelligenceToolError(block.name))
+		}
+
 		const subagentsEnabled = config.services.stateManager.getGlobalSettingsKey("subagentsEnabled")
 		if (!subagentsEnabled) {
 			return formatResponse.toolError("Subagents are disabled. Enable them in Settings > Features to use this tool.")

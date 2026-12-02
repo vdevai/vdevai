@@ -1,6 +1,8 @@
 import type { ToolUse } from "@core/assistant-message"
 import { discoverAvailableSkills, getSkillContent } from "@core/context/instructions/user-instructions/skills"
+import { formatResponse } from "@core/prompts/responses"
 import type { SkillMetadata } from "@shared/skills"
+import { projectIntelligenceToolError } from "@/custom/project-intelligence/toolGuard"
 import { telemetryService } from "@/services/telemetry"
 import { ClineDefaultTool } from "@/shared/tools"
 import type { ToolResponse } from "../../index"
@@ -28,6 +30,10 @@ export class UseSkillToolHandler implements IToolHandler, IPartialBlockHandler {
 	}
 
 	async execute(config: TaskConfig, block: ToolUse): Promise<ToolResponse> {
+		if (config.taskState.projectIntelligenceIndexing) {
+			return formatResponse.toolError(projectIntelligenceToolError(block.name))
+		}
+
 		const skillName: string | undefined = block.params.skill_name
 
 		if (!skillName) {

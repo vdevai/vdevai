@@ -288,8 +288,21 @@ export async function orchestrateCommandExecution(
 						await flushBuffer()
 					}
 				}
-			} catch {
-				Logger.error("Error while asking for command output")
+			} catch (error) {
+				Logger.error("Error while asking for command output", error)
+				// The ask can be rejected when the task is cancelled or when a
+				// newer ask supersedes this one (for example a checkpoint row
+				// posted while the command finished). Clear the pending marker
+				// so a later completion/abort cannot release a stale ask, and
+				// preserve the buffered output as a plain say instead of
+				// dropping the terminal result. Never let a dead
+				// command_output prompt leave the turn waiting.
+				clearPendingCommandOutputAsk()
+				try {
+					await say("command_output", chunk)
+				} catch (sayError) {
+					Logger.error("Failed to preserve command output after ask rejection", sayError)
+				}
 			} finally {
 				// Clear the stuck timer
 				if (bufferStuckTimer) {

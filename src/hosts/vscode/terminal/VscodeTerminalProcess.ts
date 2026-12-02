@@ -8,6 +8,7 @@ import {
 	MAX_FULL_OUTPUT_SIZE,
 	MAX_UNRETRIEVED_LINES,
 	NO_OUTPUT_STALL_MS,
+	OUTPUT_SETTLE_COMPLETION_MS,
 	PROCESS_HOT_TIMEOUT_COMPILING,
 	PROCESS_HOT_TIMEOUT_NORMAL,
 	TERMINAL_SNAPSHOT_TIMEOUT_MS,
@@ -88,6 +89,27 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 	private signal: NodeJS.Signals | null = null
 
 	async run(terminal: vscode.Terminal, command: string) {
+		try {
+			await this.runInternal(terminal, command)
+		} catch (error) {
+			// `run()` used to reject without emitting anything when
+			// `executeCommand()` or the stream iterator threw. The process
+			// promise in VscodeTerminalManager only settles on "continue" or
+			// "error", so a thrown error left the task waiting forever on a
+			// command that was already finished (or never started). Always
+			// surface the failure so the orchestrator can release the turn.
+			const normalized = error instanceof Error ? error : new Error(String(error))
+			Logger.error(`[TerminalProcess] Command execution failed for "${command.slice(0, 120)}":`, normalized)
+			this.isHot = false
+			if (this.hotTimer) {
+				clearTimeout(this.hotTimer)
+				this.hotTimer = null
+			}
+			this.emit("error", normalized)
+		}
+	}
+
+	private async runInternal(terminal: vscode.Terminal, command: string) {
 		this.exitCode = undefined
 		this.signal = null
 
@@ -150,7 +172,44 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 						resolveNoOutputTimeout?.()
 					}, NO_OUTPUT_STALL_MS)
 				: undefined
-			const completionSignal = Promise.race([shellEndEventPromise, noOutputTimeoutPromise])
+
+			// Once output has arrived, the no-output timer is cleared. If the
+			// end event is also missing, the stream can stay open forever even
+			// though the shell is already back at the prompt. For ordinary
+			// commands, treat a quiet period after the last chunk as
+			// completion; builds/installs/servers are exempt so a long silent
+			// phase cannot be mistaken for a finished command.
+			const useOutputSettleGrace = shouldUseNoOutputGrace(command)
+			let didOutputSettleTimeout = false
+			let outputSettleTimer: NodeJS.Timeout | undefined
+			let resolveOutputSettle: (() => void) | undefined
+			const outputSettlePromise = useOutputSettleGrace
+				? new Promise<void>((resolve) => {
+						resolveOutputSettle = resolve
+					})
+				: undefined
+			const scheduleOutputSettle = () => {
+				if (!outputSettlePromise) {
+					return
+				}
+				if (outputSettleTimer) {
+					clearTimeout(outputSettleTimer)
+				}
+				outputSettleTimer = setTimeout(() => {
+					didOutputSettleTimeout = true
+					Logger.warn(
+						`[TerminalProcess] Shell integration stopped reporting after output; finishing "${command.slice(0, 120)}" after ${OUTPUT_SETTLE_COMPLETION_MS}ms of silence`,
+					)
+					resolveOutputSettle?.()
+				}, OUTPUT_SETTLE_COMPLETION_MS)
+			}
+
+			const completionSignals: Promise<void>[] = [shellEndEventPromise, noOutputTimeoutPromise]
+			if (outputSettlePromise) {
+				completionSignals.push(outputSettlePromise)
+			}
+			const completionSignal = Promise.race(completionSignals)
+
 			const shellEndEventDisposable = (
 				vscode.window as typeof vscode.window & {
 					onDidEndTerminalShellExecution?: (
@@ -163,8 +222,15 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 				const executionCommandLine = (execution as { commandLine?: { value?: string } }).commandLine?.value
 				const eventCommandLine = (event?.execution as { commandLine?: { value?: string } } | undefined)?.commandLine
 					?.value
-				const sameCommandLine = Boolean(executionCommandLine) && eventCommandLine === executionCommandLine
-				if (!sameTerminal || (!sameExecution && !sameCommandLine)) {
+				// Some VS Code versions / remote transports hand back a
+				// different execution wrapper than the one returned by
+				// executeCommand(). The execution identity is the strongest
+				// signal, but a terminal + command-line match must also be
+				// accepted; requiring all three caused the end event to be
+				// ignored and left finished commands waiting for the 120s
+				// stall watchdog.
+				const sameCommandLine = sameTerminal && Boolean(executionCommandLine) && eventCommandLine === executionCommandLine
+				if (!sameExecution && !sameCommandLine) {
 					return
 				}
 				if (typeof event.exitCode === "number") {
@@ -181,6 +247,13 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 						if (didNoOutputTimeout) {
 							break
 						}
+						if (didOutputSettleTimeout) {
+							// Shell produced output but never sent an end
+							// marker/event. Treat the quiet stream as complete
+							// so the task can read the output instead of waiting
+							// for the orchestrator's stall watchdog.
+							break
+						}
 						didReceiveCompletionMarker = true
 						break
 					}
@@ -192,6 +265,7 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 					if (noOutputTimer) {
 						clearTimeout(noOutputTimer)
 					}
+					scheduleOutputSettle()
 					let data = value
 					// Parse shell integration completion markers when present.
 					// Sequence format: ]633;D;<exitCode>
@@ -341,6 +415,9 @@ export class VscodeTerminalProcess extends EventEmitter<TerminalProcessEvents> i
 				shellEndEventDisposable?.dispose()
 				if (noOutputTimer) {
 					clearTimeout(noOutputTimer)
+				}
+				if (outputSettleTimer) {
+					clearTimeout(outputSettleTimer)
 				}
 				try {
 					const closeResult = streamIterator.return?.()

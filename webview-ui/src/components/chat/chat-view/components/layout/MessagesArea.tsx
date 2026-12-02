@@ -33,6 +33,22 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 	const { clineMessages } = useExtensionState()
 	const lastRawMessage = useMemo(() => clineMessages.at(-1), [clineMessages])
 
+	// The command row is updated with `commandCompleted` by the terminal
+	// orchestrator after the shell returns to the prompt. Until the next API
+	// request starts there is no assistant stream to wait for, so the
+	// "VdevAI is on it" loader must not stay pinned just because the last
+	// visible row is not partial. This was especially visible in plain mode,
+	// where the completed command/output row is hidden.
+	const lastCompletedCommandTs = useMemo(() => {
+		let latest: number | undefined
+		for (const message of clineMessages) {
+			if ((message.ask === "command" || message.say === "command") && message.commandCompleted === true) {
+				latest = latest === undefined ? message.ts : Math.max(latest, message.ts)
+			}
+		}
+		return latest
+	}, [clineMessages])
+
 	const {
 		virtuosoRef,
 		scrollContainerRef,
@@ -87,6 +103,26 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 		// Treat that final completion message as non-waiting to avoid a brief footer flicker.
 		if (lastRawMessage?.type === "say" && lastRawMessage.say === "completion_result") {
 			return false
+		}
+		// A completed terminal command is not an active request. Keep the
+		// loader off until the next API request actually starts; otherwise the
+		// footer says "VdevAI is on it" while the task is merely processing the
+		// command result (or after it has stopped), which reads as a hang.
+		if (lastCompletedCommandTs !== undefined) {
+			const hasActivityAfterCommand = clineMessages.some((message) => {
+				if (message.ts <= lastCompletedCommandTs) {
+					return false
+				}
+				// These rows are passive output from the command that just
+				// finished. They do not mean a new assistant request is active.
+				if (message.type === "say" && (message.say === "command_output" || message.say === "checkpoint_created")) {
+					return false
+				}
+				return true
+			})
+			if (!hasActivityAfterCommand) {
+				return false
+			}
 		}
 		if (lastRawMessage?.type === "say" && lastRawMessage.say === "api_req_started") {
 			try {
@@ -145,7 +181,15 @@ export const MessagesArea: React.FC<MessagesAreaProps> = ({
 			}
 		}
 		return false
-	}, [lastRawMessage, groupedMessages.length, lastVisibleMessage, lastVisibleRow, modifiedMessages])
+	}, [
+		lastRawMessage,
+		groupedMessages.length,
+		lastVisibleMessage,
+		lastVisibleRow,
+		modifiedMessages,
+		clineMessages,
+		lastCompletedCommandTs,
+	])
 
 	// Keep loader in the message flow (not footer). During handoff from waiting -> reasoning stream,
 	// keep the loader mounted until a real reasoning row is visible.

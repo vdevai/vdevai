@@ -596,6 +596,15 @@ export class Task {
 				this.controller.updateBackgroundCommandState(isRunning, this.taskId),
 			updateClineMessage: async (index: number, updates: { commandCompleted?: boolean; text?: string }) => {
 				await this.messageStateHandler.updateClineMessage(index, updates)
+				// `updateClineMessage` updates the in-memory row and persists it,
+				// but the webview only learns about it through a state post. The
+				// command row used to keep saying "Running command" (and the
+				// loader kept saying "VdevAI is on it") until some later state
+				// post happened to fire. Publish immediately so terminal
+				// completion is visible even if the next request is slow.
+				await this.postStateToWebview().catch((error) =>
+					Logger.error(`[Task ${this.taskId}] Failed to post command completion state:`, error),
+				)
 			},
 			getClineMessages: () => this.messageStateHandler.getClineMessages() as Array<{ ask?: string; say?: string }>,
 			addToUserMessageContent: (content: { type: string; text: string }) => {

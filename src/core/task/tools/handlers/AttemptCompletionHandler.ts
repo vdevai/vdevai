@@ -15,6 +15,7 @@ import { ClineDefaultTool } from "@shared/tools"
 import {
 	extractPiInit,
 	extractPiUpdate,
+	finishProjectIntelligenceIndexing,
 	invalidateProjectIntelligenceStatusCache,
 	isProjectIntelligenceInitTask,
 	recordProjectIntelligenceCompletion,
@@ -141,9 +142,16 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 
 		// Project Intelligence: only the read-only indexing task may write the
 		// `.project-ai/` files from a `<pi_init>` payload (budget-capped + atomic).
+		//
+		// The first `attempt_completion` ends read-only mode. A user can then send
+		// follow-up feedback that continues this same Task instance; leaving the
+		// guard set would disable every edit/command in that follow-up.
+		const firstTaskText = config.messageState.getClineMessages().find((message) => message.say === "task")?.text
+		const isPiInitTask = isProjectIntelligenceInitTask(firstTaskText)
+		finishProjectIntelligenceIndexing(config.taskState, firstTaskText)
+
 		if (piInitFiles) {
-			const firstTaskText = config.messageState.getClineMessages().find((message) => message.say === "task")?.text
-			if (isProjectIntelligenceInitTask(firstTaskText)) {
+			if (isPiInitTask) {
 				try {
 					await writeProjectIntelligenceFiles(config.cwd, {
 						overview: piInitFiles.overview,
@@ -229,9 +237,8 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 		// Project Intelligence: merge milestones/decisions into `.project-ai/`
 		// locally (no extra LLM request). Never blocks completion.
 		try {
-			const firstTaskText = config.messageState.getClineMessages().find((message) => message.say === "task")?.text
 			const piEnabled = config.services.stateManager.getGlobalSettingsKey("projectIntelligenceEnabled") ?? true
-			if (piEnabled && !isProjectIntelligenceInitTask(firstTaskText)) {
+			if (piEnabled && !isPiInitTask) {
 				await recordProjectIntelligenceCompletion({
 					cwd: config.cwd,
 					update: piUpdate,

@@ -2,7 +2,12 @@ import { CLINE_MCP_TOOL_IDENTIFIER } from "@shared/mcp"
 import { ClineDefaultTool } from "@shared/tools"
 import { expect } from "chai"
 import { describe, it } from "mocha"
-import { isProjectIntelligenceForbiddenTool, PI_FORBIDDEN_TOOLS, projectIntelligenceToolError } from "../toolGuard"
+import {
+	finishProjectIntelligenceIndexing,
+	isProjectIntelligenceForbiddenTool,
+	PI_FORBIDDEN_TOOLS,
+	projectIntelligenceToolError,
+} from "../toolGuard"
 
 describe("Project Intelligence tool guard", () => {
 	it("blocks every mutating or side-effecting tool during indexing", () => {
@@ -41,5 +46,16 @@ describe("Project Intelligence tool guard", () => {
 		expect(message).to.contain("list_files")
 		expect(message).to.contain("read_file")
 		expect(message).to.contain("<pi_init>")
+	})
+
+	it("releases the read-only guard when the indexing task completes", () => {
+		const taskState = { projectIntelligenceIndexing: true }
+
+		finishProjectIntelligenceIndexing(taskState, "/init-pi")
+		expect(taskState.projectIntelligenceIndexing).to.equal(false)
+
+		const followUpState = { projectIntelligenceIndexing: true }
+		finishProjectIntelligenceIndexing(followUpState, "Fix the onboarding copy")
+		expect(followUpState.projectIntelligenceIndexing).to.equal(true)
 	})
 })

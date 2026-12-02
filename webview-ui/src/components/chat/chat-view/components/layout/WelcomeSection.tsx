@@ -283,6 +283,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 					<WelcomeIdentity
 						email={cloudState.email}
 						name={cloudState.name}
+						onSignIn={() => navigateToSettings("cloud")}
 						plan={planLabel}
 						signedIn={cloudState.signedIn}
 					/>

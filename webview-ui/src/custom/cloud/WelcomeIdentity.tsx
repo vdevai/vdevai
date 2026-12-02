@@ -22,6 +22,11 @@ interface WelcomeIdentityProps {
 	email?: string
 	/** Human plan label, e.g. "Free" or "Pro". */
 	plan?: string
+	/**
+	 * Opens VdevAI Cloud sign-in (Settings → Plan & Usage). When provided, the
+	 * signed-out line renders "Sign in" as a link.
+	 */
+	onSignIn?: () => void
 }
 
 /**
@@ -30,15 +35,22 @@ interface WelcomeIdentityProps {
  * The empty chat used to give no signal about the cloud session at all, so users
  * could not tell whether they were signed in. This always answers that question:
  * a greeting with the account identity when signed in, and an explicit
- * "not signed in" hint otherwise (the key pool keeps working either way).
+ * "not signed in" hint otherwise, promoting the 10 free cloud credits.
  */
-export const WelcomeIdentity = ({ signedIn, name, email, plan }: WelcomeIdentityProps) => {
+export const WelcomeIdentity = ({ signedIn, name, email, plan, onSignIn }: WelcomeIdentityProps) => {
 	if (!signedIn) {
+		const signIn = (
+			<button className="vd-welcome-identity-link" onClick={onSignIn} type="button">
+				Sign in
+			</button>
+		)
 		return (
 			<div className="vd-welcome-identity" data-testid="welcome-identity-signed-out">
 				<span className="vd-welcome-identity-dot" data-tone="off" />
 				<span className="vd-welcome-identity-title">Not signed in</span>
-				<span className="vd-welcome-identity-sub">VdevAI Key Rotation keeps working with your own API keys.</span>
+				<span className="vd-welcome-identity-sub">
+					{onSignIn ? signIn : "Sign in"} to VdevAI Cloud — get 10 FREE AI credits!
+				</span>
 			</div>
 		)
 	}

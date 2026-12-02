@@ -3,8 +3,8 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
-import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import { WelcomeIdentity, welcomeDisplayName } from "../WelcomeIdentity"
 
 describe("welcomeDisplayName", () => {
@@ -44,7 +44,15 @@ describe("WelcomeIdentity", () => {
 
 		expect(screen.getByTestId("welcome-identity-signed-out")).toBeInTheDocument()
 		expect(screen.getByText("Not signed in")).toBeInTheDocument()
-		expect(screen.getByText(/Key Rotation keeps working/i)).toBeInTheDocument()
+		expect(screen.getByText(/get 10 FREE AI credits/i)).toBeInTheDocument()
 		expect(screen.queryByTestId("welcome-identity")).not.toBeInTheDocument()
+	})
+
+	it("renders a Sign in link that opens Plan & Usage when handler is provided", () => {
+		const onSignIn = vi.fn()
+		render(<WelcomeIdentity onSignIn={onSignIn} signedIn={false} />)
+
+		fireEvent.click(screen.getByText("Sign in"))
+		expect(onSignIn).toHaveBeenCalledTimes(1)
 	})
 })

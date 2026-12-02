@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Onboarding now surfaces the 10 free VdevAI credits first in step 1, uses “Add all your AI API keys” instead of “Add two or more free keys,” and drops the redundant “64k context” copy. The signed-out home identity now links “Sign in” to Settings → Plan & Usage with “get 10 FREE AI credits.”
 - Project Intelligence now keeps `.project-ai/` high-signal: reusable patterns go under `## Conventions`, task decisions are isolated in a capped `## Recent Decisions` section (max 5), and `progress.md` only records explicit `<pi_update>` milestones plus compaction-summary milestones instead of task titles, checklists or build/commit steps. `/init-pi` now blocks every file-mutating or side-effecting tool, and `overview.md` is refreshed deterministically from manifests/lockfiles when they change, without an LLM call.
 - Replaced user-facing Cline documentation, wiki, social and marketplace links with VdevAI pages, GitHub issues and
   VdevAI marketplace/Open VSX identifiers.
@@ -18,6 +19,7 @@
 
 ### Fixed
 
+- `/init-pi` no longer leaves later follow-ups in the same chat read-only. The indexing guard is released when the indexing turn completes, so edits and commands requested in the completion follow-up are allowed.
 - VdevAI now stores all file-backed global state, provider/model selection, workspace state and secrets under `~/.vdevai/data` (or `VDEVAI_DIR`) instead of Cline's `~/.cline/data`. `CLINE_DIR` is ignored and a configured path inside `~/.cline` is rejected, so side-by-side Cline and VdevAI installs can no longer overwrite each other's API provider, model or account state. Optional blob sync also uses `VDEVAI_STORAGE_*` with a `vdevai` bucket default instead of Cline's storage environment/bucket.
 - Added a one-time cleanup for unambiguous VdevAI-only keys previously written into Cline's legacy `globalState.json`; removed values are retained only in VdevAI's own store.
 - Context compaction now follows Cline's model-specific buffers: 64K → 37K usable, 128K → 98K, 200K → 160K, otherwise `max(window - 40K, 80%)`; auto-condense triggers at 75%, and the context chip reflects the same thresholds.

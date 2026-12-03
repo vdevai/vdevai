@@ -34,15 +34,17 @@ describe("assistant narration prompt requirement", () => {
 			makeContext(makeProviderInfo("omniroute", "deepseek/deepseek-v4.1-flash-1017", "compact")),
 		)
 
-		expect(systemPrompt).to.include("Chat updates:")
+		expect(systemPrompt).to.include("Chat updates (REQUIRED):")
 		expect(systemPrompt).to.include("before the first tool call in each response")
+		expect(systemPrompt).to.include("you MUST write one short sentence")
 		expect(systemPrompt).to.include("tool calls alone leave the assistant transcript blank")
 	})
 
 	it("requires a short chat update before tool calls for the generic prompt", async () => {
 		const { systemPrompt } = await getSystemPrompt(makeContext(makeProviderInfo("openai", "gpt-3")))
 
+		expect(systemPrompt).to.include("COMMUNICATION (REQUIRED):")
 		expect(systemPrompt).to.include("Before the first tool call in each assistant turn")
-		expect(systemPrompt).to.include("tool calls alone leave the transcript blank")
+		expect(systemPrompt).to.include("you MUST write one short sentence")
 	})
 })

@@ -51,18 +51,18 @@ export const SETTINGS_TABS: SettingsTab[] = [
 		icon: Cloud,
 	},
 	{
-		id: "omniroute",
-		name: "AI Key Rotation",
-		tooltipText: "Your API key failover order, keys and Pro license",
-		headerText: "AI Key Rotation",
-		icon: Network,
-	},
-	{
 		id: "api-config",
 		name: "AI Providers",
 		tooltipText: "AI provider configuration",
 		headerText: "AI Providers",
 		icon: SlidersHorizontal,
+	},
+	{
+		id: "omniroute",
+		name: "AI Key Rotation",
+		tooltipText: "Your API key failover order, keys and Pro license",
+		headerText: "AI Key Rotation",
+		icon: Network,
 	},
 	{
 		id: "mcp",

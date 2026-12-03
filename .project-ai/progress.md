@@ -1,21 +1,4 @@
 # Progress
-- 2026-12-01: Remove New primary highlight
-- 2026-12-01: Active-page highlight (History/Account/Settings)
-- 2026-12-01: Bigger logo + highlighted logo background
-- 2026-12-01: Full-length 28px bar with left logo
-- 2026-12-01: Rebuilt + reinstalled
-- 2026-12-01: Review + stage (excluded stray files)
-- 2026-12-01: Commit 5930663
-- 2026-12-01: Push to origin/main
-- 2026-12-01: Add tick/spinner prefix to assistant text rows
-- 2026-12-01: Set FocusChain default to minimized
-- 2026-12-01: Type-check passes
-- 2026-12-01: Rebuilt VSIX + reinstalled
-- 2026-12-01: Build dev VSIX (dist/vdevai-dev.vsix)
-- 2026-12-01: Install extension via code --install-extension --force
-- 2026-12-01: Confirm install succeeded (exit 0)
-- 2026-12-01: Fix HistoryView overlay
-- 2026-12-01: Fix WorktreesView overlay
-- 2026-12-01: Fix McpConfigurationView overlay
-- 2026-12-01: Investigate spinner/tick icons
-- 2026-12-01: Investigate missing top bar
+- Extension, webview and CLI build/verify for prod VSIX but Marketplace/Open VSX publication is pending publisher credentials.
+- Dodo billing: live products and webhook configured, but checkout blocked by `MERCHANT_NOT_LIVE` (KYC/payout pending).
+- Known next steps: rotate `BLOG_GITHUB_TOKEN`, wire `TRUST_PROXY` into rate-limit/trial IP extraction, legal review of terms/privacy/refund pages.

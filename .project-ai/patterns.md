@@ -1,26 +1,18 @@
 # Patterns
-- Kept ContextWindow top chip as non-interactive status indicator; action now lives in composer ButtonGroup.
-- Placed compact icon INSIDE ButtonGroup (right of paperclip) to avoid absolute-positioning overlap.
-- Composer bottom-row action icons render inside ButtonGroup styled div in ChatTextArea.tsx.
-- Kept change to markup/classes only to avoid logic/prop regressions; preserved truncation with min-w-0.
-- Install dev build via vscode-server Stable remote-cli `code --install-extension dist/vdevai-dev.vsix --force`.
-- Used CSS-only margin fix (single declaration, single-use class) to minimize regression risk.
-- Composer bottom-row spacing lives in webview-ui/src/custom/theme.css (.vd-fontctl, .vd-composer-row).
-
 ## Architecture
-- Extension host owns provider pool, task loop, tools, storage; React webview talks via gRPC controllers (`proto/cline/*`).
-- Key failover: `src/custom/pool/` (FailoverHandler rotates user keys, Ollama last/opt-in) using `error-classify` + `prompt-budget`.
-- Project Intelligence (`.project-ai/`): `src/custom/project-intelligence/` storage/detector/skeleton/parsers; injected turn-1 only.
-- Cloud client: `src/custom/cloud/` (optional OpenAI-compatible upstream, Pro plan); server is separate proprietary repo.
-- Split hosts: `src/hosts/vscode/` vs `src/integrations/*/standalone/` for CLI/standalone reuse.
-
+- Layered: `src/hosts/` (per-host adapters: vscode, standalone) → `HostProvider` initialized in `src/extension.ts` before any service; host-agnostic logic lives in `src/core/` and `src/shared/`.
+- Extension host owns provider pool, task loop, tools, storage. Webview talks to host via gRPC-style protobuf RPC in `proto/` (controller-per-topic under `src/core/controller/`).
+- Storage: shared file-backed stores under `~/.vdevai/data/` via `createStorageContext`; provider API keys live in VS Code SecretStorage (never sent to webview or analytics).
+- Provider failover: keys tried in UI order, 429/5xx/quota/auth rotate to next key on the same task stream.
+- Optional VdevAI Cloud (`api.vdevai.com`) is an OpenAI-compatible upstream; plan/quota is server-authoritative, client shows aliases (`vdev-auto`/`vdev-deep`).
+- Project Intelligence: `.project-ai/{overview,patterns,progress}.md`, injected once at turn 1 and after compaction, never in system prompt (keeps prompt cache stable). Code in `src/custom/project-intelligence/`.
 ## Conventions
-- Path aliases `@/`, `@core/`, `@shared/`, `@hosts/`; tabs, Biome enforced.
-- Tests co-located in `__tests__/*.test.ts(x)`; contract tests replay `fixtures/providers/*.json`.
-- Provider errors classified centrally; UI cards driven by typed messages in `src/shared/`.
-
+- Biome for lint/format (tabs, no semicolons style enforced by `biome.jsonc`); `--no-errors-on-unmatched`.
+- Tests sit in `__tests__/` next to source with `*.test.ts(x)`; extension uses mocha+chai+sinon, webview/cli use vitest.
+- Errors surfaced via `HostProvider.window.showMessage` and `Logger` (`@/shared/services/Logger`), not console.
 ## Gotchas
-- Generated code: `src/generated/`, `proto/descriptor_set.pb` — regenerate via `npm run protos`, do not hand-edit.
-- Dev vs prod are separate artifacts/flavors (`src/shared/build/flavor.ts`); dev shows DEV badge and refuses prod packaging.
-- Never silently enable Ollama as default fallback; PI must stay turn-1-only for prompt caching.
-- `.project-ai/` is opt-in; never written implicitly.
+- Generated code (`src/generated/`, `src/shared/proto`, proto TS) must not be hand-edited — regenerate with `npm run protos`; post-protos step runs biome format.
+- `webview-ui` and `cli` have separate `tsconfig`/lockfiles; root `check-types` chains all three.
+- Dev vs prod artifacts differ (localhost + Dodo test mode vs api.vdevai.com + live payments); dev build refuses production packaging (`npm run verify:flavor`, `scripts/package-flavor.mjs`).
+- Do not add upstream Cline branding — attribution only in `NOTICE`/`TRADEMARKS.md`; `npm run verify:brand` enforces it.
+- Ollama must never be enabled as an implicit fallback (`ollamaEnabled` default false).

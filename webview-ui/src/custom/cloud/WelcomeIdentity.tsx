@@ -49,7 +49,7 @@ export const WelcomeIdentity = ({ signedIn, name, email, plan, onSignIn }: Welco
 				<span className="vd-welcome-identity-dot" data-tone="off" />
 				<span className="vd-welcome-identity-title">Not signed in</span>
 				<span className="vd-welcome-identity-sub">
-					{onSignIn ? signIn : "Sign in"} to VdevAI Cloud — get 10 FREE AI credits!
+					{onSignIn ? signIn : "Sign in"} to VdevAI Cloud with GitHub — get 10 FREE AI credits!
 				</span>
 			</div>
 		)

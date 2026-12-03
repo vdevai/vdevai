@@ -1,20 +1,20 @@
 # Overview
-- Stack: TypeScript 5.4, Node 20 (.nvmrc), VS Code extension (engines ^1.84); React 18 + Vite + Tailwind v4 + HeroUI/Radix webview; protobuf (buf/ts-proto); Biome; esbuild; mocha (ext), vitest (webview), Playwright (e2e).
+- Stack: TypeScript 5.4+, Node 20+ (`cli` requires >=20), VS Code extension API 1.84+ (`engines.vscode ^1.84.0`). Webview: React 18 + Vite 7 + Tailwind 4 + HeroUI/Radix + Storybook 9. CLI: React 19 + Ink (TUI), commander, vitest.
 - Layout:
-  - `src/` extension host: providers, task loop, tools, controllers, storage
-  - `webview-ui/` React sidebar/settings UI
-  - `cli/` standalone CLI package (npm workspace)
-  - `proto/` shared gRPC/protobuf contracts (generated)
-  - `scripts/` build, proto, mock, brand checks
-  - `evals/`, `tests/` eval fixtures + e2e suites
-  - `locales/`, `fixtures/` i18n + provider error fixtures
-  - `assets/`, `docs/`, `walkthrough/` brand, docs, onboarding
-  - `standalone/` standalone runtime files
+  - `src/` — extension host (core task loop, providers, tools, controllers); path aliases `@/*`, `@core/*`, `@shared/*`, `@hosts/*`, `@services/*`, `@integrations/*`, `@utils/*`, `@api/*`, `@generated/*`, `@packages/*`.
+  - `src/custom/` — VdevAI-specific features (brand, cloud auth, licensing, key pool, savings, project-intelligence).
+  - `webview-ui/` — React sidebar/settings UI, own `package.json` + vite config, not in root tsconfig.
+  - `cli/` — `@vdevai/cli` npm workspace (`vdevai` bin).
+  - `proto/` — shared protobuf/gRPC contracts; generated code goes to `src/generated/` and `src/shared/proto`.
+  - `scripts/` — build, proto, packaging, mock provider/cloud, brand verification.
+  - `evals/`, `tests/`, `testing-platform/`, `walkthrough/`, `locales/`, `assets/`.
 - Commands:
-  - install: `npm install` + `npm install --prefix webview-ui`
-  - build: `npm run protos` then `npm run package`; fast: `npm run build:fast`; dev/prod: `build:dev`/`build:prod`
-  - lint: `npm run lint` (Biome) ; format: `npm run format:fix`
-  - typecheck: `npm run check-types` (ext + webview + cli)
-  - test: `npm run test:unit`, `npm run test:webview`, `npm run test:contract`, `npm run e2e`
-  - brand: `npm run verify:brand`
-- Entry points: `src/extension.ts`, `webview-ui/src/main.tsx`, `cli/src/index.ts`, `esbuild.mjs`.
+  - Install: `npm install && npm install --prefix webview-ui`
+  - Protos: `npm run protos`
+  - Typecheck: `npm run check-types` (extension + webview + cli)
+  - Lint/format: `npm run lint` (biome + proto lint), `npm run format`
+  - Unit: `npm run test:unit` (mocha); webview: `npm run test:webview` (vitest); cli: `npm run cli:test`
+  - Build: `npm run build:prod` / `npm run build:fast`; webview only: `npm run build:webview`
+  - Package: `npm run package` (.vsix)
+  - Mock/e2e: `npm run mock:serve`, `npm run test:mock`, `npm run e2e`
+- Entry points: `src/extension.ts` (activate), `src/common.ts` (host-agnostic init), `src/core/webview`, `cli/src/index.ts` + `cli/src/exports.ts`, `webview-ui/src/` (React root).

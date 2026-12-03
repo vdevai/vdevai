@@ -1,7 +1,7 @@
 {
 	"name": "vdevai",
 	"displayName": "VdevAI",
-	"description": "Zero-login AI coding agent. Bring your own free API keys (Groq, Gemini, OpenRouter, Mistral) or local Ollama; automatic failover keeps coding tasks running when a key hits a rate limit.",
+	"description": "Non-stop AI coding agent with automatic key rotation, Project Intelligence & cloud plans.",
 	"version": "0.1.0",
 	"icon": "assets/icons/icon.png",
 	"workspaces": [

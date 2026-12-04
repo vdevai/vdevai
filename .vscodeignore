@@ -78,6 +78,30 @@ storybook-static
 
 # Ignore development-only files
 scripts/**
+
+# Repository memory and agent instructions (not part of the extension)
+.project-ai/
+.project-ai
+.vdevai/
+VDEVAI.md
+CLAUDE.md
+CLAUDE.local.md
+
+# Test material that is not covered by **/*.ts
+tests/**
+fixtures/**
+**/__tests__/**
+**/*.test.*
+**/*.spec.*
+
+# Packaged artifacts must never contain artifacts
+*.vsix
+**/*.vsix
+*.sha256
+**/*.sha256
+dist/sha256sums.txt
+package.json.nightly-backup
+
 proto/**
 testing-platform/**
 tests/**

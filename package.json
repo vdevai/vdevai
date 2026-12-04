@@ -2,14 +2,18 @@
 	"name": "vdevai",
 	"displayName": "VdevAI",
 	"description": "Non-stop AI coding agent with automatic key rotation, Project Intelligence & cloud plans.",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"icon": "assets/icons/icon.png",
+	"galleryBanner": {
+		"color": "#0f172a",
+		"theme": "dark"
+	},
 	"workspaces": [
 		".",
 		"cli"
 	],
 	"engines": {
-		"vscode": "^1.84.0"
+		"vscode": "^1.95.0"
 	},
 	"author": {
 		"name": "VdevAI"
@@ -20,17 +24,14 @@
 		"type": "git",
 		"url": "https://github.com/vdevai/vdevai.git"
 	},
-	"homepage": "https://vdevai.com",
+	"homepage": "https://www.vdevai.com",
 	"bugs": {
 		"url": "https://github.com/vdevai/vdevai/issues"
 	},
 	"categories": [
 		"AI",
-		"Chat",
 		"Programming Languages",
-		"Education",
-		"Snippets",
-		"Testing"
+		"Chat"
 	],
 	"keywords": [
 		"ai",
@@ -38,18 +39,13 @@
 		"coding",
 		"byok",
 		"failover",
-		"ollama",
-		"groq",
-		"gemini",
-		"free",
-		"privacy",
 		"project-intelligence",
-		"context"
+		"context",
+		"ollama"
 	],
 	"activationEvents": [
 		"onUri",
-		"onStartupFinished",
-		"workspaceContains:evals.env"
+		"onStartupFinished"
 	],
 	"extensionKind": [
 		"workspace"
@@ -122,7 +118,7 @@
 				{
 					"type": "webview",
 					"id": "vdevai.SidebarProvider",
-					"name": "",
+					"name": "VdevAI",
 					"icon": "assets/icons/vdevai-activity.svg"
 				}
 			]
@@ -451,9 +447,12 @@
 		"dev:webview": "cd webview-ui && npm run dev",
 		"build:webview": "cd webview-ui && npm run build",
 		"test:webview": "cd webview-ui && npm run test",
-		"publish:marketplace": "npm run verify:flavor && vsce publish --allow-package-secrets sendgrid && ovsx publish",
-		"publish:marketplace:prerelease": "npm run verify:flavor && vsce publish --allow-package-secrets sendgrid --pre-release && ovsx publish --pre-release",
+		"publish:marketplace": "node scripts/publish-marketplace.mjs --target both",
+		"publish:marketplace:prerelease": "node scripts/publish-marketplace.mjs --target both --pre-release",
 		"publish:marketplace:nightly": "node ./scripts/publish-nightly.mjs",
+		"verify:manifest": "node scripts/verify-manifest.mjs",
+		"verify:vsix": "node scripts/verify-vsix.mjs",
+		"verify:release": "node scripts/verify-release.mjs",
 		"prepare": "npx husky",
 		"report-issue": "node scripts/report-issue.js",
 		"storybook": "cd webview-ui && npm run storybook",
@@ -585,7 +584,7 @@
 		"@vscode/codicons": "^0.0.36",
 		"archiver": "^7.0.1",
 		"aws4fetch": "^1.0.20",
-		"axios": "1.15.0",
+		"axios": "^1.22.0",
 		"better-sqlite3": "^12.4.1",
 		"cheerio": "^1.0.0",
 		"chokidar": "^4.0.1",
@@ -602,7 +601,7 @@
 		"grpc-health-check": "^2.0.2",
 		"iconv-lite": "^0.6.3",
 		"ignore": "^7.0.3",
-		"image-size": "^2.0.2",
+		"image-size": "^2.3.0",
 		"isbinaryfile": "^5.0.2",
 		"jschardet": "^3.1.4",
 		"json5": "^2.2.3",
@@ -625,15 +624,15 @@
 		"puppeteer-core": "^23.4.0",
 		"reconnecting-eventsource": "^1.6.4",
 		"serialize-error": "^11.0.3",
-		"shell-quote": "^1.8.3",
-		"simple-git": "^3.27.0",
+		"shell-quote": "^1.12.0",
+		"simple-git": "^4.1.0",
 		"strip-ansi": "^7.1.2",
 		"tailwindcss": "^4.1.14",
 		"tree-sitter-wasms": "^0.1.11",
 		"ts-morph": "^25.0.1",
 		"turndown": "^7.2.0",
 		"ulid": "^2.4.0",
-		"undici": "^7.16.0",
+		"undici": "^7.30.3",
 		"uuid": "^11.1.0",
 		"vscode-uri": "^3.1.0",
 		"web-tree-sitter": "^0.22.6",
@@ -648,7 +647,10 @@
 		"protobufjs": "7.5.5",
 		"mocha": {
 			"diff": ">=8.0.3"
-		}
+		},
+		"ws": "^8.23.1",
+		"proxy-addr": "^2.0.8",
+		"cross-spawn": "^7.0.7"
 	},
 	"c8": {
 		"reporter": [

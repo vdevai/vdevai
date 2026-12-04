@@ -5,14 +5,17 @@ payments and localhost OAuth, and a **prod** build that only ever talks to
 `api.vdevai.com`. The flavor is baked into the bundle, so an installed VSIX needs
 no environment variables.
 
-## Current status (29 November 2026)
+## Current status (4 December 2026)
 
-A production VSIX is built and verified (`flavor=prod`, `api=https://api.vdevai.com`,
-`payments=live`), but it has not been published. The live Dodo backend and
-webhook are configured; checkout is blocked by Dodo `403 MERCHANT_NOT_LIVE`
-until merchant verification/KYC and payout approval completes. The dev build
-remains the only way to exercise a successful checkout until then. See
-[`dodo-billing-troubleshooting.md`](./dodo-billing-troubleshooting.md#6-live-merchant-activation-block-2026-11-29).
+Version 1.0.0 is built, verified and published from a production artifact
+(`flavor=prod`, `api=https://api.vdevai.com`, `payments=live`). The earlier
+`403 MERCHANT_NOT_LIVE` blocker is resolved: the live Dodo merchant is approved
+and live checkout is enabled. See
+[`dodo-billing-troubleshooting.md`](./dodo-billing-troubleshooting.md#6-live-merchant-activation-block-2026-11-29)
+for the original incident and how it was triaged.
+
+`npm run verify:vsix` now also proves the packaged file list, so a dev artifact
+or a stray file cannot be uploaded by mistake.
 
 ## The three layers (why one flag is not enough)
 

@@ -1,6 +1,14 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 2026-12-04
+
+First public release on the VS Code Marketplace and Open VSX.
+
+- **Automatic AI key rotation** across pooled Anthropic, Google Gemini, OpenAI, OpenRouter, DeepSeek and
+  OpenAI-compatible keys, with failover on rate limits (429), 5xx responses, network errors and expired keys.
+- **Project Intelligence** — a compact, repository-scoped `.project-ai/` snapshot injected once per task.
+- **Plan and Act modes**, BYOK or local Ollama with no mandatory login, and optional VdevAI Cloud plans.
+- Requires VS Code 1.95 or newer.
 
 ### Added
 
@@ -35,9 +43,9 @@
 
 ### Operations
 
-- Live Dodo product IDs, API key and webhook are configured and verified. Checkout remains blocked by Dodo
-  `MERCHANT_NOT_LIVE` until merchant verification/KYC and payout approval completes.
-- The production VSIX is built and verified but not yet published.
+- Live Dodo product IDs, API key and webhook are configured; live payments are enabled.
+- Extension packaging is flavor-stamped: a production VSIX refuses to build without live payments and an
+  `https://api.vdevai.com` endpoint, and `npm run verify:vsix` proves the artifact's contents before release.
 
 ## [0.3.0] - 2026-11-23
 

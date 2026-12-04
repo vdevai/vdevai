@@ -1,22 +1,11 @@
 # Overview
-- Stack: TypeScript 5.4+; Node 20+; VS Code API (`engines.vscode ^1.95.0`, `@types/vscode 1.84`). Build/lint: esbuild + Biome 2 + buf/ts-proto. Tests: mocha (unit), vscode-test (integration), Playwright (e2e), vitest (webview/CLI).
+- Stack: TypeScript 5.4 (root/webview), Node 20+, VS Code API (`engines.vscode ^1.95.0`, `@types/vscode 1.84`). Build: esbuild + Biome 2; protobuf via buf + ts-proto. UI: React 18, Vite 7, Tailwind 4, HeroUI, Radix, Storybook 9. CLI: React 19 + Ink, commander, vitest.
 - Layout:
-  - `src/` — VS Code extension host: providers, task loop, tools, storage, controllers.
-  - `src/hosts/` — per-host adapters (`vscode`, `standalone`) behind `HostProvider`.
-  - `src/core/` — host-agnostic logic (controller-per-topic RPC, tasks, tools, storage, webview).
-  - `src/shared/`, `src/services/`, `src/integrations/` — shared utils, services, editor/terminal integrations.
-  - `src/custom/` — VdevAI-specific: brand, cloud auth, licensing, key pool, savings.
-  - `webview-ui/` — React 18 + Vite 7 + Tailwind 4 + HeroUI/Radix + Storybook 9 sidebar/settings UI.
-  - `cli/` — `@vdevai/cli` TUI (React 19 + Ink, commander, vitest), Node >=20.
-  - `proto/` — shared gRPC/protobuf contracts (`proto/cline`, `proto/host`), `descriptor_set.pb`.
-  - `scripts/` — build, proto, packaging, verify, mock/e2e tooling.
-  - `evals/`, `tests/`, `testing-platform/`, `locales/`, `walkthrough/` — tests, fixtures, platform harness, i18n, onboarding.
-- Commands:
-  - Install: `npm install && npm install --prefix webview-ui`
-  - Protos: `npm run protos`
-  - Build ext+webview: `npm run compile` (or `build:fast`, `build:prod`)
-  - Typecheck: `npm run check-types` (ext + webview + cli)
-  - Lint: `npm run lint`; format `npm run format:fix`
-  - Unit: `npm run test:unit`; webview `npm run test:webview`; CLI `npm run cli:test`; e2e `npm run e2e`
-  - Package VSIX: `npm run package` / `package:prod`; verify `verify:manifest`, `verify:vsix`, `verify:brand`, `verify:release`
-- Entry points: `src/extension.ts` (`activate`/`deactivate`), `src/common.ts` (shared init), `src/registry.ts` (command registry), `esbuild.mjs`, `cli/src/index.ts` (`bin` → `cli/dist/cli.mjs`).
+  - `src/` — VS Code extension host: providers, task loop, tools, storage, controllers, host adapters.
+  - `src/hosts/` — per-host adapters (vscode, standalone); host-agnostic logic in `src/core/` + `src/shared/`.
+  - `src/custom/` — VdevAI layer: brand, cloud (CloudAuthManager), licensing, pool/diagnostics, savings, project-intelligence.
+  - `webview-ui/` — React sidebar + settings panel and its tests/stories.
+  - `cli/` — `@vdevai/cli` package (own build via esbuild.mts, vitest).
+  - `proto/` — shared gRPC/protobuf contracts; `docs/`, `scripts/`, `assets/`, `evals/`, `tests/`.
+- Commands: install `npm install && npm install --prefix webview-ui`; build `npm run package` (prod) / `npm run build:dev`; lint `npm run lint`; types `npm run check-types`; unit `npm run test:unit`; webview `npm run test:webview`; integration `npm run test:integration`; e2e `npm run e2e`; CLI `npm run cli:build` + `npm run cli:test`. Release gates: `verify:manifest`, `verify:vsix`, `verify:brand`.
+- Entry points: `src/extension.ts` (activate/deactivate), `src/common.ts` (host-agnostic `initialize`/`tearDown`), `src/registry.ts` (command/view IDs), `src/config.ts`, `esbuild.mjs`.

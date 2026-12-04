@@ -86,6 +86,8 @@ Two things the same run exposed:
 
 * Two `active` Pro subscriptions on one account — checkout lets an account
   subscribe twice instead of reusing/updating the existing subscription.
+  *(Fixed 2026-12-04: `POST /v1/billing/checkout` now returns
+  `409 ALREADY_SUBSCRIBED` when an active subscription exists.)*
 * Older payments carry `metadata.plan: "max"`, which does not exist in
   `GET /v1/plans` (only `free` and `pro`). A handler that trusts
   `metadata.plan` blindly would try to grant a nonexistent plan.
@@ -168,7 +170,7 @@ separate webhooks, separate payment ids, no shared data. Consequences:
   `npm run diagnose:dodo -- --email <real buyer>` with a live key and expect
   `✓ entitlement chain looks healthy`.
 
-## 6. Live merchant activation block (2026-11-29)
+## 6. Live merchant activation block (2026-11-29) — resolved
 
 Production currently has `DODO_PAYMENTS_ENVIRONMENT=live_mode`, the live API
 key, all six live product ids and a live webhook at
@@ -199,6 +201,12 @@ checkout and a `payment.succeeded`/`subscription.active` webhook test. Do not pu
 production back into test mode: test payments can grant entitlements in a live
 database. The current production state is therefore **live mode, checkout
 blocked pending Dodo approval**.
+
+> **Resolved (2026-12-04).** Dodo approved the account and live checkout now
+> creates `checkout.dodopayments.com` sessions. The API additionally maps this
+> failure to `503 BILLING_MERCHANT_NOT_LIVE` with the provider code in
+> `details.providerCode`, so a future account-state block is diagnosable from the
+> response and the server log instead of a generic 502.
 
 ## 7. Related
 

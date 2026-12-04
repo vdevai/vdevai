@@ -1,5 +1,13 @@
 name: VdevAI Release
 
+# Builds and verifies the production VSIX for a tag and attaches it (plus a
+# checksum) to the GitHub Release. Publishing to the Marketplace and Open VSX is
+# deliberately manual: the same verified file is uploaded in the browser, so no
+# registry token is stored in GitHub.
+#
+# Local equivalent:
+#   npm run package:prod && npm run verify:flavor && npm run verify:vsix
+
 on:
   push:
     tags: ["v*"]
@@ -8,12 +16,20 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  extension:
-    name: Package VSIX + GitHub release
+  package:
+    name: Verify + package VSIX
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -21,12 +37,83 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             webview-ui/package-lock.json
+
       - run: npm ci
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm ci --prefix webview-ui
-      - run: npm run package:vsix
+
+      # Cheap metadata gate first: a wrong version/icon/category fails in
+      # seconds instead of after a 10 minute build.
+      - name: Verify manifest metadata
+        run: npm run verify:manifest
+
+      - name: Verify brand and release consistency
+        run: |
+          npm run verify:brand
+          npm run verify:release -- --skip-tag
+
+      - run: npm run protos
+      - run: npx tsc --noEmit
+      - run: npx tsc --noEmit
+        working-directory: webview-ui
+      - run: npx tsc --noEmit
+        working-directory: cli
+
+      - run: npm run test:unit
+      - run: npm run test:webview
+      - run: npm run lint
+
+      # Produces dist/vdevai-<version>.vsix with a prod/live build stamp.
+      - name: Package production VSIX
+        run: npm run package:prod
+
+      - name: Verify build flavor inside the artifact
+        run: npm run verify:flavor
+
+      - name: Verify packaged file list and stamp
+        run: npm run verify:vsix
+
+      - name: Verify tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/verify-release.mjs --tag "$GITHUB_REF_NAME"
+
+      - name: Write checksums
+        run: |
+          cd dist
+          sha256sum *.vsix > sha256sums.txt
+          cat sha256sums.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vdevai-vsix
+          path: |
+            dist/*.vsix
+            dist/sha256sums.txt
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    name: GitHub Release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vdevai-vsix
+          path: dist
+
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.vsix
+          files: |
+            dist/*.vsix
+            dist/sha256sums.txt
           generate_release_notes: true
+          body: |
+            **Install:** download the `.vsix` and run
+            `code --install-extension vdevai-*.vsix`, or install from the
+            [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=vdevai.vdevai)
+            / [Open VSX](https://open-vsx.org/extension/vdevai/vdevai).
+
+            Verify the download with `sha256sum -c sha256sums.txt`.

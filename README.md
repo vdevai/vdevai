@@ -4,32 +4,29 @@
 
 VdevAI is not affiliated with, endorsed by or sponsored by Cline Bot Inc. Cline is a trademark of Cline Bot Inc. See [`NOTICE`](./NOTICE) and [`TRADEMARKS.md`](./TRADEMARKS.md).
 
-## Current status (29 November 2026)
+## Current status (4 December 2026)
 
 - The VS Code extension, webview and CLI in this repository are Apache-2.0 and work without a VdevAI account.
 - Optional VdevAI Cloud is a single **Pro $7.99/month** plan with 1,000 monthly Credits, AI-AUTO and DEEP routing.
-- The production VSIX is packaged and verified for the VS Code Marketplace and Open VSX, but has not been published yet.
-- VdevAI documentation, troubleshooting guides and release notes are published at **https://vdevai.com/docs/**.
-- Live Dodo products and webhook configuration are in place. Dodo still reports `MERCHANT_NOT_LIVE`, so live checkout
-  remains blocked until the merchant verification/KYC and payout forms are approved in the Dodo dashboard.
+- Version **1.0.0** is the first public release, published to the VS Code Marketplace and Open VSX.
+- VdevAI documentation, troubleshooting guides and release notes are published at **https://www.vdevai.com/docs/**.
+- Live Dodo payments are enabled; plans and credit packs can be purchased from the extension or the dashboard.
 
 ### Pending work
 
-- Complete Dodo merchant verification, then run the first live Pro checkout and webhook delivery test.
-- Publish the verified VSIX to the VS Code Marketplace and Open VSX when publisher credentials are available.
 - Rotate `BLOG_GITHUB_TOKEN` after the earlier token was exposed in chat tooling.
-- Wire `TRUST_PROXY` into rate-limit and trial IP extraction before exposing the API without a trusted proxy.
-- Obtain legal review of `/terms/`, `/privacy/` and `/refund/` before treating them as final.
+- Legal review of `/terms/`, `/privacy/` and `/refund/` before treating them as final.
+- Add Marketplace screenshots/GIFs to this README (absolute URLs only).
 - Optional: self-host Google Fonts and deduplicate security headers.
 
 ## Documentation
 
-- [Documentation overview](https://vdevai.com/docs/)
-- [Terminal quick fixes](https://vdevai.com/troubleshooting/terminal-quick-fixes/)
-- [Terminal integration guide](https://vdevai.com/troubleshooting/terminal-integration-guide/)
-- [Rules](https://vdevai.com/features/rules/)
-- [MCP tools](https://vdevai.com/mcp/)
-- [VdevAI Cloud](https://vdevai.com/cloud/)
+- [Documentation overview](https://www.vdevai.com/docs/)
+- [Terminal quick fixes](https://www.vdevai.com/troubleshooting/terminal-quick-fixes/)
+- [Terminal integration guide](https://www.vdevai.com/troubleshooting/terminal-integration-guide/)
+- [Rules](https://www.vdevai.com/features/rules/)
+- [MCP tools](https://www.vdevai.com/mcp/)
+- [VdevAI Cloud](https://www.vdevai.com/cloud/)
 
 ## What VdevAI is
 
@@ -78,8 +75,15 @@ See [the Project Intelligence guide](https://github.com/vdevai/vdevai/blob/main/
 
 ## Install
 
-Store publication to the VS Code Marketplace and Open VSX is pending publisher credentials; the verified VSIX is
-ready in `dist/`. To build from source:
+- [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=vdevai.vdevai) — search for **VdevAI** in the Extensions view.
+- [Open VSX](https://open-vsx.org/extension/vdevai/vdevai) — for VSCodium, Cursor, Windsurf and other VS Code forks.
+- **From a VSIX** (offline / air-gapped):
+
+```bash
+code --install-extension vdevai-1.0.0.vsix
+```
+
+To build from source:
 
 ```bash
 npm install
@@ -100,6 +104,9 @@ Then install the generated `.vsix`, or press `F5` to launch the Extension Develo
 | `npm run test:webview` | Webview tests |
 | `npm run build:webview` | Build the sidebar bundle |
 | `npm run package` | Produce the `.vsix` |
+| `npm run package:prod` | Production build + VSIX (prod/live stamp verified) |
+| `npm run verify:manifest` | Marketplace metadata gate (version, icon, categories) |
+| `npm run verify:vsix` | Packaged file allowlist + stamp + size |
 | `npm run verify:brand` | Verify no upstream branding outside the attribution files |
 
 See [CONTRIBUTING.md](https://github.com/vdevai/vdevai/blob/main/CONTRIBUTING.md) before opening a pull request.

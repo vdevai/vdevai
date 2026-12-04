@@ -73,6 +73,7 @@ import {
 	isNextGenModelFamily,
 	isParallelToolCallingEnabled,
 } from "@utils/model-utils"
+import { formatCurrentTime } from "@utils/current-time"
 import { arePathsEqual, getDesktopDir } from "@utils/path"
 import { filterExistingFiles } from "@utils/tabFiltering"
 import cloneDeep from "clone-deep"
@@ -3935,21 +3936,12 @@ export class Task {
 			}
 		}
 
-		// Add current time information with timezone
+		// Add current time information with timezone. The date is ISO-8601 and the
+		// offset is real minutes: a locale date ("4/12/2026") gets read as April 12,
+		// and a fractional offset used to render as "5.5:00".
 		const now = new Date()
-		const formatter = new Intl.DateTimeFormat(undefined, {
-			year: "numeric",
-			month: "numeric",
-			day: "numeric",
-			hour: "numeric",
-			minute: "numeric",
-			second: "numeric",
-			hour12: true,
-		})
-		const timeZone = formatter.resolvedOptions().timeZone
-		const timeZoneOffset = -now.getTimezoneOffset() / 60 // Convert to hours and invert sign to match conventional notation
-		const timeZoneOffsetStr = `${timeZoneOffset >= 0 ? "+" : ""}${timeZoneOffset}:00`
-		details += `\n\n# Current Time\n${formatter.format(now)} (${timeZone}, UTC${timeZoneOffsetStr})`
+		const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone
+		details += `\n\n# Current Time\n${formatCurrentTime(now, timeZone, -now.getTimezoneOffset())}`
 
 		if (includeFileDetails) {
 			details += this.formatFileDetailsHeader()

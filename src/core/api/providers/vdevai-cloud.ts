@@ -167,6 +167,30 @@ export class VdevCloudHandler implements ApiHandler {
 				throw cloudQuotaFailure(error)
 			}
 
+			// A Cloud-side outage (5xx) is not the user's problem: the request never
+			// reached a model, so route this one request to the local pool instead of
+			// dead-ending on "Request failed" while four working keys sit unused. A
+			// dead upstream key in production produced exactly that screen.
+			if (!emitted && isCloudOutage(error)) {
+				const fallback = await this.buildFallbackHandler()
+				if (fallback) {
+					this.fallback.activate()
+					if (!this.fallbackAnnounced) {
+						this.fallbackAnnounced = true
+						this.announceFallback(
+							"VdevAI Cloud is temporarily unavailable — continuing on your own keys for this message.",
+						)
+					}
+					try {
+						yield* fallback.createMessage(systemPrompt, messages, tools as unknown as OpenAITool[])
+						return
+					} catch (fallbackError) {
+						throw combinedFallbackError("VdevAI Cloud is temporarily unavailable", fallbackError)
+					}
+				}
+				throw error
+			}
+
 			if (emitted || !isUnauthorized(error)) {
 				throw error
 			}
@@ -214,6 +238,12 @@ function isUnauthorized(error: unknown): boolean {
 	}
 	const message = error instanceof Error ? error.message : String(error)
 	return /\b401\b/.test(message) || /unauthorized/i.test(message)
+}
+
+/** Cloud returned 5xx before any bytes: an outage, not a quota or auth problem. */
+function isCloudOutage(error: unknown): boolean {
+	const status = (error as { status?: number })?.status
+	return typeof status === "number" && status >= 500
 }
 
 function isQuotaExceeded(error: unknown): boolean {

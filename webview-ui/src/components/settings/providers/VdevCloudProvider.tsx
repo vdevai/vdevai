@@ -34,7 +34,6 @@ export const VdevCloudProvider = (_props: VdevCloudProviderProps) => {
 						<div className="font-medium">{state.email || state.name || "Signed in"}</div>
 						<div className="text-description">
 							Plan: {plan?.label ?? state.plan} · routing: {state.routingMode.toUpperCase()}
-							{plan?.contextCapTokens ? ` · ${Math.round(plan.contextCapTokens / 1000)}k context` : ""}
 						</div>
 					</div>
 					<div className="flex gap-2">

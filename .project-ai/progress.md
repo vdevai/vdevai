@@ -1,4 +1,4 @@
 # Progress
-- Current: 1.0.0 shipped — built/verified for prod (`flavor=prod`, `api.vdevai.com`, `payments=live`, `verify:vsix`); Marketplace/Open VSX uploads done manually from `dist/vdevai-1.0.0.vsix`.
-- Cloud deployed (GET /healthz reports version + APP_SHA); Dodo live payments enabled, merchant approved; trust-aware client IP, `409 ALREADY_SUBSCRIBED`, `503 BILLING_MERCHANT_NOT_LIVE`, `/v1/billing/reconcile` shipped.
-- Summary: Apache-2.0 Cline-derived VS Code/CLI agent with optional proprietary Cloud; release verification automated, publication manual.
+- 1.0.0 shipped and prod-verified (`flavor=prod`, `api.vdevai.com`, `payments=live`, `verify:vsix`); Marketplace/Open VSX uploads done manually from `dist/vdevai-1.0.0.vsix`.
+- Dodo live payments enabled; docs live at www.vdevai.com/docs (terminal, checkpoints, rules, auto-approve, hooks, worktrees, MCP, Claude Code).
+- Next: keep `.project-ai/` budgets (overview 2k / patterns 2.5k / progress 1.5k) and turn-1-only injection invariant intact.

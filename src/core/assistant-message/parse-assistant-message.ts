@@ -26,11 +26,37 @@ import { normalizeToolAliases } from "./normalize-tool-aliases"
  * @returns An array of `AssistantMessageContent` objects, which can be `TextContent` or `ToolUse`.
  *          Blocks that were not fully closed by the end of the input string will have their `partial` flag set to `true`.
  */
+/**
+ * Repairs tool tags that end with a stray quote or apostrophe — e.g.
+ * `<attempt_completion">` or `<attempt_completion'>`.
+ *
+ * The parser matches tags literally, so a single stray character demoted a
+ * completion (or any tool call) to plain text: the tool never executed and the
+ * turn hung waiting for something that had already arrived. Tool tags never
+ * carry attributes in this protocol, and the repair only fires when the tag
+ * starts its own line, so file content that merely quotes the protocol
+ * (`<read_file">` in the middle of a `<content>` block) is left untouched.
+ */
+function repairMalformedToolTags(message: string, toolNames: string[]): string {
+	if (!message.includes('">') && !message.includes("'>")) {
+		return message
+	}
+	let repaired = message
+	for (const name of toolNames) {
+		repaired = repaired
+			.replace(new RegExp(`(^|\\n)([ \\t]*)<${name}["']>`, "g"), `$1$2<${name}>`)
+			.replace(new RegExp(`(^|\\n)([ \\t]*)<\\/${name}["']>`, "g"), `$1$2</${name}>`)
+	}
+	return repaired
+}
+
 export function parseAssistantMessageV2(assistantMessage: string): AssistantMessageContent[] {
+	const toolUseNames = getToolUseNames()
 	// VdevAI: models behind OpenAI-compatible gateways frequently emit
 	// `<write_file>`/`<create_file>` instead of our canonical `<write_to_file>`.
 	// Normalise before parsing so those routes can still drive the agent.
 	assistantMessage = normalizeToolAliases(assistantMessage)
+	assistantMessage = repairMalformedToolTags(assistantMessage, toolUseNames)
 
 	const contentBlocks: AssistantMessageContent[] = []
 	let currentTextContentStart = 0 // Index where the current text block started
@@ -43,7 +69,7 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
 	// Precompute tags for faster lookups
 	const toolUseOpenTags = new Map<string, string>()
 	const toolParamOpenTags = new Map<string, ToolParamName>()
-	for (const name of getToolUseNames()) {
+	for (const name of toolUseNames) {
 		toolUseOpenTags.set(`<${name}>`, name)
 	}
 	for (const name of toolParamNames) {

@@ -67,6 +67,13 @@ export const POOL = {
 	 * thinking models otherwise sit silently for minutes; rotating beats waiting.
 	 */
 	firstTokenTimeoutMs: 30_000,
+	/**
+	 * Abort when a response that has already started goes silent. The 30s
+	 * first-token watchdog stops covering the attempt after the first chunk, so a
+	 * stalled stream used to leave the task on "VdevAI is on it" indefinitely.
+	 * Generous enough for a slow tool-call payload, short enough to fail over.
+	 */
+	streamIdleTimeoutMs: 120_000,
 	/** How long a 429'd key stays out of rotation, when Retry-After is absent. */
 	defaultCooldownMs: 60_000,
 	/** Faster cool-down for transient 5xx / network errors. */

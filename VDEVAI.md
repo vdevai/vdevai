@@ -127,25 +127,27 @@ On a 2 vCPU CPU-only VM, `qwen2.5:3b` measured roughly 1.5 tok/s prompt evaluati
 - the compact prompt variant is available for capable machines;
 - any change that silently enables Ollama as a default fallback must be rejected.
 
-## Current operations status (29 November 2026)
+## Current operations status (4 December 2026)
 
-- The VS Code/Open VSX package is validated for production (`flavor=prod`, `api=https://api.vdevai.com`,
-  `payments=live`) but has not been published.
-- VdevAI docs and troubleshooting are live on `https://vdevai.com/docs/`, including terminal, checkpoints, rules,
-  auto-approve, hooks, worktrees, MCP and Claude Code pages.
-- Dodo live products and the webhook `https://api.vdevai.com/v1/billing/webhook` are configured. Dodo still returns
-  `403 MERCHANT_NOT_LIVE`; paid checkout cannot complete until the merchant verification/KYC and payout forms are
-  approved in Dodo.
+- Version **1.0.0** is built and verified for production (`flavor=prod`, `api=https://api.vdevai.com`,
+  `payments=live`, `npm run verify:vsix`). Marketplace and Open VSX uploads are done manually from
+  `dist/vdevai-1.0.0.vsix`.
+- VdevAI docs and troubleshooting are live on `https://www.vdevai.com/docs/`, including terminal, checkpoints,
+  rules, auto-approve, hooks, worktrees, MCP and Claude Code pages.
+- **Dodo live payments are enabled** (merchant approved). Live checkout, the webhook
+  `https://api.vdevai.com/v1/billing/webhook` and the six live product ids are configured; production stays in
+  `live_mode`.
+- The Cloud API reports its build at `GET /healthz` (`version` + `APP_SHA`), refuses a second active subscription,
+  exposes `POST /v1/billing/reconcile` for a dropped webhook, and honours `TRUST_PROXY` for the client IP.
 - Provider keys remain in VS Code SecretStorage. No provider keys or Dodo secrets are committed to this repository.
 
 ### Pending work
 
-1. Finish Dodo merchant verification and run the first live Pro checkout/webhook test.
-2. Rotate `BLOG_GITHUB_TOKEN` after its earlier exposure in chat tooling.
-3. Wire `TRUST_PROXY` into API rate-limit and trial IP extraction.
-4. Complete legal review of the site's terms, privacy and refund pages.
-5. Publish the verified VSIX to the VS Code Marketplace and Open VSX.
-6. Optional: self-host Google Fonts and remove duplicate security headers.
+1. Rotate `BLOG_GITHUB_TOKEN` after its earlier exposure in chat tooling.
+2. Add Marketplace screenshots/GIFs (absolute URLs) and complete the store uploads.
+3. Complete legal review of the site's terms, privacy and refund pages.
+4. Install the updated `deploy/nginx-vdevai.conf` on the VPS host (needs root) and raise Litestream retention.
+5. Optional: self-host Google Fonts and remove duplicate security headers.
 
 ## Legal and brand
 

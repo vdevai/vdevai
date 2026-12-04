@@ -330,6 +330,24 @@ export class FailoverHandler implements ApiHandler {
 				}
 			}, POOL.firstTokenTimeoutMs)
 			const startedAt = Date.now()
+			// The first-token watchdog above stops covering the attempt once the
+			// first chunk lands, so a stream that goes silent mid-response used to
+			// hang the whole turn ("VdevAI is on it" forever). Abort it instead and
+			// surface an actionable error.
+			let idleTimer: NodeJS.Timeout | undefined
+			let idleFired = false
+			const resetIdle = () => {
+				if (idleTimer) {
+					clearTimeout(idleTimer)
+				}
+				idleTimer = setTimeout(() => {
+					idleFired = true
+					Logger.warn(
+						`[${BRAND.displayName}] ${slot.provider}/${slot.model} stream idle for ${Math.round(POOL.streamIdleTimeoutMs / 1000)}s — aborting`,
+					)
+					handler.abort?.()
+				}, POOL.streamIdleTimeoutMs)
+			}
 			this.trace.push({ kind: "attempt", provider: slot.provider, model: slot.model, estimate: estInputTokens, cap })
 			try {
 				Logger.log(`[${BRAND.displayName}] Trying ${slot.provider}/${slot.model} (~${estInputTokens} tokens)`)
@@ -340,9 +358,13 @@ export class FailoverHandler implements ApiHandler {
 						started = true
 						latencyMs = Date.now() - startedAt
 					}
+					resetIdle()
 					yield chunk
 				}
 				clearTimeout(watchdog)
+				if (idleTimer) {
+					clearTimeout(idleTimer)
+				}
 				if (!started) {
 					// Stream finished without a single chunk: reasoning-only models such as
 					// groq/gpt-oss do this occasionally. Rotating is more productive than
@@ -361,8 +383,16 @@ export class FailoverHandler implements ApiHandler {
 				return
 			} catch (error) {
 				clearTimeout(watchdog)
+				if (idleTimer) {
+					clearTimeout(idleTimer)
+				}
 				// Mid-stream failures cannot be retried transparently.
 				if (started) {
+					if (idleFired) {
+						throw new Error(
+							`${slot.provider}/${slot.model} stopped responding (no data for ${Math.round(POOL.streamIdleTimeoutMs / 1000)}s). The turn was aborted — send the message again to continue.`,
+						)
+					}
 					throw error
 				}
 				if (!watchdogFired && !isRetryable(error, othersRemain)) {

@@ -362,8 +362,8 @@ Open VSX: <https://open-vsx.org/extension/vdevai/vdevai>
 
 # AUTHORS
 
-VdevAI is developed by Swarna Devi (trading as VdevAI) and contributors.
+VdevAI is developed by VdevAI and contributors.
 
 # COPYRIGHT
 
-Copyright © 2026 Swarna Devi (trading as VdevAI). Licensed under the Apache License 2.0.
+Copyright © 2026 VdevAI. Licensed under the Apache License 2.0.

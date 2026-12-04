@@ -1,7 +1,7 @@
 # Trademarks
 
 "VdevAI", the VdevAI name, the `</>` mark and VdevAI logos are trademarks of
-Swarna Devi (trading as VdevAI). All rights reserved.
+VdevAI. All rights reserved.
 
 The Apache License 2.0 grants copyright and patent rights only. It does not
 grant permission to use VdevAI trademarks, logos or branding.

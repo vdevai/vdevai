@@ -2,7 +2,25 @@
 
 **VdevAI is an independent AI coding agent for VS Code, built on the open-source Cline codebase and licensed under the Apache License 2.0.**
 
+<p align="center">
+  <img src="https://www.vdevai.com/marketplace/1-vdev-ai-coding-agent.png" alt="Other agents stop at HTTP 429 while VdevAI rotates a rate-limited key to the next provider in 0.3s and finishes the task" width="900" />
+</p>
+
 VdevAI is not affiliated with, endorsed by or sponsored by Cline Bot Inc. Cline is a trademark of Cline Bot Inc. See [`NOTICE`](./NOTICE) and [`TRADEMARKS.md`](./TRADEMARKS.md).
+
+## Screenshots
+
+**Live failover chain in the sidebar.** Four pooled keys, the active one rotating on a rate limit, Ollama as the offline fallback.
+
+![VdevAI sidebar showing a four-key failover chain with Project Intelligence active](https://www.vdevai.com/marketplace/2-vdevai-vscode-extension.png)
+
+**A real task.** Groq hit a 429, Gemini 2.5 Flash took over in 0.3s, the edit landed and all 14 tests passed — in one uninterrupted turn.
+
+![VdevAI completing a task after an automatic key hop, with the test suite passing in the terminal](https://www.vdevai.com/marketplace/3-vdevai-opensource-coding-agent.png)
+
+**Key rotation settings.** Drag to reorder, blank rows are ignored, and keys stay in VS Code SecretStorage.
+
+![VdevAI Settings → AI Key Rotation with seven failover slots, five ready](https://www.vdevai.com/marketplace/4-vdevai-unlimited-coding.png)
 
 ## Current status (4 December 2026)
 

@@ -60,7 +60,7 @@ Drag rows to set failover priority, verify keys live with **Save & test**, and k
 
 ## Get Started in 10 Seconds
 
-1. **Install VdevAI** from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=vdevai.vdevai) or [Open VSX](https://open-vsx.org/extension/vdevai/vdevai) (VSCodium, Cursor, Windsurf).
+1. **Install VdevAI** from Marketplace.
 2. **Add AI keys — or sign in.** Open **Settings → AI Key Rotation** and paste one or more keys (Groq, Google Gemini, OpenAI, DeepSeek, OpenRouter…), or click **Sign in** with GitHub to claim **10 free VdevAI Credits** (GitHub accounts must be at least 30 days old).
 3. **Initialize Project Intelligence (optional).** Click the **`PI`** badge in the composer or run `/init-pi` for Turn-1 codebase awareness.
 

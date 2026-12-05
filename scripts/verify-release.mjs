@@ -55,6 +55,17 @@ if (relativeImages.length > 0) {
 	failures.push(`README.md uses relative image paths (broken on the Marketplace): ${relativeImages.join(", ")}`)
 }
 
+// Relative links 404 on the Marketplace as well: a `](./LICENSE)` resolves to
+// marketplace.visualstudio.com/.../LICENSE. Point repo files at GitHub instead.
+const relativeLinks = [...readme.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)]
+	.map((match) => match[1])
+	.filter((target) => !/^(https?:\/\/|mailto:|#)/.test(target))
+if (relativeLinks.length > 0) {
+	failures.push(
+		`README.md uses relative links (404 on the Marketplace; use https://github.com/vdevai/vdevai/blob/main/…): ${relativeLinks.join(", ")}`,
+	)
+}
+
 if (!skipTag) {
 	const tag = resolveTag()
 	if (!tag) {

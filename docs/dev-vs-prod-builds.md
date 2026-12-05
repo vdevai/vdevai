@@ -68,7 +68,7 @@ Three refusals are built in, because each one is a way to ship the wrong thing:
 
 `package:dev` and `package:prod` also delete the previous VSIX and re-read the
 stamp out of the finished `.vsix` (`extension/dist/build-info.json`), so a stale
-artifact or a broken `.vscodeignore` fails locally instead of on VM2.
+artifact or a broken `.vscodeignore` fails locally instead of on the test machine.
 
 ## Pointing a dev build at another host
 
@@ -79,24 +79,24 @@ same machine as the editor. To bake a different host:
 VDEVAI_DEV_CLOUD_BASE_URL=http://10.0.2.2:8787 npm run build:dev
 ```
 
-From VM2, `localhost` means **VM2** — the warning printed by the VM2 script says
-so. The runtime override `VDEVAI_CLOUD_BASE_URL` still wins for F5/launch
-configs; it is ignored by nothing, but it is not needed for packaged builds.
+On a second machine, `localhost` means **that machine**, so a dev build pointed
+at the default will not reach an API running on your workstation. The runtime
+override `VDEVAI_CLOUD_BASE_URL` still wins for F5/launch configs; it is not
+needed for packaged builds.
 
-## VM2 loop
+## Testing on a second machine
 
 ```bash
-bash ~/test-machine.sh                # FLAVOR=dev (default)
-FLAVOR=prod bash ~/test-machine.sh    # prod artifact
-DRY_RUN=1 bash ~/test-machine.sh      # build+package only
+npm run package:dev   # or package:prod, then copy the artifact
+code --user-data-dir /tmp/vdevai-test --extensions-dir /tmp/vdevai-test/ext \
+     --install-extension dist/vdevai-<flavor>.vsix
 ```
 
-The script now:
-
-1. runs `npm run package:<flavor>` (build → stamp → VSIX → stamp verified);
-2. prints the flavor, API URL and payments mode before copying;
-3. installs on VM2 and **cats the installed `dist/build-info.json`**, failing if
-   the machine holds a different flavor than requested.
+Before installing, compare the local `dist/build-info.json` with the copy inside
+the artifact (`unzip -p … extension/dist/build-info.json`). The flavor, API URL
+and payments mode must match what you asked for; `package:dev`/`package:prod`
+already fail when they don't, and the installed file answers "what am I running?"
+without launching the editor.
 
 ## Visible markers
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 OmniAgent contributors
+ * Copyright 2026 VdevAI contributors
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  *
  * Dependency-free self-test for the pure logic of the Day-1 MVP:

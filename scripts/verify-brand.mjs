@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Copyright 2026 OmniAgent contributors
+ * Copyright 2026 VdevAI contributors
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  *
  * Brand/manifest consistency check. Run with: npm run verify:brand

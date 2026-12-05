@@ -127,26 +127,15 @@ On a 2 vCPU CPU-only VM, `qwen2.5:3b` measured roughly 1.5 tok/s prompt evaluati
 - the compact prompt variant is available for capable machines;
 - any change that silently enables Ollama as a default fallback must be rejected.
 
-## Current operations status (4 December 2026)
+## Release status (4 December 2026)
 
-- Version **1.0.0** is built and verified for production (`flavor=prod`, `api=https://api.vdevai.com`,
-  `payments=live`, `npm run verify:vsix`). Marketplace and Open VSX uploads are done manually from
-  `dist/vdevai-1.0.0.vsix`.
-- VdevAI docs and troubleshooting are live on `https://www.vdevai.com/docs/`, including terminal, checkpoints,
-  rules, auto-approve, hooks, worktrees, MCP and Claude Code pages.
-- **Dodo live payments are enabled** (merchant approved). Live checkout, the webhook
-  `https://api.vdevai.com/v1/billing/webhook` and the six live product ids are configured; production stays in
-  `live_mode`.
-- The Cloud API reports its build at `GET /healthz` (`version` + `APP_SHA`), refuses a second active subscription,
-  exposes `POST /v1/billing/reconcile` for a dropped webhook, and honours `TRUST_PROXY` for the client IP.
-- Provider keys remain in VS Code SecretStorage. No provider keys or Dodo secrets are committed to this repository.
-
-### Pending work
-
-1. Keep internal ops notes in the private repository.
-2. Add Marketplace screenshots/GIFs (absolute URLs) and complete the store uploads.
-3. Complete legal review of the site's terms, privacy and refund pages.
-5. Optional: self-host Google Fonts and remove duplicate security headers.
+- Version **1.0.0** is the first public release, built as `flavor=prod` against `api=https://api.vdevai.com` with
+  live payments. The build refuses to produce a production artifact that points anywhere else.
+- The optional VdevAI Cloud service is live: Pro at **$7.99/month** with 1,000 credits, AI-AUTO + DEEP routing and
+  non-expiring credit packs.
+- Documentation and troubleshooting guides live on `https://www.vdevai.com/docs/`.
+- Provider keys remain in VS Code SecretStorage. No provider keys, customer data or payment secrets are committed
+  to this repository.
 
 ## Legal and brand
 

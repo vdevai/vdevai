@@ -1,4 +1,5 @@
 # Progress
-- 1.0.0 shipped and prod-verified (`flavor=prod`, `api.vdevai.com`, `payments=live`, `verify:vsix`); Marketplace/Open VSX uploads done manually from `dist/vdevai-1.0.0.vsix`.
-- Dodo live payments enabled; docs live at www.vdevai.com/docs (terminal, checkpoints, rules, auto-approve, hooks, worktrees, MCP, Claude Code).
-- Next: keep `.project-ai/` budgets (overview 2k / patterns 2.5k / progress 1.5k) and turn-1-only injection invariant intact.
+- 1.0.0 is the first public release: `flavor=prod`, `api.vdevai.com`, live payments, verified by the `verify:manifest` / `verify:vsix` / `verify:release` scripts.
+- The client is Apache-2.0; the optional hosted VdevAI Cloud service is separate proprietary software.
+- Delivered in this release: trust-aware client IP, a second checkout refused when a subscription exists, a clear `MERCHANT_NOT_LIVE` error code, `POST /v1/billing/reconcile`, production-only container dependencies, `www` canonicals and a 29-URL sitemap.
+- Next: keep the Marketplace screenshots current and grow the provider catalog and troubleshooting guides.

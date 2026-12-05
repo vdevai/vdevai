@@ -54,9 +54,9 @@ API answers `This API key is a test mode key`, and the script says so.
 ## 2. The failure that actually happened (2026-11-26)
 
 ```
-payment  pay_redacted   succeeded   amount redacted   2026-11-26
-         metadata {account_id: account_redacted, plan: pro}
-         subscription sub_redacted  ->  active   $7.99 / Month
+payment  pay_…redacted      succeeded   (amount redacted)   2026-11-26
+         metadata {account_id: acct_…redacted, plan: pro}
+         subscription sub_…redacted  ->  active   $7.99 / Month
          payment_link https://test.checkout.dodopayments.com/...   <- test mode
 ```
 
@@ -64,8 +64,8 @@ The payment, the subscription and the linkage metadata were all correct. The
 webhook was not:
 
 ```
-ep_redacted  https://similar-...trycloudflare.com/v1/billing/webhook   NXDOMAIN
-ep_redacted  https://capture-...trycloudflare.com/v1/billing/webhook   NXDOMAIN
+ep_…redacted  https://<quick-tunnel>.trycloudflare.com/v1/billing/webhook   NXDOMAIN
+ep_…redacted  https://<quick-tunnel>.trycloudflare.com/v1/billing/webhook   NXDOMAIN
 ```
 
 Both endpoints were `cloudflared` quick tunnels created on 2026-11-18. Quick
@@ -77,6 +77,7 @@ endpoint registered at all.
 rejects unsigned traffic with `INVALID_WEBHOOK_SIGNATURE` ("Webhook timestamp is
 missing or stale"), i.e. it implements Standard Webhooks verification correctly.
 
+Fix applied: repointed the first endpoint at `https://api.vdevai.com/v1/billing/webhook`
 and disabled the expired tunnel endpoint. What still needs a human: **resend the
 missed event** (dashboard -> Webhooks -> endpoint -> Events -> Resend
 `subscription.active`), or grant the plan directly.

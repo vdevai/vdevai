@@ -29,7 +29,7 @@
 * **🛡️ Plan & Act Modes:** switch between read-only **Plan** mode to review architecture before touching a file, and **Act** mode for autonomous multi-file edits, terminal commands and test verification.
 * **🔌 MCP & Tool Ecosystem:** connect Model Context Protocol (MCP) servers, run terminal commands with live shell integration, and review diffs with one-click **View Changes** / **Explain Changes**.
 * **🏠 Local-First & Private:** no mandatory account or login. Keys stay encrypted in **VS Code SecretStorage**, there is no telemetry, and optional **Ollama** support lets you work completely offline.
-* **☁️ VdevAI Cloud (optional):** zero key setup — sign in with GitHub for **10 free VdevAI Credits**, or upgrade to **VdevAI Cloud Pro ($7.99/month)** with 1,000 Credits/month and hosted **AI-AUTO** + **DEEP** routing. If Cloud is unavailable or your quota runs out, the task continues on your own keys.
+* **☁️ VdevAI Cloud (optional):** zero key setup — sign in with GitHub for **10 free VdevAI Credits**, or upgrade to **VdevAI Cloud Pro ($7.99/month)** with 1,000 Credits/month and hosted **AI-AUTO** + **DEEP** routing. If your credits are fully utilized, the task continues on your own keys.
 
 ## Screenshots
 

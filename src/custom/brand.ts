@@ -33,7 +33,7 @@ export const BRAND = {
 	/** Extension `publisher` in package.json (VS Code extension id prefix). */
 	publisher: "vdevai",
 	/** Marketplace display name. */
-	displayName: "VdevAI",
+	displayName: "VdevAI - AI Coding Agent",
 	/** Prefix for every contributed command id, e.g. `vdevai.settingsButtonClicked`. */
 	commandPrefix: "vdevai",
 	/** Activity bar container id. */

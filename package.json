@@ -1,8 +1,8 @@
 {
 	"name": "vdevai",
-	"displayName": "VdevAI",
+	"displayName": "VdevAI - AI Coding Agent",
 	"description": "Non-stop AI coding agent with automatic key rotation, Project Intelligence & cloud plans.",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"icon": "assets/icons/icon.png",
 	"galleryBanner": {
 		"color": "#0f172a",

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-12-08
+
+### Changed
+
+- Updated extensions marketplace metadata (display name is now "VdevAI - AI Coding Agent").
+
 ## [1.0.0] - 2026-12-04
 
 First public release on the VS Code Marketplace and Open VSX.

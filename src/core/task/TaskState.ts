@@ -71,6 +71,12 @@ export class TaskState {
 	apiRequestCount = 0
 	apiRequestsSinceLastTodoUpdate = 0
 	currentFocusChainChecklist: string | null = null
+	/**
+	 * True when the active request started as a follow-up after an earlier
+	 * `attempt_completion`. Used to give the summarizer a fresh checklist
+	 * instead of the stale, fully-checked list from the completed request.
+	 */
+	startedNewRequestAfterCompletion = false
 	todoListWasUpdatedByUser = false
 
 	// Task Abort / Cancellation

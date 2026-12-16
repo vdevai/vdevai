@@ -51,6 +51,7 @@ function createConfig() {
 		cancelRunningCommandTool: sinon.stub().resolves(false),
 		doesLatestTaskCompletionHaveNewChanges: sinon.stub().resolves(false),
 		updateFCListFromToolResponse: sinon.stub().resolves(),
+		resetFocusChainForNewRequest: sinon.stub().resolves(),
 		shouldAutoApproveTool: sinon.stub().returns([true, true]),
 		reinitExistingTaskFromId: sinon.stub().resolves(),
 		applyLatestBrowserSettings: sinon.stub().resolves(undefined),

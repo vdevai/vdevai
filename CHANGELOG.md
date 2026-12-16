@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.2] - 2026-12-16
+
+### Fixed
+
+- Compaction no longer sends the agent back to already-completed work. After `summarize_task`, every user message except the first pair is deleted, so the model-written summary was the only record of the active request and a drift there made a follow-up ("3 new tasks") reopen the earlier completed task. The continuation prompt now carries an authoritative, verbatim `ACTIVE USER REQUEST` block extracted deterministically from the conversation history (plus a "requests already completed — do NOT redo" list) that explicitly outranks the summary. Mid-task answers, resume-box instructions, interruptions and tool-denial feedback are treated as part of the current request; a request is only marked completed when an `attempt_completion` actually followed it.
+- The summarize prompt again anchors on the newest `<feedback>`/`<user_message>` block instead of the original `<task>`, asks for the current work/next step, and forbids completing the task merely because an earlier checklist is fully checked.
+- Follow-ups after a completion start a fresh focus-chain checklist: the stale, fully-checked list from the previous request no longer survives into the new one (or into compaction), which previously let the model conclude the old work was still the task. A missing checklist stays optional, so one-line follow-ups are unaffected.
+- Compaction prompt/consumer mismatch from the three-section schema rewrite: `## REQUIRED FILES` is parsed again (the old `9. Required Files:` regex never matched) and Project Intelligence recognizes the `## COMPLETED & VERIFIED TASKS` / `## CURRENT ACTIVE REQUEST` / `## KEY TECHNICAL STATE` headings, so its pre-compaction flush and summary milestones work again.
+- The completion double-check now verifies against the current request instead of the original `say: "task"` text.
+- The status HUD no longer reports "Task stopped / Resume to continue" while a request is streaming or after a normal tool step. Cancellation is derived only from `api_req_started.cancelReason === "user_cancelled"` (or a legacy `task_cancelled` row) instead of regex-scanning arbitrary message text (the request payload and `read_file` rows embed file contents, so words like "cancelled" flipped the HUD mid-turn). A finished tool/command row now shows "Processing the result".
+
 ## [1.0.1] - 2026-12-08
 
 ### Changed
@@ -52,67 +63,5 @@ First public release on the VS Code Marketplace and Open VSX.
 - Live Dodo product IDs, API key and webhook are configured; live payments are enabled.
 - Extension packaging is flavor-stamped: a production VSIX refuses to build without live payments and an
   `https://api.vdevai.com` endpoint, and `npm run verify:vsix` proves the artifact's contents before release.
-
-## [0.3.0] - 2026-11-23
-
-### Changed
-
-- VdevAI Cloud has a **single paid plan: Pro at $7.99/month**. It includes both AI-AUTO and DEEP.
-- Pro includes **1,000 VdevAI Credits / month** with a 0–100% usage meter, 1 device and 1 concurrent Cloud task.
-- DEEP now defaults to **DeepSeek V4 Pro** (`deepseek/deepseek-v4-pro`) at ~**$0.24/active hour** (~11.8h/month).
-- The **premium model picker is available on Pro and only in DEEP mode**; choosing AI-AUTO always uses the alias.
-- Retired Starter/Max subscriptions are normalized to Pro entitlements instead of being downgraded.
-
-### Added
-
-- Non-expiring VdevAI Credits add-ons: **$5 → 600**, **$10 → 1,250** (default), **$20 → 2,600**, **$50 → 6,750** and **$100 → 14,000**.
-- Dashboard credit slider (defaults to $10) and GPT-6.1 Terra in the premium DEEP picker.
-
-### Notes
-
-- Credit packs keep **no hourly or monthly cap** and never expire; an active Pro subscription is required to buy or spend them.
-
-## [0.2.0] - 2026-11-23
-
-### Changed
-
-- Cloud prices are now **Starter $7.99**, **Pro $17.99** and **Max $27.99** per month.
-- Monthly AI budgets are **$2.84 / $6.60 / $10.36**; 5-hour bursts are **$0.75 / $1.75 / $2.75**.
-- All paid plans use a unified **160k server / 128k client context window**.
-- AUTO routes **DeepSeek V4.1 Flash** for both PLAN and ACT on every paid plan.
-- Max DEEP routes **Claude Sonnet 5.5**, with GPT-5.6 Terra as a fallback.
-- Estimated active hours are now **26.8h / 62.3h / 97.7h** for AUTO; Max DEEP is ~11.8h/month.
-
-### Added
-
-- Optional **$10 AI credit pack** ($3.60 non-expiring credit) with a drawdown ledger.
-- Preflight quota reservations to prevent concurrent overspend.
-- OpenRouter `session_id` / `prompt_cache_key` sticky routing and exact provider tags.
-- Anthropic `cache_control` breakpoints for DEEP caching.
-- Mode-aware "estimated hours" in the sidebar and dashboard.
-
-## [0.1.0] - 2026-11-18
-
-### Added
-
-- Optional VdevAI Cloud plans with hosted AUTO / DEEP routing.
-- In-process provider pool with ordered keys, failover and prompt budgeting.
-- Local Ollama provider (opt-in).
-- Device approval and revocation for cloud plans.
-- 5-hour burst and monthly usage budgets with estimated active hours.
-
-### Changed
-
-- Starter is now **$6.99/month**; Pro is **$9.99** and Max is **$19.99**.
-- Starter and Pro highlight automatic fallback to the user's free BYOK / local
-  rotation.
-- TURBO was removed; legacy `vdev-turbo` requests map to AUTO.
-- The legacy offline Pro license no longer gates paid plans.
-
-### Security
-
-- Provider keys remain in VS Code SecretStorage and are never sent to the
-  webview or VdevAI Cloud.
-- Upstream analytics/error-reporting integrations were removed.
 
 See the public repository releases for the current build.

@@ -141,7 +141,10 @@ describe("MissionHud task state", () => {
 	it("shows STOP and a resume hint for the current cancellation", () => {
 		mocks.messages = [
 			{ say: "task", text: "cancel me" },
-			{ say: "task_cancelled", text: "Task cancelled" },
+			{
+				say: "api_req_started",
+				text: JSON.stringify({ request: "…", cost: 0, cancelReason: "user_cancelled" }),
+			},
 		]
 
 		render(<MissionHud poolActive={true} />)
@@ -149,6 +152,44 @@ describe("MissionHud task state", () => {
 		expect(screen.getByText("Task stopped")).toBeInTheDocument()
 		expect(screen.getByText("Resume to continue")).toBeInTheDocument()
 		expect(screen.getByText("STOP status")).toBeInTheDocument()
+	})
+
+	it("does not call a normal tool turn 'Task stopped' when its text says cancel", () => {
+		// Regression: the old heuristic regex-scanned the last message text, so a
+		// read_file payload (or the api_req_started request body) containing the
+		// word "cancelled" flipped the HUD to STOP mid-turn.
+		mocks.messages = [
+			{ say: "task", text: "audit the cancel flow" },
+			{
+				say: "tool",
+				text: JSON.stringify({
+					tool: "readFile",
+					path: "src/core/task/index.ts",
+					content: 'await abortStream("user_cancelled")\n// task cancelled by user',
+				}),
+			},
+		]
+
+		render(<MissionHud poolActive={true} />)
+
+		expect(screen.queryByText("Task stopped")).not.toBeInTheDocument()
+		expect(screen.queryByText("Resume to continue")).not.toBeInTheDocument()
+		expect(screen.getByText("Processing the result")).toBeInTheDocument()
+	})
+
+	it("never claims stopped while an API request is streaming", () => {
+		mocks.messages = [
+			{ say: "task", text: "fix the abort path" },
+			{
+				say: "api_req_started",
+				text: JSON.stringify({ request: "… reverted cancelled edits …" }),
+			},
+		]
+
+		render(<MissionHud poolActive={true} />)
+
+		expect(screen.queryByText("Task stopped")).not.toBeInTheDocument()
+		expect(screen.getByText(/Waiting for /)).toBeInTheDocument()
 	})
 
 	it("only promises 'you can proceed' when the Proceed button exists", () => {

@@ -116,6 +116,23 @@ describe("Project Intelligence local fallbacks", () => {
 		expect(parsed.next).to.include("Write docs")
 	})
 
+	it("parses the three-section compaction schema", () => {
+		const summary = `## COMPLETED & VERIFIED TASKS (DO NOT REPEAT)
+- Fixed the token accounting in the context manager
+- Verified the command row labels
+
+## CURRENT ACTIVE REQUEST (EXECUTE ONLY THIS)
+- Wire the new buttons into the pool HUD
+
+## KEY TECHNICAL STATE
+- Active progress: editing MissionHud.tsx
+- Constraints: keep the plain mode layout`
+
+		const parsed = parseSummaryForPi(summary)
+		expect(parsed.milestones).to.include("Fixed the token accounting in the context manager")
+		expect(parsed.next).to.include("Wire the new buttons into the pool HUD")
+	})
+
 	it("returns empty sections for an empty summary", () => {
 		const parsed = parseSummaryForPi(undefined)
 		expect(parsed.milestones).to.deep.equal([])

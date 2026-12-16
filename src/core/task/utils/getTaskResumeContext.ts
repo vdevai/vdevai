@@ -6,7 +6,7 @@ import type { ClineMessage } from "@shared/ExtensionMessage"
  * resumption prompt. The full request is already in the conversation history;
  * this is only an anchor so the model knows which request is still active.
  */
-const MAX_ANCHOR_CHARS = 4000
+const MAX_ANCHOR_CHARS = 8_000
 
 export interface TaskResumeContext {
 	/**

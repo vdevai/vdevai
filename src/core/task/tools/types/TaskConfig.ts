@@ -115,6 +115,12 @@ export interface TaskCallbacks {
 
 	updateFCListFromToolResponse: (taskProgress: string | undefined) => Promise<void>
 
+	/**
+	 * Clears the focus-chain checklist when a new user request starts (a
+	 * post-completion follow-up) so the next checklist describes the new work.
+	 */
+	resetFocusChainForNewRequest: () => Promise<void>
+
 	shouldAutoApproveTool: (toolName: ClineDefaultTool) => boolean | [boolean, boolean]
 	shouldAutoApproveToolWithPath: (toolName: ClineDefaultTool, path?: string) => Promise<boolean>
 

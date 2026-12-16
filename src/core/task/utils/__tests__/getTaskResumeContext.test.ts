@@ -71,7 +71,7 @@ describe("getTaskResumeContext", () => {
 	})
 
 	it("caps very long request anchors", () => {
-		const longRequest = "x".repeat(5000)
+		const longRequest = "x".repeat(9_000)
 		const context = getTaskResumeContext([createMessage({ say: "user_feedback", text: longRequest })])
 
 		context.latestUserRequest!.length.should.be.below(longRequest.length)

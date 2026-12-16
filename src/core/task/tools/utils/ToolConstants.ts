@@ -61,6 +61,7 @@ export const TASK_CALLBACKS_KEYS = [
 	"executeCommandTool",
 	"doesLatestTaskCompletionHaveNewChanges",
 	"updateFCListFromToolResponse",
+	"resetFocusChainForNewRequest",
 	"shouldAutoApproveToolWithPath",
 	"postStateToWebview",
 	"reinitExistingTaskFromId",

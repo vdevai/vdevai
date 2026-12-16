@@ -142,6 +142,7 @@ function createTaskConfig(
 			cancelRunningCommandTool: sinon.stub().resolves(false),
 			doesLatestTaskCompletionHaveNewChanges: sinon.stub().resolves(false),
 			updateFCListFromToolResponse: sinon.stub().resolves(),
+			resetFocusChainForNewRequest: sinon.stub().resolves(),
 			shouldAutoApproveTool: sinon.stub().returns([true, true]),
 			shouldAutoApproveToolWithPath: sinon.stub().resolves(false),
 			postStateToWebview: sinon.stub().resolves(),

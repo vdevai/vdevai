@@ -73,23 +73,27 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 
 	const apiReq = useMemo(() => [...messages].reverse().find((m) => m.say === "api_req_started"), [messages])
 
-	const isWorking = useMemo(() => {
-		if (!apiReq?.text) return false
+	const apiReqInfo = useMemo(() => {
+		if (!apiReq?.text) return undefined
 		try {
-			const info = JSON.parse(apiReq.text) as {
+			return JSON.parse(apiReq.text) as {
 				cost?: number
 				cancelReason?: string
 				streamingFailedMessage?: string
 			}
-			// A failed request is finished. `cost` is never written on the error
-			// path, so without this the HUD kept counting "Waiting for the AI
-			// model · 200s" long after the turn had surfaced an error.
-			if (info.streamingFailedMessage || info.cancelReason) return false
-			return typeof info.cost !== "number"
 		} catch {
-			return false
+			return undefined
 		}
 	}, [apiReq])
+
+	const isWorking = useMemo(() => {
+		if (!apiReqInfo) return false
+		// A failed request is finished. `cost` is never written on the error
+		// path, so without this the HUD kept counting "Waiting for the AI
+		// model · 200s" long after the turn had surfaced an error.
+		if (apiReqInfo.streamingFailedMessage || apiReqInfo.cancelReason) return false
+		return typeof apiReqInfo.cost !== "number"
+	}, [apiReqInfo])
 
 	useEffect(() => {
 		if (!isWorking) return
@@ -126,13 +130,13 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 		return "the AI model"
 	}, [messages])
 
-	const completed = useMemo(() => {
-		// A task can finish, then the user can keep chatting, and terminal output
-		// can keep arriving from a background command. Only the latest *meaningful*
-		// message decides whether we are still in the completed state.
-		const last = [...messages].reverse().find((m) => !isTerminalOutput(m))
-		return last?.say === "completion_result" || last?.ask === "completion_result"
-	}, [messages])
+	// Ignore trailing terminal chatter so the last real step drives the label.
+	const lastMeaningful = useMemo(() => [...messages].reverse().find((m) => !isTerminalOutput(m)), [messages])
+
+	const completed = useMemo(
+		() => lastMeaningful?.say === "completion_result" || lastMeaningful?.ask === "completion_result",
+		[lastMeaningful],
+	)
 
 	// A trailing `ask` means the turn is blocked on the user (approval, follow-up,
 	// tool confirmation). Terminal output is *not* a user decision — the
@@ -153,13 +157,16 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 		return last?.ask === "command_output"
 	}, [messages])
 
-	// Only the latest meaningful row decides whether the *current* turn was
-	// cancelled. Scanning every historical row made a fresh task show
-	// "Task stopped / IDLE" just because a previous turn had been cancelled.
+	// Only the extension's own cancellation marker decides this. Scanning
+	// arbitrary text (api_req_started embeds the whole request, a read_file row
+	// embeds the file preview) made a normal turn read "Task stopped / Resume to
+	// continue" whenever the payload happened to contain "cancel" or "abort".
+	// `say: "task_cancelled"` is kept for old saved tasks.
 	const wasCancelled = useMemo(() => {
-		const last = [...messages].reverse().find((m) => !isTerminalOutput(m))
-		return last?.say === "task_cancelled" || /cancel+ed|aborted/i.test(last?.text ?? "")
-	}, [messages])
+		if (isWorking) return false
+		if (lastMeaningful?.say === "task_cancelled") return true
+		return lastMeaningful === apiReq && apiReqInfo?.cancelReason === "user_cancelled"
+	}, [isWorking, lastMeaningful, apiReq, apiReqInfo])
 
 	const { status, tone } = useMemo<{ status: string; tone: Tone }>(() => {
 		const last = messages[messages.length - 1]
@@ -169,9 +176,13 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 		// "Proceed While Running" button must not turn into "Waiting for your input".
 		if (isTerminalOutput(last)) return { status: "Running a command", tone: "work" }
 		if (awaitingUser) return { status: "Waiting for your input", tone: "warn" }
+		// A live request always wins. The HUD must never claim the task stopped
+		// while the model is still streaming, which is what the old
+		// text-sniffing cancellation check did.
+		if (isWorking) return { status: `Waiting for ${providerLabel}`, tone: "work" }
 		if (wasCancelled) return { status: "Task stopped", tone: "idle" }
 		// Ignore trailing terminal chatter so the last real step drives the label.
-		const signal = [...messages].reverse().find((m) => !isTerminalOutput(m)) ?? last
+		const signal = lastMeaningful ?? last
 		// Tool rows are authoritative: the summarizer's payload is a summary of the
 		// conversation and mentions read_file/write_to_file, and
 		// `api_req_started` embeds the whole formatted request (including previous
@@ -182,9 +193,7 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 		if (tool === "summarizeTask") return { status: "Condensing the conversation", tone: "work" }
 		if (tool === "attempt_completion") return { status: "Wrapping up", tone: "work" }
 		if (signal.say === "api_req_started") {
-			return isWorking
-				? { status: `Waiting for ${providerLabel}`, tone: "work" }
-				: { status: "Ready when you are", tone: "idle" }
+			return { status: "Ready when you are", tone: "idle" }
 		}
 		const text = signal.text ?? ""
 		const lower = text.toLowerCase()
@@ -231,9 +240,13 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 				tone: "warn",
 			}
 		}
-		if (isWorking) return { status: `Waiting for ${providerLabel}`, tone: "work" }
+		// A tool or command row that finished with no request in flight: the agent
+		// is processing the result and will continue. "Ready when you are" (and
+		// certainly "Task stopped") would read as a hang.
+		if (signal.say === "tool" || signal.say === "command" || signal.ask === "command")
+			return { status: "Processing the result", tone: "work" }
 		return { status: "Ready when you are", tone: "idle" }
-	}, [messages, completed, awaitingUser, wasCancelled, isWorking, providerLabel])
+	}, [messages, lastMeaningful, completed, awaitingUser, wasCancelled, isWorking, providerLabel])
 
 	// Short phase word rendered inside the spinner ring.
 	const phaseWord = useMemo(() => {
@@ -266,7 +279,9 @@ export const MissionHud = ({ poolActive = true, taskText, toolbar }: MissionHudP
 		tone === "work"
 			? status === "Running a command"
 				? `Command still running${elapsed > 0 ? ` · ${elapsed}s` : ""}${canProceed ? " · you can proceed" : ""}`
-				: `${providerLabel}${elapsed > 0 ? ` · ${elapsed}s` : ""}`
+				: status === "Processing the result"
+					? "Continuing from the last step"
+					: `${providerLabel}${elapsed > 0 ? ` · ${elapsed}s` : ""}`
 			: tone === "done"
 				? "Task finished — review the changes"
 				: tone === "warn"

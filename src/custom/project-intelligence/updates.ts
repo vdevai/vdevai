@@ -212,16 +212,20 @@ export function parseSummaryForPi(summary: string | undefined): SummarySections 
 
 	const lines = summary.replace(/\r\n/g, "\n").split("\n")
 	let current: "milestones" | "next" | undefined
-	const headingRe = /^\s*\d+\.\s+(.+?)\s*:?\s*$/
+	// Parse the summary by heading. Supports both the numbered Cline schema
+	// and the VdevAI three-section schema (`## COMPLETED & VERIFIED TASKS`,
+	// `## CURRENT ACTIVE REQUEST`, `## KEY TECHNICAL STATE`).
+	const numberedHeadingRe = /^\s*\d+\.\s+(.+?)\s*:?\s*$/
+	const markdownHeadingRe = /^\s*#{2,4}\s+(.+?)\s*$/
 
 	for (const rawLine of lines) {
 		const line = rawLine.trim()
-		const heading = headingRe.exec(line)
-		if (heading) {
-			const name = heading[1] ?? ""
-			if (/problem solving|current work/i.test(name)) {
+		const numbered = numberedHeadingRe.exec(line)
+		const headingName = numbered?.[1] ?? markdownHeadingRe.exec(line)?.[1]
+		if (headingName) {
+			if (/completed & verified|problem solving|current work/i.test(headingName)) {
 				current = "milestones"
-			} else if (/pending tasks|next step/i.test(name)) {
+			} else if (/current active request|pending tasks|next step|key technical state/i.test(headingName)) {
 				current = "next"
 			} else {
 				current = undefined
@@ -241,6 +245,9 @@ export function parseSummaryForPi(summary: string | undefined): SummarySections 
 			.replace(/^[-*+]\s+/, "")
 			.replace(/^\[[xX ]?\]\s*/, "")
 			.trim()
+		if (/^(?:required files?|active progress|constraints?|gotchas?)\b/i.test(normalized)) {
+			continue
+		}
 		const cleaned = cleanBullet(normalized)
 		if (cleaned.length < 8) {
 			continue

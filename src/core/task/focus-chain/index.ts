@@ -326,6 +326,36 @@ export class FocusChainManager {
 	}
 
 	/**
+	 * Clears the checklist when a new user request starts (typically a follow-up
+	 * sent after an `attempt_completion`).
+	 *
+	 * The checklist is task-scoped today, so a fully-checked list from the
+	 * previous request survives the follow-up. After a compaction the model then
+	 * sees "all items completed" for work that is not the current request and can
+	 * either redo it or declare the old work done.
+	 *
+	 * Clearing the list keeps small follow-ups working: with no list,
+	 * `generateFocusChainInstructions()` only *recommends* a checklist (it never
+	 * requires one), `task_progress` stays optional, and
+	 * `updateFCListFromToolResponse(undefined)` simply finds no file to read.
+	 */
+	public async resetForNewRequest(): Promise<void> {
+		this.taskState.currentFocusChainChecklist = null
+		this.taskState.todoListWasUpdatedByUser = false
+		this.taskState.apiRequestsSinceLastTodoUpdate = 0
+		this.hasTrackedFirstProgress = false
+
+		try {
+			const taskDir = await ensureTaskDirectoryExists(this.taskId)
+			await fs.unlink(getFocusChainFilePath(taskDir, this.taskId))
+		} catch {
+			// The file only exists once a checklist was written.
+		}
+
+		await this.postStateToWebview()
+	}
+
+	/**
 	 * Evaluates multiple conditions to determine if focus chain list instructions should be included in the AI prompt.
 	 * Returns true when in plan mode, after mode switches, when user edits exist, or at reminder intervals.
 	 * @requires this.mode, this.taskState, and this.focusChainSettings to be initialized

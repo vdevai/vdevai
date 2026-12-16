@@ -112,6 +112,7 @@ export class ToolExecutor {
 		private cancelRunningCommandTool: () => Promise<boolean>,
 		private doesLatestTaskCompletionHaveNewChanges: () => Promise<boolean>,
 		private updateFCListFromToolResponse: (taskProgress: string | undefined) => Promise<void>,
+		private resetFocusChainForNewRequest: () => Promise<void>,
 		private switchToActMode: () => Promise<boolean>,
 		private cancelTask: () => Promise<void>,
 
@@ -177,6 +178,7 @@ export class ToolExecutor {
 				cancelRunningCommandTool: this.cancelRunningCommandTool,
 				doesLatestTaskCompletionHaveNewChanges: this.doesLatestTaskCompletionHaveNewChanges,
 				updateFCListFromToolResponse: this.updateFCListFromToolResponse,
+				resetFocusChainForNewRequest: this.resetFocusChainForNewRequest,
 				sayAndCreateMissingParamError: this.sayAndCreateMissingParamError,
 				removeLastPartialMessageIfExistsWithType: this.removeLastPartialMessageIfExistsWithType,
 				shouldAutoApproveTool: this.shouldAutoApproveTool.bind(this),

@@ -66,6 +66,7 @@ import { USER_CONTENT_TAGS } from "@shared/messages/constants"
 import { convertClineMessageToProto } from "@shared/proto-conversions/cline-message"
 import { ClineDefaultTool, READ_ONLY_TOOLS } from "@shared/tools"
 import { ClineAskResponse } from "@shared/WebviewMessage"
+import { formatCurrentTime } from "@utils/current-time"
 import {
 	isClaude4PlusModelFamily,
 	isGPT5ModelFamily,
@@ -73,7 +74,6 @@ import {
 	isNextGenModelFamily,
 	isParallelToolCallingEnabled,
 } from "@utils/model-utils"
-import { formatCurrentTime } from "@utils/current-time"
 import { arePathsEqual, getDesktopDir } from "@utils/path"
 import { filterExistingFiles } from "@utils/tabFiltering"
 import cloneDeep from "clone-deep"
@@ -665,6 +665,7 @@ export class Task {
 			this.cancelBackgroundCommand.bind(this),
 			() => this.checkpointManager?.doesLatestTaskCompletionHaveNewChanges() ?? Promise.resolve(false),
 			this.FocusChainManager?.updateFCListFromToolResponse.bind(this.FocusChainManager) || (async () => {}),
+			this.FocusChainManager?.resetForNewRequest.bind(this.FocusChainManager) || (async () => {}),
 			this.switchToActModeCallback.bind(this),
 			this.cancelTask,
 			// Atomic hook state helpers for ToolExecutor
@@ -1504,6 +1505,21 @@ export class Task {
 		// instructions into the resume box, those are appended separately below —
 		// they refine the active request, they do not erase it.
 		const latestUserRequest = resumeContext.latestUserRequest
+
+		// A follow-up after completed work (or an interrupted follow-up) is a
+		// NEW request. The previous checklist describes finished work and must
+		// not survive into it: after a compaction a fully-checked old list made
+		// the model redo the old request or declare it complete.
+		const startsNewRequest =
+			Boolean(responseText?.trim()) ||
+			Boolean(responseImages && responseImages.length > 0) ||
+			Boolean(responseFiles && responseFiles.length > 0) ||
+			resumeContext.latestRequestIsActive
+		if (startsNewRequest && (wasCompletedTask || resumeContext.hasCompletedWork)) {
+			await this.FocusChainManager?.resetForNewRequest()
+			this.taskState.startedNewRequestAfterCompletion = true
+		}
+
 		const [taskResumptionMessage, userResponseMessage] = formatResponse.taskResumption(
 			mode === "plan" ? "plan" : "act",
 			agoText,
@@ -2803,6 +2819,7 @@ export class Task {
 					this.stateManager.getGlobalSettingsKey("focusChainSettings"),
 					this.cwd,
 					isMultiRootEnabled(this.stateManager),
+					{ requiresFreshChecklist: this.taskState.startedNewRequestAfterCompletion },
 				),
 			})
 		}

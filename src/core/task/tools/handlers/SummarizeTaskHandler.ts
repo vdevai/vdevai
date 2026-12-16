@@ -4,8 +4,10 @@ import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import { executePreCompactHookWithCleanup, HookCancellationError } from "@core/hooks/precompact-executor"
 import { continuationPrompt } from "@core/prompts/contextManagement"
 import { formatResponse } from "@core/prompts/responses"
+import { parseRequiredFiles } from "@core/prompts/summaryParsing"
 import { ensureTaskDirectoryExists } from "@core/storage/disk"
 import { StateManager } from "@core/storage/StateManager"
+import { formatActiveUserRequestAnchor, getActiveUserRequest } from "@core/task/utils/getActiveUserRequest"
 import { resolveWorkspacePath } from "@core/workspace"
 import { extractFileContent } from "@integrations/misc/extract-file-content"
 import { ClineSayTool } from "@shared/ExtensionMessage"
@@ -39,6 +41,17 @@ export class SummarizeTaskHandler implements IToolHandler, IPartialBlockHandler 
 			}
 
 			config.taskState.consecutiveMistakeCount = 0
+
+			// Capture the request that is actually in progress BEFORE the history
+			// is truncated. After `keep: "none"` truncation every user message
+			// except the first pair is deleted, so without this anchor the only
+			// record of the current request is the model-written summary — and a
+			// drift there sends the agent back to already-completed work.
+			const activeRequest = getActiveUserRequest({
+				apiHistory: config.messageState.getApiConversationHistory(),
+				clineMessages: config.messageState.getClineMessages(),
+			})
+			const requestAnchor = formatActiveUserRequestAnchor(activeRequest)
 
 			// Variable to store context modification from PreCompact hook
 			let hookContextModification: string | undefined
@@ -117,21 +130,9 @@ export class SummarizeTaskHandler implements IToolHandler, IPartialBlockHandler 
 			// We also impose a limit on the max number of chars these files reads can consume
 			const loadedFilePaths: string[] = []
 			let fileContents = ""
-			const filePathRegex = /9\.\s*(?:Optional\s+)?Required Files:\s*((?:\n\s*-\s*.+)+)/m
-			const match = context.match(filePathRegex)
+			const filePaths = parseRequiredFiles(context)
 
-			if (match) {
-				const fileListText = match[1]
-				const filePaths: string[] = []
-				const lines = fileListText.split("\n")
-
-				for (const line of lines) {
-					const pathMatch = line.match(/^\s*-\s*(.+)$/)
-					if (pathMatch) {
-						filePaths.push(pathMatch[1].trim())
-					}
-				}
-
+			if (filePaths.length > 0) {
 				let filesProcessed = 0
 				let filesLoaded = 0
 				let totalChars = 0
@@ -211,7 +212,7 @@ export class SummarizeTaskHandler implements IToolHandler, IPartialBlockHandler 
 			}
 
 			// Build the tool result with all components
-			let toolResultContent = continuationPrompt(context) + fileContents
+			let toolResultContent = continuationPrompt(context, requestAnchor) + fileContents
 
 			// Append hook's context modification if provided
 			if (hookContextModification) {
@@ -225,7 +226,11 @@ export class SummarizeTaskHandler implements IToolHandler, IPartialBlockHandler 
 			await flushProjectIntelligenceBeforeCompaction({
 				cwd: config.cwd,
 				summary: context,
-				taskProgress: config.taskState.currentFocusChainChecklist ?? undefined,
+				// A checklist from an earlier, completed request must not be flushed
+				// as if it described the current one.
+				taskProgress: config.taskState.startedNewRequestAfterCompletion
+					? undefined
+					: (config.taskState.currentFocusChainChecklist ?? undefined),
 				messages: config.messageState.getClineMessages(),
 			})
 			config.taskState.projectIntelligenceNeedsReinject = true

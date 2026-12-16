@@ -5,6 +5,7 @@ import { getHookModelContext } from "@core/hooks/hook-model-context"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import * as NotificationHook from "@core/hooks/notification-hook"
 import { formatResponse } from "@core/prompts/responses"
+import { getActiveUserRequest } from "@core/task/utils/getActiveUserRequest"
 import { processFilesIntoText } from "@integrations/misc/extract-text"
 import { showSystemNotification } from "@integrations/notifications"
 import { telemetryService } from "@services/telemetry"
@@ -31,18 +32,26 @@ import { getTaskCompletionTelemetry } from "../utils"
 
 const TASK_PREVIEW_MAX_CHARS = 8000
 
-function getInitialTaskPreview(config: TaskConfig): string | undefined {
-	const firstTaskMessage = config.messageState
-		.getClineMessages()
-		.find((message) => message.say === "task")
-		?.text?.trim()
-	if (!firstTaskMessage) {
+/**
+ * Preview of the request the model is currently working on.
+ *
+ * Using the first `say: "task"` row anchored the double-check to the ORIGINAL
+ * request, so a follow-up ("3 new tasks") was verified against the earlier,
+ * completed task and the model went back to it.
+ */
+function getCurrentRequestPreview(config: TaskConfig): string | undefined {
+	const active = getActiveUserRequest({
+		apiHistory: config.messageState.getApiConversationHistory(),
+		clineMessages: config.messageState.getClineMessages(),
+	})
+	const preview = [active.request, ...active.continuations].filter(Boolean).join("\n\n").trim()
+	if (!preview) {
 		return undefined
 	}
-	if (firstTaskMessage.length <= TASK_PREVIEW_MAX_CHARS) {
-		return firstTaskMessage
+	if (preview.length <= TASK_PREVIEW_MAX_CHARS) {
+		return preview
 	}
-	return `${firstTaskMessage.slice(0, TASK_PREVIEW_MAX_CHARS)}\n...[truncated]`
+	return `${preview.slice(0, TASK_PREVIEW_MAX_CHARS)}\n...[truncated]`
 }
 
 export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHandler {
@@ -110,18 +119,18 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 			// Remove the partial completion_result message that was shown during streaming
 			await config.callbacks.removeLastPartialMessageIfExistsWithType("say", "completion_result")
 
-			const taskPreview = getInitialTaskPreview(config)
-			const taskSection = taskPreview ? `\n\n<initial_task>\n${taskPreview}\n</initial_task>` : ""
+			const requestPreview = getCurrentRequestPreview(config)
+			const requestSection = requestPreview ? `\n\n<current_request>\n${requestPreview}\n</current_request>` : ""
 
 			return formatResponse.toolError(
-				"Before completing, re-verify your work against the original task requirements. Check that:\n" +
+				"Before completing, re-verify your work against the CURRENT user request (not an earlier, already-completed one). Check that:\n" +
 					"1. All requested changes have been made\n" +
 					"2. No steps were skipped or partially completed\n" +
 					"3. Edge cases and error handling are addressed\n" +
 					"4. The solution matches what was asked for, not just what was convenient\n" +
 					"5. Output files contain exactly what was specified--no extra columns, fields, debug output, or commentary\n" +
 					"6. If the task specifies numerical thresholds or accuracy targets, verify your result meets the criteria. If close but not passing, iterate rather than declaring completion" +
-					taskSection +
+					requestSection +
 					"\n\nIf everything checks out, call attempt_completion again with your final result.",
 			)
 		}
@@ -275,10 +284,20 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 		const { response, text, images, files: completionFiles } = await config.callbacks.ask("completion_result", "", false)
 		const prefix = "[attempt_completion] Result: Done"
 		if (response === "yesButtonClicked") {
+			config.taskState.startedNewRequestAfterCompletion = false
 			return prefix // signals to recursive loop to stop (for now this never happens since yesButtonClicked will trigger a new task)
 		}
 
 		await config.callbacks.say("user_feedback", text ?? "", images, completionFiles)
+
+		// A follow-up after a completion is a NEW request. Drop the previous
+		// checklist so a later compaction cannot treat the finished work as the
+		// active task (and the summarizer is asked for a fresh one).
+		const hasFollowUp = Boolean(text?.trim()) || Boolean(images && images.length > 0) || Boolean(completionFiles?.length)
+		if (hasFollowUp) {
+			await config.callbacks.resetFocusChainForNewRequest()
+			config.taskState.startedNewRequestAfterCompletion = true
+		}
 
 		// Run UserPromptSubmit hook when user provides post-completion feedback
 		let hookContextModification: string | undefined

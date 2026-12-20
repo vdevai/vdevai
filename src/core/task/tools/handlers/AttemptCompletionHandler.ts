@@ -5,6 +5,7 @@ import { getHookModelContext } from "@core/hooks/hook-model-context"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import * as NotificationHook from "@core/hooks/notification-hook"
 import { formatResponse } from "@core/prompts/responses"
+import { recordTaskCompletion } from "@core/task/milestonePromo"
 import { getActiveUserRequest } from "@core/task/utils/getActiveUserRequest"
 import { processFilesIntoText } from "@integrations/misc/extract-text"
 import { showSystemNotification } from "@integrations/notifications"
@@ -242,6 +243,19 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 		await config.callbacks.saveCheckpoint(true, completionMessageTs)
 		await addNewChangesFlagToLastCompletionResultMessage()
 		telemetryService.captureTaskCompleted(config.ulid, getTaskCompletionTelemetry(config))
+
+		// Milestone promo: count this completion once per task and surface the
+		// crossed milestone to the webview. Never blocks completion.
+		try {
+			const stateManager = config.services.stateManager
+			const { pending } = recordTaskCompletion(stateManager, config.ulid)
+			if (pending !== null) {
+				stateManager.setGlobalState("pendingMilestonePromo", pending)
+				await config.callbacks.postStateToWebview()
+			}
+		} catch (error) {
+			Logger.warn("[MilestonePromo] completion counter failed (non-fatal):", error)
+		}
 
 		// Project Intelligence: merge milestones/decisions into `.project-ai/`
 		// locally (no extra LLM request). Never blocks completion.

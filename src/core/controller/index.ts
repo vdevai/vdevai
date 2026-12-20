@@ -53,6 +53,7 @@ import { fetchRemoteConfig } from "../storage/remote-config/fetch"
 import { clearRemoteConfig } from "../storage/remote-config/utils"
 import { type PersistenceErrorEvent, StateManager } from "../storage/StateManager"
 import { Task } from "../task"
+import { initializeMilestonePromoOnOpen } from "../task/milestonePromo"
 import { sendMcpMarketplaceCatalogEvent } from "./mcp/subscribeToMcpMarketplaceCatalog"
 import { getClineOnboardingModels } from "./models/getClineOnboardingModels"
 import { appendClineStealthModels } from "./models/refreshOpenRouterModels"
@@ -924,6 +925,27 @@ export class Controller {
 		const environment = clineConfig.environment
 		const banners = BannerService.get().getActiveBanners() ?? []
 		const welcomeBanners = BannerService.get().getWelcomeBanners() ?? []
+		let pendingMilestonePromo = this.stateManager.getGlobalStateKey("pendingMilestonePromo")
+
+		// Existing-user path: on open, seed the completed-task counter from task
+		// history (first run only) and surface the highest crossed-but-unshown
+		// milestone so users who earned tasks before this feature still see a
+		// promo — not only after their next completion. Once shown, the webview
+		// acknowledges via clearMilestonePromo (sets lastShownMilestonePromo), so
+		// this never re-fires. Never blocks state hydration.
+		if (pendingMilestonePromo === undefined) {
+			try {
+				const init = initializeMilestonePromoOnOpen(this.stateManager, processedTaskHistory.length)
+				// The promo is only shown to signed-out users; seeding still runs so
+				// the counter is ready if they later sign out.
+				if (init.pending !== null && !userInfo) {
+					this.stateManager.setGlobalState("pendingMilestonePromo", init.pending)
+					pendingMilestonePromo = init.pending
+				}
+			} catch (error) {
+				Logger.warn("[MilestonePromo] open-time init failed (non-fatal):", error)
+			}
+		}
 
 		// Check OpenAI Codex authentication status
 		const { openAiCodexOAuthManager } = await import("@/integrations/openai-codex/oauth")
@@ -1017,6 +1039,7 @@ export class Controller {
 			banners,
 			welcomeBanners,
 			openAiCodexIsAuthenticated,
+			pendingMilestonePromo,
 		}
 	}
 

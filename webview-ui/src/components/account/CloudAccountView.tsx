@@ -210,7 +210,7 @@ export const CloudAccountView = () => {
 							<section className="vd-account-card vd-account-signup-card">
 								<p>
 									Sign up for an account to get access to the latest models, billing dashboard to view usage and
-									credits, and more upcoming features.
+									credits, and get 10 FREE AI credits.
 								</p>
 
 								{login ? (
@@ -244,7 +244,8 @@ export const CloudAccountView = () => {
 
 								<p className="vd-account-legal">
 									By continuing, you agree to the <a href="https://vdevai.com/terms">Terms of Service</a> and{" "}
-									<a href="https://vdevai.com/privacy">Privacy Policy</a> and <a href="https://vdevai.com/refund">Refund Policy</a>.
+									<a href="https://vdevai.com/privacy">Privacy Policy</a> and{" "}
+									<a href="https://vdevai.com/refund">Refund Policy</a>.
 								</p>
 							</section>
 						</div>

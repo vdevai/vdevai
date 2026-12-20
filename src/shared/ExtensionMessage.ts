@@ -119,6 +119,8 @@ export interface ExtensionState {
 	banners?: BannerCardData[]
 	welcomeBanners?: BannerCardData[]
 	openAiCodexIsAuthenticated?: boolean
+	/** Milestone crossed by the latest task that still needs its promo shown. */
+	pendingMilestonePromo?: number
 }
 
 export interface ClineMessage {

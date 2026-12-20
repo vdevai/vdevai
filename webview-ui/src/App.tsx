@@ -1,7 +1,8 @@
 import type { Boolean, EmptyRequest } from "@shared/proto/cline/common"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import AccountView from "./components/account/AccountView"
 import ChatView from "./components/chat/ChatView"
+import { MilestonePromoModal } from "./components/common/MilestonePromoModal"
 import HistoryView from "./components/history/HistoryView"
 import McpView from "./components/mcp/configuration/McpConfigurationView"
 import { Navbar } from "./components/menu/Navbar"
@@ -13,6 +14,14 @@ import { useShowNavbar } from "./context/PlatformContext"
 import { SetupWizard } from "./custom/onboarding/SetupWizard"
 import { Providers } from "./Providers"
 import { UiServiceClient } from "./services/grpc-client"
+
+// ----- TESTING ONLY -------------------------------------------------------
+// Set to true to force the milestone promo to always appear (ignores the
+// pending-milestone state, signed-in gating and dismissals). Set back to false
+// (or delete this block + the usage below) to restore production behavior.
+const FORCE_SHOW_MILESTONE_PROMO_FOR_TESTING = false
+const FORCED_PROMO_MILESTONE = 10
+// --------------------------------------------------------------------------
 
 const AppContent = () => {
 	const {
@@ -36,9 +45,31 @@ const AppContent = () => {
 		hideAccount,
 		hideWorktrees,
 		hideAnnouncement,
+		pendingMilestonePromo,
+		clineMessages: messages,
 	} = useExtensionState()
 	const { clineUser, organizations, activeOrganization } = useClineAuth()
 	const showNavbar = useShowNavbar()
+
+	// Dismiss milestone promos locally the moment the user acts, so the dialog
+	// never lingers while the extension round-trips the state update.
+	const [dismissedPromo, setDismissedPromo] = useState<number | undefined>(undefined)
+	// The promo is only shown on the homepage (no active task). Once a task has
+	// started the user is focused on the run/completion status and a celebratory
+	// popup there is just noise, so we hold the promo until they return home.
+	const isHomepage = messages.length === 0
+	// Only pitch Cloud credits to signed-out users; a signed-in user already has
+	// (or can reach) Cloud access, so the "claim free credits" promo is noise.
+	const activePromo = ((): number | undefined => {
+		if (!isHomepage) return undefined
+		if (FORCE_SHOW_MILESTONE_PROMO_FOR_TESTING) {
+			return dismissedPromo === FORCED_PROMO_MILESTONE ? undefined : FORCED_PROMO_MILESTONE
+		}
+		if (!clineUser && pendingMilestonePromo && pendingMilestonePromo !== dismissedPromo) {
+			return pendingMilestonePromo
+		}
+		return undefined
+	})()
 
 	const showUpdateAnnouncementModal = useCallback(() => {
 		setShowAnnouncement(true)
@@ -92,6 +123,12 @@ const AppContent = () => {
 				showAnnouncement={showAnnouncement}
 				showHistoryView={navigateToHistory}
 			/>
+			{/* Milestone promo: celebrate N completed tasks and nudge unsigned users
+			    toward 10 free Cloud credits. Hidden while the What's New modal is open
+			    so the two dialogs never stack; reappears after it closes. */}
+			{!showAnnouncement && (
+				<MilestonePromoModal milestone={activePromo} onDismiss={() => setDismissedPromo(activePromo)} />
+			)}
 		</div>
 	)
 }

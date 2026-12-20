@@ -94,6 +94,18 @@ const GLOBAL_STATE_FIELDS = {
 	dismissedBanners: { default: [] as Array<{ bannerId: string; dismissedAt: number }> },
 	// Path to worktree that should auto-open VdevAI sidebar when launched
 	worktreeAutoOpenPath: { default: undefined as string | undefined },
+	// Milestone promo: total completed tasks and which milestone was last shown.
+	// `lastMilestonePromoTaskUlid` guards against double-counting a task that
+	// calls attempt_completion more than once (e.g. via follow-up feedback).
+	completedTaskCount: { default: 0 as number },
+	lastShownMilestonePromo: { default: 0 as number },
+	lastMilestonePromoTaskUlid: { default: undefined as string | undefined },
+	// Marks that the completed-task counter has been seeded from task history
+	// so existing users (who earned tasks before this feature) are counted once.
+	milestonePromoSeeded: { default: false as boolean },
+	// A milestone crossed by the latest task that still needs to be shown in the
+	// webview. Set on completion, cleared once the promo is shown/clicked/closed.
+	pendingMilestonePromo: { default: undefined as number | undefined },
 } satisfies FieldDefinitions
 
 // Fields that map directly to ApiHandlerOptions in @shared/api.ts

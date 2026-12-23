@@ -21,7 +21,13 @@ describe("Cline Extension", () => {
 
 	it("should successfully execute the plus button command", async () => {
 		await new Promise((resolve) => setTimeout(resolve, 400))
-		await vscode.commands.executeCommand("cline.plusButtonClicked")
+		const packageJSON = JSON.parse(await readFile(packagePath, "utf8"))
+		const commands: Array<{ command: string }> = packageJSON.contributes.commands
+		const plusButtonCommand = commands.find((command) => command.command.endsWith(".plusButtonClicked"))?.command
+		if (!plusButtonCommand) {
+			throw new Error("No *.plusButtonClicked command declared in package.json")
+		}
+		await vscode.commands.executeCommand(plusButtonCommand)
 	})
 
 	// New test to verify xvfb and webview functionality

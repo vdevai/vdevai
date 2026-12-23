@@ -2,6 +2,7 @@
  * Terminal display utilities for rendering Cline messages in the CLI
  */
 
+import { sanitizeCompletionResult } from "@shared/completionResult"
 import type { ClineAsk, ClineMessage, ClineSay, ExtensionState } from "@shared/ExtensionMessage"
 import { originalConsoleError, originalConsoleLog } from "./console"
 
@@ -192,8 +193,10 @@ function formatAskMessage(message: ClineMessage, prefix: string, verbose: boolea
 		case "tool":
 			return `${prefix} ${style.tool("Use tool?")} ${message.text || ""}`
 
-		case "completion_result":
-			return `${prefix} ${style.success("Task completed")} ${message.text ? `- ${message.text}` : ""}`
+		case "completion_result": {
+			const result = sanitizeCompletionResult(message.text)
+			return `${prefix} ${style.success("Task completed")} ${result ? `- ${result}` : ""}`
+		}
 
 		case "api_req_failed":
 			return `${prefix} ${style.error("API request failed")} ${message.text || ""}`
@@ -233,7 +236,7 @@ function formatSayMessage(message: ClineMessage, prefix: string, verbose: boolea
 			return `${prefix} ${style.error("Error:")} ${message.text || ""}`
 
 		case "completion_result":
-			return `${prefix} ${style.success("✓ Completed:")} ${message.text || ""}`
+			return `${prefix} ${style.success("✓ Completed:")} ${sanitizeCompletionResult(message.text)}`
 
 		case "user_feedback":
 			return `${prefix} ${style.user("User:")} ${message.text || ""}`

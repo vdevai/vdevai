@@ -1,4 +1,10 @@
 # Progress
+- 2026-12-23: Dashboard "IDE mix" card now reads install_base.by_ide (promo-independent) and is live on app.vdevai.com.
+- 2026-12-23: CLI init path still bypasses common.ts initialize, so CLI installs are absent from install_events.
+- 2026-12-23: Local commit fcbed38 on main is not pushed to origin.
+- 2026-12-23: Install-report pipeline (client reportInstallOnce → POST /v1/install/report → install_events → install_base) confirmed live and promo-independent.
+- 2026-12-23: Dashboard "IDE mix" card is still fed by promo_funnel.by_ide; consider repointing to install_base.by_ide.
+- 2026-12-23: CLI init path bypasses common.ts initialize and appears to skip install reporting.
 - 1.0.0 is the first public release: `flavor=prod`, `api.vdevai.com`, live payments, verified by the `verify:manifest` / `verify:vsix` / `verify:release` scripts.
 - The client is Apache-2.0; the optional hosted VdevAI Cloud service is separate proprietary software.
 - Delivered in this release: trust-aware client IP, a second checkout refused when a subscription exists, a clear `MERCHANT_NOT_LIVE` error code, `POST /v1/billing/reconcile`, production-only container dependencies, `www` canonicals and a 29-URL sitemap.

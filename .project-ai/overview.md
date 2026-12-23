@@ -1,11 +1,28 @@
 # Overview
-- Stack: TypeScript 5.4 (root/webview), Node 20+, VS Code API (`engines.vscode ^1.95.0`, `@types/vscode 1.84`). Build: esbuild + Biome 2; protobuf via buf + ts-proto. UI: React 18, Vite 7, Tailwind 4, HeroUI, Radix, Storybook 9. CLI: React 19 + Ink, commander, vitest.
+- Stack:
+  - Node.js · TypeScript
+  - Frameworks/tools: Playwright, Tailwind CSS, esbuild, TypeScript
 - Layout:
-  - `src/` — VS Code extension host: providers, task loop, tools, storage, controllers, host adapters.
-  - `src/hosts/` — per-host adapters (vscode, standalone); host-agnostic logic in `src/core/` + `src/shared/`.
-  - `src/custom/` — VdevAI layer: brand, cloud (CloudAuthManager), licensing, pool/diagnostics, savings, project-intelligence.
-  - `webview-ui/` — React sidebar + settings panel and its tests/stories.
-  - `cli/` — `@vdevai/cli` package (own build via esbuild.mts, vitest).
-  - `proto/` — shared gRPC/protobuf contracts; `docs/`, `scripts/`, `assets/`, `evals/`, `tests/`.
-- Commands: install `npm install && npm install --prefix webview-ui`; build `npm run package` (prod) / `npm run build:dev`; lint `npm run lint`; types `npm run check-types`; unit `npm run test:unit`; webview `npm run test:webview`; integration `npm run test:integration`; e2e `npm run e2e`; CLI `npm run cli:build` + `npm run cli:test`. Release gates: `verify:manifest`, `verify:vsix`, `verify:brand`.
-- Entry points: `src/extension.ts` (activate/deactivate), `src/common.ts` (host-agnostic `initialize`/`tearDown`), `src/registry.ts` (command/view IDs), `src/config.ts`, `esbuild.mjs`.
+  - `assets/` — static assets
+  - `cli/` — CLI package
+  - `docs/` — documentation
+  - `evals/` — evaluation fixtures
+  - `fixtures/`
+  - `locales/`
+  - `proto/` — protobuf contracts
+  - `scripts/` — build/test scripts
+  - `src/` — source code
+  - `standalone/`
+  - `testing-platform/`
+  - `tests/` — tests
+  - `walkthrough/` — onboarding content
+  - `webview-ui/` — React sidebar UI
+- Commands:
+  - npm install
+  - test: `npm run test`
+  - lint: `npm run lint`
+  - check-types: `npm run check-types`
+  - format: `npm run format`
+  - dev: `npm run dev`
+- Entry points:
+  - `src/extension.ts`

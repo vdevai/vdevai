@@ -11,6 +11,7 @@
 /* eslint-disable no-console */
 // Console output is intentional here for plain text mode
 
+import { sanitizeCompletionResult } from "@shared/completionResult"
 import type { ClineMessage, ExtensionState } from "@shared/ExtensionMessage"
 import { StringRequest } from "@shared/proto/cline/common"
 import type { Controller } from "@/core/controller"
@@ -180,7 +181,9 @@ export async function runPlainTextTask(options: PlainTextTaskOptions): Promise<b
 			.sort(([aTs], [bTs]) => aTs - bTs)
 			.map(([_, msg]) => msg)
 			.at(-1)
-		process.stdout.write(msg + "\n")
+		// A nested `<task_progress>`/`<command>` block (or a stray closing tag) can
+		// survive inside the completion text; never print protocol tags to stdout.
+		process.stdout.write(sanitizeCompletionResult(msg) + "\n")
 	}
 
 	return !hasError
@@ -211,7 +214,7 @@ function handleMessageForPipeMode(message: ClineMessage, verbose: boolean): void
 			} else if (message.say === "api_req_finished") {
 				process.stderr.write(`API request finished\n`)
 			} else if (message.say === "completion_result" && fullText) {
-				process.stderr.write(`${fullText}\n`)
+				process.stderr.write(`${sanitizeCompletionResult(fullText)}\n`)
 			} else if (fullText) {
 				process.stderr.write(`${message.say}: ${fullText}\n`)
 			}

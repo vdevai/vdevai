@@ -11,6 +11,7 @@ import { processFilesIntoText } from "@integrations/misc/extract-text"
 import { showSystemNotification } from "@integrations/notifications"
 import { telemetryService } from "@services/telemetry"
 import { findLastIndex } from "@shared/array"
+import { sanitizeCompletionResult, sanitizePartialCompletionResult } from "@shared/completionResult"
 import { COMPLETION_RESULT_CHANGES_FLAG } from "@shared/ExtensionMessage"
 import { Logger } from "@shared/services/Logger"
 import { ClineDefaultTool } from "@shared/tools"
@@ -68,20 +69,15 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 	async handlePartialBlock(block: ToolUse, uiHelpers: StronglyTypedUIHelpers): Promise<void> {
 		const rawResult = uiHelpers.removeClosingTag(block, "result", block.params.result)
 		// Never flash `<pi_update>` / `<pi_init>` in the completion UI.
-		let result = stripPiUpdateFromPartial(rawResult)?.replace(/<pi_init>[\s\S]*$/i, "")
-		if (result) {
-			// `removeClosingTag` only strips *partial* trailing tags. A fully streamed
-			// `</result>` followed by `<command>…</command>`, a `<task_progress…>` block,
-			// or `</attempt_completion>` would still leak into the rendered completion
-			// message — especially when the XML is malformed (e.g. a stray quote in
-			// `<task_progress">`). Cut everything from the first structural tag that
-			// follows <result>; only the content before it is the visible result.
-			const boundary = result.search(/<\s*\/?\s*(?:command|task_progress|attempt_completion)\b|<\/\s*result\b/i)
-			if (boundary !== -1) {
-				result = result.slice(0, boundary)
-			}
-			result = result.replace(/<\/\s*result\s*$/i, "").trimEnd()
-		}
+		const withoutPi = stripPiUpdateFromPartial(rawResult)?.replace(/<pi_init>[\s\S]*$/i, "")
+		// `removeClosingTag` only strips *partial* trailing tags. A fully streamed
+		// `</result>` followed by `<command>…</command>`, a `<task_progress…>` block,
+		// or `</attempt_completion>` would still leak into the rendered completion
+		// message — especially when the XML is malformed (e.g. a stray quote in
+		// `<task_progress">`, or a checklist nested *inside* `<result>`, which the
+		// parser swallows into `params.result`). The shared sanitiser cuts everything
+		// from the first structural tag and hides half-written trailing tags.
+		const result = sanitizePartialCompletionResult(withoutPi)
 		if (result) {
 			await uiHelpers.say("completion_result", result, undefined, undefined, block.partial)
 		}
@@ -109,6 +105,15 @@ export class AttemptCompletionHandler implements IToolHandler, IPartialBlockHand
 		if (!result && piInitFiles) {
 			// The indexing task may return only the payload.
 			result = "Project Intelligence index updated."
+		}
+		// The parser ends `result` at the first `</result>`, so a nested
+		// `<task_progress>`/`<command>` block (or a stray closing tag) can still be
+		// part of the string. Strip it before it is shown, saved, copied or fed back
+		// to the model as user feedback.
+		result = sanitizeCompletionResult(result)
+		if (!result) {
+			config.taskState.consecutiveMistakeCount++
+			return await config.callbacks.sayAndCreateMissingParamError(this.name, "result")
 		}
 		block.params.result = result
 

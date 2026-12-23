@@ -1,5 +1,6 @@
 import { isCloudCreditsExhausted } from "@shared/cloud/quotaMessage"
 import { COMMAND_OUTPUT_STRING } from "@shared/combineCommandSequences"
+import { sanitizeCompletionResult } from "@shared/completionResult"
 import {
 	ClineApiReqInfo,
 	ClineAskQuestion,
@@ -1077,7 +1078,11 @@ export const ChatRowContent = memo(
 					}
 					case "completion_result":
 						const hasChanges = message.text?.endsWith(COMPLETION_RESULT_CHANGES_FLAG) ?? false
-						const text = hasChanges ? message.text?.slice(0, -COMPLETION_RESULT_CHANGES_FLAG.length) : message.text
+						const rawText = hasChanges ? message.text?.slice(0, -COMPLETION_RESULT_CHANGES_FLAG.length) : message.text
+						// Messages persisted before the sanitiser existed (and any nested
+						// `<task_progress>` the parser swallowed into `result`) would render
+						// the raw protocol tags inside the "Task Completed" card.
+						const text = sanitizeCompletionResult(rawText)
 
 						return (
 							<CompletionOutputRow
@@ -1272,7 +1277,10 @@ export const ChatRowContent = memo(
 					case "completion_result":
 						if (message.text) {
 							const hasChanges = message.text.endsWith(COMPLETION_RESULT_CHANGES_FLAG) ?? false
-							const text = hasChanges ? message.text.slice(0, -COMPLETION_RESULT_CHANGES_FLAG.length) : message.text
+							const rawText = hasChanges
+								? message.text.slice(0, -COMPLETION_RESULT_CHANGES_FLAG.length)
+								: message.text
+							const text = sanitizeCompletionResult(rawText)
 							return (
 								<CompletionOutputRow
 									explainChangesDisabled={explainChangesDisabled}

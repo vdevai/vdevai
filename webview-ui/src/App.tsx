@@ -1,3 +1,4 @@
+import { nextUnshownMilestone } from "@shared/cline/milestonePromo"
 import type { Boolean, EmptyRequest } from "@shared/proto/cline/common"
 import { useCallback, useEffect, useState } from "react"
 import AccountView from "./components/account/AccountView"
@@ -17,7 +18,7 @@ import { UiServiceClient } from "./services/grpc-client"
 
 // ----- TESTING ONLY -------------------------------------------------------
 // Set to true to force the milestone promo to always appear (ignores the
-// pending-milestone state, signed-in gating and dismissals). Set back to false
+// task-count gating, signed-in gating and dismissals). Set back to false
 // (or delete this block + the usage below) to restore production behavior.
 const FORCE_SHOW_MILESTONE_PROMO_FOR_TESTING = false
 const FORCED_PROMO_MILESTONE = 10
@@ -45,7 +46,8 @@ const AppContent = () => {
 		hideAccount,
 		hideWorktrees,
 		hideAnnouncement,
-		pendingMilestonePromo,
+		completedTaskCount,
+		lastShownMilestonePromo,
 		clineMessages: messages,
 	} = useExtensionState()
 	const { clineUser, organizations, activeOrganization } = useClineAuth()
@@ -60,15 +62,20 @@ const AppContent = () => {
 	const isHomepage = messages.length === 0
 	// Only pitch Cloud credits to signed-out users; a signed-in user already has
 	// (or can reach) Cloud access, so the "claim free credits" promo is noise.
+	//
+	// The milestone is derived from the completed-task *count* alone — never from
+	// "a task just finished". Any homepage visit after crossing a milestone shows
+	// the promo, so it does not depend on a completion in this session and it
+	// survives restarts.
 	const activePromo = ((): number | undefined => {
 		if (!isHomepage) return undefined
 		if (FORCE_SHOW_MILESTONE_PROMO_FOR_TESTING) {
 			return dismissedPromo === FORCED_PROMO_MILESTONE ? undefined : FORCED_PROMO_MILESTONE
 		}
-		if (!clineUser && pendingMilestonePromo && pendingMilestonePromo !== dismissedPromo) {
-			return pendingMilestonePromo
-		}
-		return undefined
+		if (clineUser) return undefined
+		const milestone = nextUnshownMilestone(completedTaskCount ?? 0, lastShownMilestonePromo ?? 0)
+		if (milestone === null || milestone === dismissedPromo) return undefined
+		return milestone
 	})()
 
 	const showUpdateAnnouncementModal = useCallback(() => {

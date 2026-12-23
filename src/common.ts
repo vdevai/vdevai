@@ -13,6 +13,7 @@ import { AgentConfigLoader } from "./core/task/tools/subagent/AgentConfigLoader"
 import { ExtensionRegistryInfo } from "./registry"
 import { ErrorService } from "./services/error"
 import { featureFlagsService } from "./services/feature-flags"
+import { reportInstallOnce } from "./services/install/InstallReportService"
 import { telemetryService } from "./services/telemetry"
 import { ClineTempManager } from "./services/temp"
 import { cleanupTestMode } from "./services/test/TestMode"
@@ -71,7 +72,37 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 	// Clean up orphaned file context warnings (startup cleanup)
 	FileContextTracker.cleanupOrphanedWarnings(stateManager)
 
+	// One-time install report (IDE + version), independent of the promo funnel.
+	// Fires on first run and again after an upgrade, so existing users are
+	// captured too. Non-blocking and failure-tolerant.
+	void reportInstallOnceIfNeeded(stateManager)
+
 	return webview
+}
+
+/**
+ * Report install metadata once per extension version.
+ *
+ * Guarded by `lastInstallReportVersion` so a normal reload is silent, while an
+ * upgrade (version change) re-reports — this is how existing users who predate
+ * the install-report feature are captured without any backfill job.
+ */
+async function reportInstallOnceIfNeeded(stateManager: StateManager): Promise<void> {
+	try {
+		const currentVersion = ExtensionRegistryInfo.version
+		if (stateManager.getGlobalStateKey("lastInstallReportVersion") === currentVersion) {
+			return
+		}
+		const sent = await reportInstallOnce()
+		// Only record the version after a successful send; a failed/offline attempt
+		// leaves the flag unset so the next activation retries. This is what makes
+		// the signal "at least once" for every install, existing users included.
+		if (sent) {
+			stateManager.setGlobalState("lastInstallReportVersion", currentVersion)
+		}
+	} catch (error) {
+		Logger.error("[InstallReport] install report skipped:", error)
+	}
 }
 
 async function showVersionUpdateAnnouncement(stateManager: StateManager) {

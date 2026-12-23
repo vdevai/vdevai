@@ -52,6 +52,16 @@ describe("milestonePromo math", () => {
 		// Nothing for zero/negative.
 		assert.equal(nextUnshownMilestone(0, 0), null)
 	})
+
+	it("derives the promo from the count alone, independent of completion events", () => {
+		// The homepage uses this pure function: no "just completed" input exists,
+		// so any count >= a milestone surfaces it on an ordinary homepage visit.
+		assert.equal(nextUnshownMilestone(6, 0), 5) // 6 tasks, nothing shown → 5
+		assert.equal(nextUnshownMilestone(6, 5), null) // already shown 5 → nothing
+		assert.equal(nextUnshownMilestone(9, 5), null) // still below 10
+		assert.equal(nextUnshownMilestone(10, 5), 10) // crossing 10 → 10
+		assert.equal(nextUnshownMilestone(27, 20), 25) // 27 tasks, 20 shown → 25
+	})
 })
 
 /** In-memory StateManager stub for the impure counter. */

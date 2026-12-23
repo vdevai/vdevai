@@ -106,6 +106,10 @@ const GLOBAL_STATE_FIELDS = {
 	// A milestone crossed by the latest task that still needs to be shown in the
 	// webview. Set on completion, cleared once the promo is shown/clicked/closed.
 	pendingMilestonePromo: { default: undefined as number | undefined },
+	// Last extension version whose install metadata was reported to the cloud
+	// (one-time IDE/version signal, independent of the promo funnel). Storing the
+	// version means an upgrade re-reports, so existing users are captured too.
+	lastInstallReportVersion: { default: undefined as string | undefined },
 } satisfies FieldDefinitions
 
 // Fields that map directly to ApiHandlerOptions in @shared/api.ts

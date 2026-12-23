@@ -925,26 +925,27 @@ export class Controller {
 		const environment = clineConfig.environment
 		const banners = BannerService.get().getActiveBanners() ?? []
 		const welcomeBanners = BannerService.get().getWelcomeBanners() ?? []
-		let pendingMilestonePromo = this.stateManager.getGlobalStateKey("pendingMilestonePromo")
-
-		// Existing-user path: on open, seed the completed-task counter from task
-		// history (first run only) and surface the highest crossed-but-unshown
-		// milestone so users who earned tasks before this feature still see a
-		// promo — not only after their next completion. Once shown, the webview
-		// acknowledges via clearMilestonePromo (sets lastShownMilestonePromo), so
-		// this never re-fires. Never blocks state hydration.
-		if (pendingMilestonePromo === undefined) {
-			try {
-				const init = initializeMilestonePromoOnOpen(this.stateManager, processedTaskHistory.length)
-				// The promo is only shown to signed-out users; seeding still runs so
-				// the counter is ready if they later sign out.
-				if (init.pending !== null && !userInfo) {
-					this.stateManager.setGlobalState("pendingMilestonePromo", init.pending)
-					pendingMilestonePromo = init.pending
-				}
-			} catch (error) {
-				Logger.warn("[MilestonePromo] open-time init failed (non-fatal):", error)
+		// Milestone promo is derived from the completed-task count alone — not
+		// from "did a task just finish". The webview shows it on the homepage
+		// whenever the count has crossed a milestone that has not been shown yet,
+		// so it appears on any homepage visit rather than only after a completion.
+		// The count is seeded from task history on first run so existing users are
+		// credited too.
+		let completedTaskCount = 0
+		let pendingMilestonePromo: number | undefined
+		try {
+			// Seed from the FULL history length, not the 100-item slice used for the
+			// webview payload — otherwise a heavy existing user would be seeded to
+			// 100 and see a bogus "100 tasks completed" promo.
+			const init = initializeMilestonePromoOnOpen(this.stateManager, (taskHistory || []).length)
+			completedTaskCount = init.count
+			// Only pitch Cloud credits to signed-out users. Seeding still runs so
+			// the counter is ready if they later sign out.
+			if (!userInfo) {
+				pendingMilestonePromo = init.pending ?? undefined
 			}
+		} catch (error) {
+			Logger.warn("[MilestonePromo] open-time init failed (non-fatal):", error)
 		}
 
 		// Check OpenAI Codex authentication status
@@ -1040,6 +1041,8 @@ export class Controller {
 			welcomeBanners,
 			openAiCodexIsAuthenticated,
 			pendingMilestonePromo,
+			completedTaskCount,
+			lastShownMilestonePromo: Number(this.stateManager.getGlobalStateKey("lastShownMilestonePromo") ?? 0),
 		}
 	}
 

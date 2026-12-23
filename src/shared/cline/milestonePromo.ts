@@ -5,7 +5,7 @@
  * every 5 tasks (15, 20, 25, ...). A promo is shown once per milestone.
  */
 
-/** Actions we log for the funnel: rendered → clicked Sign in → closed. */
+/** Actions we log for the funnel: rendered -> clicked Sign in -> closed. */
 export const MILESTONE_PROMO_ACTIONS = ["shown", "clicked_signin", "closed"] as const
 export type MilestonePromoAction = (typeof MILESTONE_PROMO_ACTIONS)[number]
 
@@ -29,6 +29,17 @@ export function milestoneForCount(count: number): number | null {
 }
 
 /**
+ * Highest milestone at or below `count`, or null when `count` is below the
+ * first one. Closed form (no loop) so it is cheap enough to evaluate on every
+ * state post: milestones are 3, 5, then every multiple of 5 from 10 onward.
+ */
+export function latestMilestoneAtOrBelow(count: number): number | null {
+	if (!Number.isInteger(count) || count < MILESTONE_PROMO_SEEDS[0]) return null
+	if (count >= 10) return Math.floor(count / MILESTONE_PROMO_STEP) * MILESTONE_PROMO_STEP
+	return count >= 5 ? 5 : 3
+}
+
+/**
  * Milestone that should be shown now, or null. A milestone already presented
  * (`lastShown >= milestone`) is suppressed so each milestone is shown once.
  */
@@ -40,19 +51,15 @@ export function pendingMilestone(count: number, lastShown: number): number | nul
 }
 
 /**
- * Highest milestone `<= count` that has not yet been shown, or null.
+ * Highest milestone at or below `count` that has not yet been shown, or null.
  *
- * Used for the "existing user on extension open" path: a user who already
- * completed (say) 6 tasks when the feature shipped should still see their most
- * recent crossed milestone (5) once, rather than only future completions. Older
- * milestones below it are considered already passed and skipped — we show at
- * most one promo per open, always the most relevant one.
+ * Drives the homepage promo straight from the task count: a user with 6
+ * completed tasks sees milestone 5 until it is shown/dismissed, then nothing
+ * until 10. Deliberately independent of whether a task *just* completed - the
+ * count alone decides, so the promo can appear on any homepage visit.
  */
 export function nextUnshownMilestone(count: number, lastShown: number): number | null {
-	if (!Number.isInteger(count) || count <= 0) return null
-	// Walk down from `count` to the nearest milestone we haven't shown yet.
-	for (let candidate = count; candidate > lastShown; candidate--) {
-		if (isMilestone(candidate)) return candidate
-	}
-	return null
+	const milestone = latestMilestoneAtOrBelow(count)
+	if (milestone === null) return null
+	return milestone > lastShown ? milestone : null
 }

@@ -121,6 +121,15 @@ export interface ExtensionState {
 	openAiCodexIsAuthenticated?: boolean
 	/** Milestone crossed by the latest task that still needs its promo shown. */
 	pendingMilestonePromo?: number
+	/** Total completed tasks, used by the homepage milestone promo. */
+	completedTaskCount?: number
+	/**
+	 * Highest milestone already shown/dismissed. The webview derives the promo
+	 * straight from `completedTaskCount` + this value, so the popup appears on
+	 * any homepage visit once a milestone is crossed — it does not depend on a
+	 * task having *just* completed.
+	 */
+	lastShownMilestonePromo?: number
 }
 
 export interface ClineMessage {

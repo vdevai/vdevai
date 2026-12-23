@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.4] - 2026-12-23
+
+### Fixed
+
+- Minor UI bug fixes.
+
+### Changed
+
+- Coding agent improvements.
+
 ## [1.0.3] - 2026-12-20
 
 ### Fixed

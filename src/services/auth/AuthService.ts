@@ -71,6 +71,11 @@ export class AuthService {
 	protected _handlerToController = new Map<StreamingResponseHandler<AuthState>, Controller>()
 	protected _controller: Controller
 	protected _refreshPromise: Promise<string | undefined> | null = null
+	// Tracks the one-time startup restore (`restoreRefreshTokenAndRetrieveAuthInfo`).
+	// Consumers (initial webview auth broadcast, install report) await this so they
+	// observe the *restored* auth state instead of a transient signed-out snapshot
+	// during the brief pre-restore window on launch.
+	protected _restorePromise: Promise<void> | null = null
 
 	/**
 	 * Creates an instance of AuthService.
@@ -311,23 +316,44 @@ export class AuthService {
 	 * This is typically called when the extension is activated.
 	 */
 	async restoreRefreshTokenAndRetrieveAuthInfo(): Promise<void> {
-		try {
-			this._clineAuthInfo = await this.retrieveAuthInfo()
-			if (this._clineAuthInfo) {
-				this._authenticated = true
-				await this.sendAuthStatusUpdate()
-			} else {
-				Logger.warn("No user found after restoring auth token")
+		const promise = (async () => {
+			try {
+				this._clineAuthInfo = await this.retrieveAuthInfo()
+				if (this._clineAuthInfo) {
+					this._authenticated = true
+					await this.sendAuthStatusUpdate()
+				} else {
+					Logger.warn("No user found after restoring auth token")
+					this._authenticated = false
+					this._clineAuthInfo = null
+					telemetryService.captureAuthLoggedOut(this._provider.name, LogoutReason.ERROR_RECOVERY)
+				}
+			} catch (error) {
+				Logger.error("Error restoring auth token:", error)
 				this._authenticated = false
 				this._clineAuthInfo = null
 				telemetryService.captureAuthLoggedOut(this._provider.name, LogoutReason.ERROR_RECOVERY)
+				return
 			}
-		} catch (error) {
-			Logger.error("Error restoring auth token:", error)
-			this._authenticated = false
-			this._clineAuthInfo = null
-			telemetryService.captureAuthLoggedOut(this._provider.name, LogoutReason.ERROR_RECOVERY)
-			return
+		})()
+		this._restorePromise = promise
+		// Keep the (settled) promise around so late awaiters resolve immediately.
+		await promise
+	}
+
+	/**
+	 * Awaits the in-flight startup auth restore, if any, so callers observe the
+	 * restored (signed-in) state rather than a transient signed-out snapshot
+	 * during the brief pre-restore window on launch. Resolves immediately when no
+	 * restore is pending (e.g. after startup completes) or once it settles.
+	 */
+	async waitForAuthRestore(): Promise<void> {
+		if (this._restorePromise) {
+			try {
+				await this._restorePromise
+			} catch {
+				// Restore failures are handled inside restore; never throw to callers.
+			}
 		}
 	}
 
@@ -366,6 +392,12 @@ export class AuthService {
 		if (requestId) {
 			getRequestRegistry().registerRequest(requestId, cleanup, { type: "authStatusUpdate_subscription" }, responseStream)
 		}
+
+		// Wait for the startup restore (if still in flight) before sending the
+		// initial status, so a signed-in user isn't reported as signed-out — that
+		// transient snapshot both popped the milestone promo on launch and made
+		// the install report miss the account id.
+		await this.waitForAuthRestore()
 
 		// Send the current authentication status immediately
 		try {

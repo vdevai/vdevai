@@ -1,4 +1,7 @@
 # Progress
+- 2026-12-23: v1.0.4 prod VSIX rebuilt from the working tree and installed locally (vdevai.vdevai@1.0.4); unit 1610, webview 283, CLI 413, integration 573 all pa…
+- 2026-12-23: Commit 7b73cb6 pushed to origin/main: shared completion-result sanitizer wired into handler, CLI and webview.
+- 2026-12-23: Bump version/changelog when these post-tag changes are released.
 - 2026-12-23: Dashboard "IDE mix" card now reads install_base.by_ide (promo-independent) and is live on app.vdevai.com.
 - 2026-12-23: CLI init path still bypasses common.ts initialize, so CLI installs are absent from install_events.
 - 2026-12-23: Local commit fcbed38 on main is not pushed to origin.
@@ -7,5 +10,4 @@
 - 2026-12-23: CLI init path bypasses common.ts initialize and appears to skip install reporting.
 - 1.0.0 is the first public release: `flavor=prod`, `api.vdevai.com`, live payments, verified by the `verify:manifest` / `verify:vsix` / `verify:release` scripts.
 - The client is Apache-2.0; the optional hosted VdevAI Cloud service is separate proprietary software.
-- Delivered in this release: trust-aware client IP, a second checkout refused when a subscription exists, a clear `MERCHANT_NOT_LIVE` error code, `POST /v1/billing/reconcile`, production-only container dependencies, `www` canonicals and a 29-URL sitemap.
-- Next: keep the Marketplace screenshots current and grow the provider catalog and troubleshooting guides.
+- …

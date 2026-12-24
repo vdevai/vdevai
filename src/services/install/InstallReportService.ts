@@ -3,10 +3,11 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
-import { ClineEnv } from "@/config"
+import { resolveCloudBaseUrl } from "@/custom/brand"
 import { HostRegistryInfo } from "@/registry"
+import { AuthService } from "@/services/auth/AuthService"
 import { buildBasicClineHeaders } from "@/services/EnvUtils"
-import { getDistinctId } from "@/services/logging/distinctId"
+import { getAnonymousInstallId } from "@/services/logging/distinctId"
 import { fetch } from "@/shared/net"
 import { Logger } from "@/shared/services/Logger"
 
@@ -29,13 +30,25 @@ const FETCH_TIMEOUT_MS = 8000
 export async function reportInstallOnce(): Promise<boolean> {
 	try {
 		const hostInfo = HostRegistryInfo.get()
-		const distinctId = getDistinctId()
+		// Key by the *anonymous* install id so a single physical install always
+		// maps to one row regardless of sign-in state (getDistinctId() flips to
+		// the account id after login, which would create a duplicate row).
+		const distinctId = getAnonymousInstallId()
 		if (!distinctId) {
 			Logger.warn("[InstallReport] Skipped: distinct id not initialised")
 			return false
 		}
 
-		const url = new URL("/v1/install/report", ClineEnv.config().apiBaseUrl).toString()
+		// Attribute to the signed-in account when available so the dashboard can
+		// report IDE mix for registered users, separate from anonymous installs.
+		// anonymous installs simply omit it. No PII beyond the internal account uuid.
+		const userId = await getSignedInUserId()
+
+		// Use the flavor-resolved Cloud base URL (e.g. https://api.vdevai.com
+		// for prod). `ClineEnv.config().apiBaseUrl` is intentionally empty in
+		// VdevAI's local-only endpoint config, which made `new URL(...)` throw and
+		// the report never reach the backend, leaving the dashboard empty.
+		const url = new URL("/v1/install/report", resolveCloudBaseUrl()).toString()
 		const controller = new AbortController()
 		const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
 
@@ -48,6 +61,7 @@ export async function reportInstallOnce(): Promise<boolean> {
 				},
 				body: JSON.stringify({
 					distinct_id: distinctId,
+					user_id: userId,
 					surface: getSurface(),
 					ide: getIdeName(),
 					version: (hostInfo?.extensionVersion ?? "unknown").slice(0, 64),
@@ -69,6 +83,23 @@ export async function reportInstallOnce(): Promise<boolean> {
 		// Never let analytics break the UX; the caller retries next activation.
 		Logger.error("[InstallReport] Failed to report install:", error)
 		return false
+	}
+}
+
+/** Signed-in account id (internal uuid), or undefined when logged out. */
+async function getSignedInUserId(): Promise<string | undefined> {
+	try {
+		const authService = AuthService.getInstance()
+		// On launch the install report can fire before the controller's async
+		// auth restore finishes; awaiting it ensures a signed-in user is
+		// attributed instead of being recorded as anonymous.
+		await authService.waitForAuthRestore()
+		const user = authService.getInfo()?.user
+		const uid = user?.uid?.trim()
+		return uid ? uid.slice(0, 128) : undefined
+	} catch {
+		// Auth not initialised yet (e.g. CLI init path) — treat as anonymous.
+		return undefined
 	}
 }
 

@@ -18,6 +18,13 @@ export interface ClineAuthContextType {
 	clineUser: ClineUser | null
 	organizations: UserOrganization[] | null
 	activeOrganization: UserOrganization | null
+	/**
+	 * True once the first auth-status update has been received (signed in OR
+	 * signed out). Until then `clineUser` is `null` simply because auth hasn't
+	 * hydrated yet, which must not be mistaken for "signed out" — e.g. the
+	 * milestone promo must not pop for a signed-in user during this window.
+	 */
+	authResolved: boolean
 }
 
 export const ClineAuthContext = createContext<ClineAuthContextType | undefined>(undefined)
@@ -25,6 +32,9 @@ export const ClineAuthContext = createContext<ClineAuthContextType | undefined>(
 export const ClineAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 	const [user, setUser] = useState<ClineUser | null>(null)
 	const [userOrganizations, setUserOrganizations] = useState<UserOrganization[] | null>(null)
+	// Flips true after the first auth-status update so consumers can tell
+	// "not signed in" apart from "auth not hydrated yet".
+	const [authResolved, setAuthResolved] = useState(false)
 
 	const getUserOrganizations = useCallback(async () => {
 		try {
@@ -53,6 +63,9 @@ export const ClineAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 	useEffect(() => {
 		const cancelSubscription = AccountServiceClient.subscribeToAuthStatusUpdate(EmptyRequest.create(), {
 			onResponse: async (response) => {
+				// First status update tells us the real auth state; from now on
+				// `clineUser === null` can be trusted to mean "signed out".
+				setAuthResolved(true)
 				setUser((oldUser) => {
 					if (!response?.user?.uid) {
 						return null
@@ -89,6 +102,7 @@ export const ClineAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 				clineUser: user,
 				organizations: userOrganizations,
 				activeOrganization,
+				authResolved,
 			}}>
 			{children}
 		</ClineAuthContext.Provider>

@@ -134,20 +134,26 @@ export class AuthServiceMock extends AuthService {
 	}
 
 	override async restoreRefreshTokenAndRetrieveAuthInfo(): Promise<void> {
-		try {
-			if (this._clineAuthInfo) {
-				this._authenticated = true
-				await this.sendAuthStatusUpdate()
-			} else {
-				Logger.warn("No user found after restoring auth token")
+		const promise = (async () => {
+			try {
+				if (this._clineAuthInfo) {
+					this._authenticated = true
+					await this.sendAuthStatusUpdate()
+				} else {
+					Logger.warn("No user found after restoring auth token")
+					this._authenticated = false
+					this._clineAuthInfo = null
+				}
+			} catch (error) {
+				Logger.error("Error restoring auth token:", error)
 				this._authenticated = false
 				this._clineAuthInfo = null
+				return
 			}
-		} catch (error) {
-			Logger.error("Error restoring auth token:", error)
-			this._authenticated = false
-			this._clineAuthInfo = null
-			return
-		}
+		})()
+		// Track for waitForAuthRestore() parity with the real AuthService so the
+		// initial auth broadcast waits for the mock restore in E2E too.
+		this._restorePromise = promise
+		await promise
 	}
 }

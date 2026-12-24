@@ -31,6 +31,9 @@ export async function initializeDistinctId(storage: StorageContext, uuid: () => 
 		storage.globalState.update(_GENERATED_MACHINE_ID_KEY, distinctId)
 	}
 
+	// Freeze the anonymous install id here, before any sign-in swaps
+	// `_distinctId` for the account id. Install analytics keys on this.
+	_anonymousInstallId = distinctId
 	setDistinctId(distinctId)
 
 	await HostRegistryInfo.init(distinctId)
@@ -52,6 +55,20 @@ async function getMachineId(): Promise<string | undefined> {
 		Logger.log("[DistinctId] Failed to get machine ID from node-machine-id", error)
 		return undefined
 	}
+}
+
+/*
+ * Stable anonymous install id (machine id or generated fallback), captured the
+ * first time `initializeDistinctId` runs and never overwritten by
+ * `setDistinctId(userId)` on sign-in. Install analytics must key rows by this so
+ * a single physical install always maps to one row, even across sign-ins and
+ * version upgrades (otherwise `distinct_id` could flip to the account id and
+ * create a second row = duplicate count for the same install).
+ */
+let _anonymousInstallId = ""
+
+export function getAnonymousInstallId(): string {
+	return _anonymousInstallId || _distinctId
 }
 
 /*

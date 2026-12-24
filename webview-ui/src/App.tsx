@@ -50,7 +50,7 @@ const AppContent = () => {
 		lastShownMilestonePromo,
 		clineMessages: messages,
 	} = useExtensionState()
-	const { clineUser, organizations, activeOrganization } = useClineAuth()
+	const { clineUser, organizations, activeOrganization, authResolved } = useClineAuth()
 	const showNavbar = useShowNavbar()
 
 	// Dismiss milestone promos locally the moment the user acts, so the dialog
@@ -72,7 +72,11 @@ const AppContent = () => {
 		if (FORCE_SHOW_MILESTONE_PROMO_FOR_TESTING) {
 			return dismissedPromo === FORCED_PROMO_MILESTONE ? undefined : FORCED_PROMO_MILESTONE
 		}
-		if (clineUser) return undefined
+		// Only show once auth has hydrated: `clineUser` is `null` both when
+		// signed out AND before the first auth update, so gating on `!clineUser`
+		// alone popped the promo for signed-in users during the brief pre-hydrate
+		// window on launch.
+		if (!authResolved || clineUser) return undefined
 		const milestone = nextUnshownMilestone(completedTaskCount ?? 0, lastShownMilestonePromo ?? 0)
 		if (milestone === null || milestone === dismissedPromo) return undefined
 		return milestone

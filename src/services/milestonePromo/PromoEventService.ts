@@ -5,7 +5,7 @@
 
 import type { MilestonePromoAction } from "@shared/cline/milestonePromo"
 import { MILESTONE_PROMO_ACTIONS } from "@shared/cline/milestonePromo"
-import { ClineEnv } from "@/config"
+import { resolveCloudBaseUrl } from "@/custom/brand"
 import { HostRegistryInfo } from "@/registry"
 import { buildBasicClineHeaders } from "@/services/EnvUtils"
 import { fetch } from "@/shared/net"
@@ -50,7 +50,10 @@ export async function sendMilestonePromoEvent(
 		const surface = getSurface()
 		const ide = getIdeName()
 
-		const url = new URL("/v1/promo/events", ClineEnv.config().apiBaseUrl).toString()
+		// Use the flavor-resolved Cloud base URL (e.g. https://api.vdevai.com for
+		// prod); `ClineEnv.config().apiBaseUrl` is empty in the local-only endpoint
+		// config, which made `new URL(...)` throw and events never reach the cloud.
+		const url = new URL("/v1/promo/events", resolveCloudBaseUrl()).toString()
 		const controller = new AbortController()
 		const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
 

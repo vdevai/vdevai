@@ -1,12 +1,16 @@
 import { EmptyRequest } from "@shared/proto/cline/common"
 import * as vscode from "vscode"
+import { detectEditorName } from "@/hosts/vscode/env/vscodeEditor"
 import { ExtensionRegistryInfo } from "@/registry"
 import { ClineClient } from "@/shared/cline"
 import { GetHostVersionResponse } from "@/shared/proto/index.host"
 
 export async function getHostVersion(_: EmptyRequest): Promise<GetHostVersionResponse> {
 	return {
-		platform: vscode.env.appName,
+		// Resolve the real editor so VS Code forks (Cursor, Windsurf, VSCodium,
+		// Trae, …) are not all reported as "Visual Studio Code". For genuine
+		// VS Code this is identical to `vscode.env.appName`.
+		platform: detectEditorName(),
 		version: vscode.version,
 		clineType: ClineClient.VSCode,
 		clineVersion: ExtensionRegistryInfo.version,

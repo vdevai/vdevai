@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.6] - 2026-12-26
+
+### Fixed
+
+- Install report now identifies the real editor (Cursor, WindSurf, VSCodium, Trae, Google Antigravity) instead of reporting every VS Code fork as "Visual Studio Code". Detection uses env vars, then `vscode.env.uriScheme`, then `appName`.
+- Dashboard install-base and IDE mix exclude probe/smoke/test rows.
+
 ## [1.0.5] - 2026-12-24
 
 ### Changed

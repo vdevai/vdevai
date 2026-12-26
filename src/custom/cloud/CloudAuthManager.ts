@@ -8,6 +8,7 @@ import { hostname } from "node:os"
 import { StateManager } from "@core/storage/StateManager"
 import * as vscode from "vscode"
 import { CLOUD, resolveCloudBaseUrl } from "@/custom/brand"
+import { reportInstallOnSignIn } from "@/services/install/InstallReportService"
 import { Logger } from "@/shared/services/Logger"
 import {
 	CloudApi,
@@ -111,6 +112,11 @@ export class CloudAuthManager {
 			}
 			this.serverDeviceId = this.context.globalState.get<string>(CLOUD.serverDeviceStateKey)
 			this.profile = this.context.globalState.get<CachedProfile>(CLOUD.profileStateKey)
+			// If this install already belongs to a signed-in account (persisted
+			// from a prior session), stamp the install row now — the report fired
+			// from initialize() may not have been able to resolve the id (manager
+			// not up yet) and would otherwise leave the row anonymous.
+			void reportInstallOnSignIn(this.profile?.userId)
 		} catch (error) {
 			Logger.warn("[VdevAI Cloud] Failed to initialize CloudAuthManager", error)
 		}
@@ -127,6 +133,16 @@ export class CloudAuthManager {
 		} catch {
 			return "auto"
 		}
+	}
+
+	/**
+	 * Persisted account id for the current cloud session, or undefined when
+	 * signed out. Reads the cached profile (no network) so the install report can
+	 * attribute an installation without triggering a `/v1/me` fetch.
+	 */
+	public getUserId(): string | undefined {
+		const uid = this.profile?.userId?.trim()
+		return uid || undefined
 	}
 
 	/** Plan context cap used to size Cline's compaction window. */
@@ -357,6 +373,10 @@ export class CloudAuthManager {
 				this.lastStateFetchAt = Date.now()
 				this.lastError = undefined
 				await this.context.globalState.update(CLOUD.profileStateKey, this.profile)
+				// The install row may still be anonymous if the extension launched
+				// before sign-in (or before this session's first /v1/me). Stamp it
+				// with the account id now; idempotent, sends only on change.
+				void reportInstallOnSignIn(this.profile.userId)
 			} catch (error) {
 				this.lastError = error instanceof Error ? error.message : String(error)
 				if (error instanceof CloudApiError && (error.status === 401 || error.code === "NOT_SIGNED_IN")) {
@@ -400,6 +420,10 @@ export class CloudAuthManager {
 		await this.context.secrets.store(CLOUD.refreshSecretKey, tokens.refreshToken)
 		await this.context.globalState.update(CLOUD.serverDeviceStateKey, tokens.device.id)
 		await this.context.globalState.update(CLOUD.profileStateKey, this.profile)
+		// Attribute the existing install row to this account now that we know who
+		// they are (login). The install report fires before any session exists, so
+		// the row would otherwise stay anonymous for signed-in users.
+		void reportInstallOnSignIn(this.profile.userId)
 	}
 
 	private async clearAuth(): Promise<void> {

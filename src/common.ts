@@ -10,7 +10,7 @@ import { HookDiscoveryCache } from "./core/hooks/HookDiscoveryCache"
 import { HookProcessRegistry } from "./core/hooks/HookProcessRegistry"
 import { StateManager } from "./core/storage/StateManager"
 import { AgentConfigLoader } from "./core/task/tools/subagent/AgentConfigLoader"
-import { ExtensionRegistryInfo } from "./registry"
+import { ExtensionRegistryInfo, HostRegistryInfo } from "./registry"
 import { ErrorService } from "./services/error"
 import { featureFlagsService } from "./services/feature-flags"
 import { reportInstallOnce } from "./services/install/InstallReportService"
@@ -81,24 +81,32 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 }
 
 /**
- * Report install metadata once per extension version.
+ * Report install metadata once per extension version, per editor.
  *
  * Guarded by `lastInstallReportVersion` so a normal reload is silent, while an
  * upgrade (version change) re-reports — this is how existing users who predate
  * the install-report feature are captured without any backfill job.
+ *
+ * The guard key is `version::editor` rather than the bare version: VS Code and
+ * VSCodium (and other VS Code forks) on the same machine share one
+ * `~/.vdevai/data/globalState.json`, so a version-only key let whichever
+ * editor started first swallow the report and starve the other. Qualifying by
+ * editor keeps one "at least once" signal per (version, editor) pair.
  */
 async function reportInstallOnceIfNeeded(stateManager: StateManager): Promise<void> {
 	try {
 		const currentVersion = ExtensionRegistryInfo.version
-		if (stateManager.getGlobalStateKey("lastInstallReportVersion") === currentVersion) {
+		const editor = (HostRegistryInfo.get()?.platform ?? "unknown").trim().toLowerCase()
+		const guardKey = `${currentVersion}::${editor}`
+		if (stateManager.getGlobalStateKey("lastInstallReportVersion") === guardKey) {
 			return
 		}
 		const sent = await reportInstallOnce()
-		// Only record the version after a successful send; a failed/offline attempt
+		// Only record the key after a successful send; a failed/offline attempt
 		// leaves the flag unset so the next activation retries. This is what makes
 		// the signal "at least once" for every install, existing users included.
 		if (sent) {
-			stateManager.setGlobalState("lastInstallReportVersion", currentVersion)
+			stateManager.setGlobalState("lastInstallReportVersion", guardKey)
 		}
 	} catch (error) {
 		Logger.error("[InstallReport] install report skipped:", error)

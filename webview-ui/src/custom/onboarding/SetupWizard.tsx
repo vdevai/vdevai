@@ -196,11 +196,11 @@ export const SetupWizard = () => {
 											<CheckCircle2Icon className="size-3.5" />
 										</span>
 										<div>
-											<h3>No API keys yet? Get 10 free credits</h3>
+											<h3>Sign in to get 10 free credits</h3>
 											<p>
-												Sign in with a GitHub account that is at least 30 days old to unlock{" "}
-												<strong>10 one-time VdevAI Credits</strong> (AI-AUTO) — no card needed. Or skip
-												and keep using your own keys.
+												GitHub accounts (30+ days old) unlock <strong>10 one-time VdevAI Credits</strong>{" "}
+												(AI-AUTO) instantly. Signed up with email? You'll get instructions to activate. No
+												card needed — or skip and keep using your own keys.
 											</p>
 										</div>
 									</div>
@@ -211,8 +211,9 @@ export const SetupWizard = () => {
 											disabled={cloud.busy}
 											onClick={() => void cloud.startLogin()}
 											type="button">
-											{cloud.busy ? "Waiting for GitHub…" : "Sign in with GitHub · get 10 credits"}
+											{cloud.busy ? "Waiting for sign-in…" : "Sign in · get 10 credits"}
 										</button>
+
 										{cloud.state.login && (
 											<span className="vd-onb-caption">
 												Code: <strong className="font-mono">{cloud.state.login.userCode}</strong>
@@ -276,11 +277,11 @@ export const SetupWizard = () => {
 										<CheckCircle2Icon className="size-3.5" />
 									</span>
 									<div>
-										<h3>Try hosted AI-AUTO free — 10 VdevAI Credits</h3>
+										<h3>Sign in to get 10 free credits</h3>
 										<p>
-											Sign in with a GitHub account that is at least 30 days old to unlock{" "}
-											<strong>10 one-time VdevAI Credits</strong> (AI-AUTO). Or skip and keep using your own
-											keys.
+											GitHub accounts (30+ days old) unlock <strong>10 one-time VdevAI Credits</strong>{" "}
+											(AI-AUTO) instantly. Signed up with email? You'll get instructions to activate. Or
+											skip and keep using your own keys.
 										</p>
 									</div>
 								</div>
@@ -294,7 +295,7 @@ export const SetupWizard = () => {
 											disabled={cloud.busy}
 											onClick={() => void cloud.startLogin()}
 											type="button">
-											Sign in with GitHub
+											{cloud.busy ? "Waiting for sign-in…" : "Sign in · get 10 credits"}
 										</button>
 										{cloud.state.login && (
 											<span className="vd-onb-caption">
@@ -382,10 +383,11 @@ export const SetupWizard = () => {
 											<CloudIcon className="size-3.5" />
 										</span>
 										<div>
-											<h3>No API keys yet? Get 10 free credits</h3>
+											<h3>Sign in to get 10 free credits</h3>
 											<p>
-												Sign in with GitHub and VdevAI Cloud runs AI-AUTO for you — no keys, no card. The
-												10 credits are one-time; add your own keys later whenever you like.
+												GitHub accounts (30+ days old) unlock <strong>10 one-time VdevAI Credits</strong>{" "}
+												(AI-AUTO) instantly and VdevAI Cloud runs it for you — no keys, no card. Signed up
+												with email? You'll get instructions to activate.
 											</p>
 										</div>
 									</div>
@@ -408,7 +410,7 @@ export const SetupWizard = () => {
 											disabled={cloud.busy}
 											onClick={() => void cloud.startLogin()}
 											type="button">
-											{cloud.busy ? "Waiting for GitHub…" : "Sign in with GitHub · get 10 credits"}
+											{cloud.busy ? "Waiting for sign-in…" : "Sign in · get 10 credits"}
 										</button>
 									)}
 									{cloud.error ? <p className="vd-onb-caption">{cloud.error}</p> : null}

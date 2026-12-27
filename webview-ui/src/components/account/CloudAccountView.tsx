@@ -145,7 +145,7 @@ export const CloudAccountView = () => {
 									<div className="vd-account-usage-reset">
 										{trial.claimed
 											? "Credits never reset · AI-AUTO only · 64k context."
-											: "Sign in with GitHub (30+ days old) to claim 10 free credits. Your own keys keep working either way."}
+											: "GitHub accounts (30+ days old) unlock 10 free credits instantly. Signed up with email? Check your inbox for activation instructions. Your own keys keep working either way."}
 									</div>
 									{trial.claimed && trial.dailyRemainingUsd <= 0 ? (
 										<div className="vd-account-usage-reset">Free pool busy · unlocks at 00:00 UTC.</div>

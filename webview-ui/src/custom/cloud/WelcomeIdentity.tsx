@@ -49,7 +49,8 @@ export const WelcomeIdentity = ({ signedIn, name, email, plan, onSignIn }: Welco
 				<span className="vd-welcome-identity-dot" data-tone="off" />
 				<span className="vd-welcome-identity-title">Not signed in</span>
 				<span className="vd-welcome-identity-sub">
-					{onSignIn ? signIn : "Sign in"} to VdevAI Cloud with GitHub — get 10 FREE AI credits!
+					{onSignIn ? signIn : "Sign in"} to get 10 free credits — GitHub accounts (30+ days old) unlock them instantly,
+					or sign up by email for activation instructions.
 				</span>
 			</div>
 		)

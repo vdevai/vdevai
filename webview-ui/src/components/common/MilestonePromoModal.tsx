@@ -136,10 +136,10 @@ export const MilestonePromoModal: React.FC<MilestonePromoModalProps> = ({ milest
 							onClick={handleSignInClick}
 							size="lg"
 							variant="default">
-							{/* GitHub-marked CTA, but sign-in supports email too (see note). */}
+							{/* CTA supports both paths; the note below explains GitHub vs email. */}
 							<span className="inline-flex items-center justify-center gap-2">
 								<GitHubIcon />
-								{isLoginLoading ? "Opening sign-in…" : "Sign in to claim 10 free credits"}
+								{isLoginLoading ? "Opening sign-in…" : "Sign in to get 10 free credits"}
 							</span>
 						</Button>
 						<Button className="w-full" onClick={() => close(true)} size="sm" variant="secondary">

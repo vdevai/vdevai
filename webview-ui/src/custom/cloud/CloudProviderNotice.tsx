@@ -120,10 +120,11 @@ export const CloudProviderNotice = ({ cloud, className, context = "chat" }: Clou
 				variant="warning">
 				<AlertDescription>
 					<p className="m-0 text-xs">
-						Sign in with a GitHub account that is at least 30 days old to claim{" "}
-						<strong>10 one-time VdevAI Credits</strong> (AI-AUTO only, 64k context). Or keep your own BYOK / local
-						models — free forever.
+						GitHub accounts (30+ days old) unlock <strong>10 one-time VdevAI Credits</strong> (AI-AUTO only, 64k
+						context) instantly. Signed up with email? You'll get instructions to activate. Or keep your own BYOK /
+						local models — free forever.
 					</p>
+
 					{cloud.error && <p className="m-0 mt-1 text-xs text-red-400">{cloud.error}</p>}
 					<div className="mt-2 flex flex-wrap gap-2">
 						<button

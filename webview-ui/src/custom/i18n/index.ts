@@ -3,8 +3,9 @@ const en = {
 	"plan.free.rotation": "Automatic multi-key rotation with configurable retry failover (1-3 attempts)",
 	"plan.free.agent": "Full autonomous AI coding agent: plan, code, test, debug, CI/CD, deploy, MCP tools",
 	"plan.free.providers": "40+ AI providers plus Ollama, LM Studio, Copilot, Claude Code and ChatGPT",
-	"plan.free.credits": "10 one-time VdevAI Credits (GitHub sign-in - AI-AUTO)",
+	"plan.free.credits": "10 one-time VdevAI Credits (GitHub 30+ days old instant, or email signup - AI-AUTO)",
 	"plan.free.login": "No login or credit card",
+
 	"plan.pro.auto": "Hosted AI-AUTO routing picks a better model automatically",
 	"plan.pro.deep": "DEEP reasoning and premium AI models of your choice",
 	"plan.pro.credits": "1,000 VdevAI Credits / month",
@@ -16,7 +17,14 @@ const en = {
 	"legal.refund": "Refund Policy",
 	"legal.support": "Contact support",
 }
-export type MessageKey = keyof typeof en | "plan.free.pi" | "plan.free.git" | "plan.free.local" | "plan.free.offline" | "plan.pro.everything" | "plan.pro.device"
+export type MessageKey =
+	| keyof typeof en
+	| "plan.free.pi"
+	| "plan.free.git"
+	| "plan.free.local"
+	| "plan.free.offline"
+	| "plan.pro.everything"
+	| "plan.pro.device"
 type Dictionary = { [key: string]: string }
 const de: Dictionary = {
 	"plan.free.rotation": "Automatische Multi-Key-Rotation mit konfigurierbarem Retry-Failover (1-3 Versuche)",
@@ -37,7 +45,8 @@ const de: Dictionary = {
 }
 const es: Dictionary = {
 	"plan.free.rotation": "Rotacion automatica de varias claves con reintentos configurables (1-3 intentos)",
-	"plan.free.agent": "Agente de codigo autonomo completo: planificar, programar, probar, depurar, CI/CD, desplegar, herramientas MCP",
+	"plan.free.agent":
+		"Agente de codigo autonomo completo: planificar, programar, probar, depurar, CI/CD, desplegar, herramientas MCP",
 	"plan.free.providers": "Mas de 40 proveedores de IA, ademas de Ollama, LM Studio, Copilot, Claude Code y ChatGPT",
 	"plan.free.credits": "10 creditos VdevAI unicos (inicio de sesion con GitHub - AI-AUTO)",
 	"plan.free.login": "Sin inicio de sesion ni tarjeta de credito",
@@ -88,7 +97,8 @@ const ko: Dictionary = {
 }
 const ptBR: Dictionary = {
 	"plan.free.rotation": "Rotacao automatica de varias chaves com nova tentativa configuravel (1-3 tentativas)",
-	"plan.free.agent": "Agente de codigo autonomo completo: planejar, codificar, testar, depurar, CI/CD, implantar, ferramentas MCP",
+	"plan.free.agent":
+		"Agente de codigo autonomo completo: planejar, codificar, testar, depurar, CI/CD, implantar, ferramentas MCP",
 	"plan.free.providers": "Mais de 40 provedores de IA, alem de Ollama, LM Studio, Copilot, Claude Code e ChatGPT",
 	"plan.free.credits": "10 creditos VdevAI unicos (login com GitHub - AI-AUTO)",
 	"plan.free.login": "Sem login ou cartao de credito",

@@ -44,7 +44,8 @@ describe("WelcomeIdentity", () => {
 
 		expect(screen.getByTestId("welcome-identity-signed-out")).toBeInTheDocument()
 		expect(screen.getByText("Not signed in")).toBeInTheDocument()
-		expect(screen.getByText(/get 10 FREE AI credits/i)).toBeInTheDocument()
+		expect(screen.getByText(/get 10 free credits/i)).toBeInTheDocument()
+		expect(screen.getByText(/GitHub accounts \(30\+ days old\) unlock them instantly/i)).toBeInTheDocument()
 		expect(screen.queryByTestId("welcome-identity")).not.toBeInTheDocument()
 	})
 

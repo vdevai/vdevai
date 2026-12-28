@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.1] - 2026-12-28
+
+### Fixed
+
+- DEEP (VdevAI Cloud) premium model picker no longer fails with `400 UNKNOWN_MODEL` for frontier models such as GPT-6.3 Astra.
+
+### Added
+
+- DEEP premium model picker now includes DeepSeek V4.1 Flash, Gemini 4 Carbon, GPT-6.2 Sol, GPT-6.3 Astra, Claude Sonnet 5.6, Claude Opus 5.6 and Claude Fable 5.2, alongside DeepSeek V4 Pro, Kimi K3.1 Pro and the existing premium models.
+
 ## [1.0.6] - 2026-12-26
 
 ### Fixed

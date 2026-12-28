@@ -277,32 +277,37 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 			/>
 			<div className="overflow-y-auto flex flex-col pb-2.5">
 				<HomeHeader planBadge={planBadge} shouldShowQuickWins={shouldShowQuickWins} />
-				{/* The cloud card carries the identity line itself; keep the standalone
-				    greeting only where there is no card (signed out / free BYOK). */}
-				{!(cloudState.signedIn && (cloudIsActive || isPaidPlan)) ? (
-					<WelcomeIdentity
-						email={cloudState.email}
-						name={cloudState.name}
-						onSignIn={() => navigateToSettings("cloud")}
-						plan={planLabel}
-						signedIn={cloudState.signedIn}
-					/>
-				) : null}
-				{cloudIsActive && cloudState.signedIn ? (
-					<>
-						<WelcomeCloudCard plan={cloudPlan} state={cloudState} />
-						<LiveFailoverCard minimized />
-					</>
-				) : isPaidPlan ? (
-					<>
-						{/* Pro but running on VdevAI Key Rotation: the plan card plus the
-						    live rotation chain, so the active path is always visible. */}
-						<WelcomeUsageCard plan={cloudPlan} state={cloudState} />
+				{/* Single vertical stack so the identity/promo card and the rotation
+				    card always share one rhythm and can never overlap. Each child's
+				    vertical margins are neutralised; spacing comes from the gap. */}
+				<div className="vd-welcome-cards">
+					{/* The cloud card carries the identity line itself; keep the standalone
+					    greeting only where there is no card (signed out / free BYOK). */}
+					{!(cloudState.signedIn && (cloudIsActive || isPaidPlan)) ? (
+						<WelcomeIdentity
+							email={cloudState.email}
+							name={cloudState.name}
+							onSignIn={() => navigateToSettings("cloud")}
+							plan={planLabel}
+							signedIn={cloudState.signedIn}
+						/>
+					) : null}
+					{cloudIsActive && cloudState.signedIn ? (
+						<>
+							<WelcomeCloudCard plan={cloudPlan} state={cloudState} />
+							<LiveFailoverCard minimized />
+						</>
+					) : isPaidPlan ? (
+						<>
+							{/* Pro but running on VdevAI Key Rotation: the plan card plus the
+							    live rotation chain, so the active path is always visible. */}
+							<WelcomeUsageCard plan={cloudPlan} state={cloudState} />
+							<LiveFailoverCard />
+						</>
+					) : (
 						<LiveFailoverCard />
-					</>
-				) : (
-					<LiveFailoverCard />
-				)}
+					)}
+				</div>
 				{!showWhatsNewModal && (
 					<>
 						<BannerCarousel banners={activeBanners} />

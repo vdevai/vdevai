@@ -4,7 +4,16 @@
  */
 
 import { BooleanRequest } from "@shared/proto/cline/common"
-import { ArrowRightIcon, CheckCircle2Icon, CloudIcon, MonitorIcon, RefreshCwIcon } from "lucide-react"
+import {
+	ArrowRightIcon,
+	CheckCircle2Icon,
+	CloudIcon,
+	GiftIcon,
+	MailIcon,
+	MonitorIcon,
+	RefreshCwIcon,
+	SparklesIcon,
+} from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import VSCodeButtonLink from "@/components/common/VSCodeButtonLink"
 import { updateSetting } from "@/components/settings/utils/settingsHandlers"
@@ -21,6 +30,12 @@ import "./onboarding.css"
 
 type OllamaStatus = "idle" | "testing" | "ok" | "error"
 const SPINNER_FRAMES = ["-", "\\", "|", "/"]
+
+const GitHubMark = () => (
+	<svg aria-hidden="true" className="vd-onb-credits-gh" fill="currentColor" viewBox="0 0 24 24">
+		<path d="M12 .5a12 12 0 0 0-3.79 23.4c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.34-5.47-5.94 0-1.31.47-2.39 1.24-3.23-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18.77.84 1.24 1.92 1.24 3.23 0 4.61-2.8 5.63-5.48 5.93.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z" />
+	</svg>
+)
 
 export const SetupWizard = () => {
 	const { keys, refresh } = useOmniRoute()
@@ -188,30 +203,48 @@ export const SetupWizard = () => {
 						</div>
 
 						{/* Free credits hint — surfaced first so users know hosted credits exist before adding keys */}
-						<div className="vd-onb-card vd-onb-cloud" data-testid="onboarding-free-credits">
+						<div className="vd-onb-card vd-onb-cloud vd-onb-credits" data-testid="onboarding-free-credits">
 							{!cloud.state.signedIn ? (
 								<>
-									<div className="vd-onb-feature">
-										<span className="vd-onb-feature-icon vd-onb-feature-icon--green">
-											<CheckCircle2Icon className="size-3.5" />
+									<div className="vd-onb-credits-head">
+										<span className="vd-onb-credits-icon">
+											<GiftIcon className="size-4" />
 										</span>
-										<div>
-											<h3>Sign in to get 10 free credits</h3>
-											<p>
-												GitHub accounts (30+ days old) unlock <strong>10 one-time VdevAI Credits</strong>{" "}
-												(AI-AUTO) instantly. Signed up with email? You'll get instructions to activate. No
-												card needed — or skip and keep using your own keys.
-											</p>
+										<div className="vd-onb-credits-heading">
+											<h3>
+												Sign in to get 10 free credits <SparklesIcon className="vd-onb-credits-spark" />
+											</h3>
+											<p>Hosted AI-AUTO on us — no keys, no card needed.</p>
 										</div>
 									</div>
+									<ul className="vd-onb-credits-list">
+										<li>
+											<CheckCircle2Icon className="vd-onb-credits-tick" />
+											<span>
+												<strong>GitHub accounts (30+ days old)</strong> unlock them instantly.
+											</span>
+										</li>
+										<li>
+											<MailIcon className="vd-onb-credits-tick vd-onb-credits-tick--mail" />
+											<span>
+												Signed up with <strong>email</strong>? We'll send activation instructions.
+											</span>
+										</li>
+									</ul>
 									{cloud.state.error && <p className="vd-onb-caption text-red-400">{cloud.state.error}</p>}
 									<div className="vd-onb-actions">
 										<button
-											className="vd-onb-primary"
+											className="vd-onb-primary vd-onb-credits-cta"
 											disabled={cloud.busy}
 											onClick={() => void cloud.startLogin()}
 											type="button">
-											{cloud.busy ? "Waiting for sign-in…" : "Sign in · get 10 credits"}
+											{cloud.busy ? (
+												"Waiting for sign-in…"
+											) : (
+												<>
+													<GitHubMark /> Sign in · get 10 credits
+												</>
+											)}
 										</button>
 
 										{cloud.state.login && (

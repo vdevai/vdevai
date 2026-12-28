@@ -27,6 +27,14 @@ const ChecklistRenderer: React.FC<ChecklistRendererProps> = ({ text }) => {
 			const trimmedLine = line.trim()
 			const parsed = parseFocusChainItem(trimmedLine)
 			if (parsed) {
+				// Streamed focus-chain updates can repeat the same step back-to-back
+				// (e.g. a partial then final write of the list). Collapse consecutive
+				// duplicates so each step renders once, while still keeping
+				// non-consecutive repeats (steps revisited later in the task).
+				const prev = items[items.length - 1]
+				if (prev && prev.checked === parsed.checked && prev.text === parsed.text) {
+					continue
+				}
 				items.push({ checked: parsed.checked, text: parsed.text })
 			}
 		}

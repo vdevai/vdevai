@@ -5,7 +5,15 @@
 
 import { expect } from "chai"
 import { describe, it } from "mocha"
-import { CloudApi, cloudModelId, describeTrialRefusal, mapTrial, normalizeCloudPlanId, PLAN_CONTEXT_CAPS } from "../cloudApi"
+import {
+	CloudApi,
+	cloudModelId,
+	describeTrialRefusal,
+	isUnknownManualModel,
+	mapTrial,
+	normalizeCloudPlanId,
+	PLAN_CONTEXT_CAPS,
+} from "../cloudApi"
 
 describe("cloudApi plan and model aliases", () => {
 	it("normalizes retired plans to Pro", () => {
@@ -26,6 +34,64 @@ describe("cloudApi plan and model aliases", () => {
 		expect(cloudModelId("deep", "kimi-k3.1")).to.equal("vdev/manual:kimi-k3.1")
 		expect(cloudModelId("deep", "  ")).to.equal("vdev-deep")
 		expect(cloudModelId("deep")).to.equal("vdev-deep")
+	})
+})
+
+describe("cloudApi manual model catalog validation", () => {
+	const catalog = [
+		{ id: "ds-pro", label: "DeepSeek V4 Pro", quality: "max" },
+		{ id: "kimi-k3.1", label: "Kimi K3.1", quality: "high" },
+	]
+
+	it("treats an empty selection as valid (alias routing)", () => {
+		expect(isUnknownManualModel("", catalog)).to.equal(false)
+		expect(isUnknownManualModel(undefined, catalog)).to.equal(false)
+		expect(isUnknownManualModel("  ", catalog)).to.equal(false)
+	})
+
+	it("accepts ids the server advertises", () => {
+		expect(isUnknownManualModel("ds-pro", catalog)).to.equal(false)
+		expect(isUnknownManualModel("kimi-k3.1", catalog)).to.equal(false)
+	})
+
+	// Regression: a hardcoded frontier id (e.g. "gpt-6.3-astra") that crept into
+	// the DEEP picker was persisted, and every request then failed with
+	// 400 UNKNOWN_MODEL because the server never listed it.
+	it("flags ids the server does not advertise", () => {
+		expect(isUnknownManualModel("gpt-6.3-astra", catalog)).to.equal(true)
+		expect(isUnknownManualModel("gemini-4-neon", catalog)).to.equal(true)
+		expect(isUnknownManualModel("retired-model", [])).to.equal(true)
+	})
+})
+
+describe("cloudApi server-authoritative manual catalog", () => {
+	// The DEEP premium picker is driven by the server's `GET /v1/models`
+	// (`MANUAL_MODELS.pro`) using internal catalog ids — never a static client
+	// list and never a bare upstream OpenRouter slug. Regression: a client-side
+	// static list once advertised `gpt-6.3-astra`, which the server did not list,
+	// so every request failed with 400 UNKNOWN_MODEL until a new server deploy.
+	const serverCatalog = [
+		{ id: "ds-pro", label: "DeepSeek V4 Pro", quality: "frontier" },
+		{ id: "gpt-6.3-astra", label: "GPT-6.3 Astra", quality: "frontier" },
+		{ id: "gemini-4-neon", label: "Gemini 4 Neon", quality: "frontier" },
+	]
+
+	it("accepts internal catalog ids the server advertises", () => {
+		expect(isUnknownManualModel("gpt-6.3-astra", serverCatalog)).to.equal(false)
+		expect(isUnknownManualModel("gemini-4-neon", serverCatalog)).to.equal(false)
+		expect(isUnknownManualModel("ds-pro", serverCatalog)).to.equal(false)
+	})
+
+	it("flags ids the server does not advertise (self-heal to vdev-deep)", () => {
+		expect(isUnknownManualModel("openai/gpt-6.3-astra", serverCatalog)).to.equal(true)
+		expect(isUnknownManualModel("retired-model", serverCatalog)).to.equal(true)
+	})
+
+	it("wraps a server catalog id with the vdev/manual: prefix in DEEP", () => {
+		expect(cloudModelId("deep", "gpt-6.3-astra")).to.equal("vdev/manual:gpt-6.3-astra")
+		expect(cloudModelId("deep", "ds-pro")).to.equal("vdev/manual:ds-pro")
+		expect(cloudModelId("deep")).to.equal("vdev-deep")
+		expect(cloudModelId("auto", "gpt-6.3-astra")).to.equal("vdev-auto")
 	})
 })
 

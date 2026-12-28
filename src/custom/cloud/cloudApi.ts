@@ -134,6 +134,21 @@ export interface CloudManualModelView {
 	quality: string
 }
 
+/**
+ * The server catalog is authoritative for manual (DEEP) model ids. A persisted
+ * selection the server no longer advertises — retired, renamed, or never valid,
+ * e.g. a hardcoded frontier id that crept into the picker — would make every
+ * request fail with 400 UNKNOWN_MODEL. Returns true when the id must be dropped
+ * so routing falls back to the DEEP alias.
+ */
+export function isUnknownManualModel(selected: string | null | undefined, catalog: CloudManualModelView[]): boolean {
+	const id = (selected ?? "").trim()
+	if (!id) {
+		return false
+	}
+	return !catalog.some((model) => model.id === id)
+}
+
 export interface CloudModelsView {
 	plan: string
 	contextCapTokens: number

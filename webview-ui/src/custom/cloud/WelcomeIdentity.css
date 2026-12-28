@@ -59,3 +59,150 @@
 .vd-welcome-identity-link:hover {
 	color: var(--vscode-textLink-activeForeground);
 }
+
+/* ── Welcome card stack ─────────────────────────────────────────────────
+ * The identity/promo card and the rotation/plan cards are siblings in this
+ * column. Driving their spacing from one flex gap (and neutralising their
+ * individual vertical margins) keeps them consistently aligned and prevents
+ * any overlap between the promo and the free-rotation card. */
+.vd-welcome-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: 100%;
+	min-width: 0;
+}
+
+.vd-welcome-cards > .vd-welcome-credits-card,
+.vd-welcome-cards > .vd-welcome-identity,
+.vd-welcome-cards > .vd-live-card {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+/* ── Signed-out "claim free credits" card ───────────────────────────────
+ * Replaces the flat identity line with an attention-grabbing promo card so
+ * users who haven't signed in notice the 10 free credits offer. */
+.vd-welcome-credits-card {
+	position: relative;
+	margin: 10px 16px 4px;
+	padding: 14px 16px;
+	border-radius: 14px;
+	overflow: hidden;
+	color: var(--vscode-foreground);
+	background:
+		radial-gradient(120% 150% at 0% 0%, rgba(16, 185, 129, 0.18), transparent 55%),
+		radial-gradient(120% 150% at 100% 0%, rgba(99, 102, 241, 0.2), transparent 55%),
+		var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+	border: 1px solid var(--vscode-panel-border);
+	box-shadow:
+		0 8px 24px -12px rgba(16, 185, 129, 0.45),
+		inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Soft animated-ish sheen line along the top edge for a premium feel. */
+.vd-welcome-credits-card::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto 0;
+	height: 2px;
+	background: linear-gradient(90deg, transparent, #10b981, #6366f1, transparent);
+	opacity: 0.9;
+}
+
+.vd-welcome-credits-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.vd-welcome-credits-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	color: #ecfdf5;
+	background: linear-gradient(135deg, #10b981, #6366f1);
+	box-shadow: 0 4px 12px -4px rgba(16, 185, 129, 0.7);
+}
+
+.vd-welcome-credits-body {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	min-width: 0;
+}
+
+.vd-welcome-credits-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.vd-welcome-credits-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--vscode-descriptionForeground);
+	opacity: 0.5;
+}
+
+.vd-welcome-credits-headline {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.25;
+	color: var(--vscode-foreground);
+}
+
+.vd-welcome-credits-sub {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--vscode-descriptionForeground);
+}
+
+.vd-welcome-credits-cta {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	align-self: flex-start;
+	margin-top: 4px;
+	padding: 6px 14px;
+	border: 0;
+	border-radius: 8px;
+	font-size: 12px;
+	font-weight: 700;
+	color: #ffffff;
+	cursor: pointer;
+	background: linear-gradient(135deg, #10b981, #059669);
+	box-shadow: 0 4px 14px -6px rgba(16, 185, 129, 0.8);
+	transition:
+		transform 120ms ease,
+		box-shadow 120ms ease,
+		filter 120ms ease;
+}
+
+.vd-welcome-credits-cta:hover {
+	transform: translateY(-1px);
+	filter: brightness(1.05);
+	box-shadow: 0 6px 18px -6px rgba(16, 185, 129, 0.9);
+}
+
+.vd-welcome-credits-cta:active {
+	transform: translateY(0);
+}
+
+.vd-welcome-credits-cta:focus-visible {
+	outline: 2px solid var(--vscode-focusBorder);
+	outline-offset: 2px;
+}

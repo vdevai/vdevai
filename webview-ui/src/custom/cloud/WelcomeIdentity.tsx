@@ -3,6 +3,8 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE.
  */
 
+import { ArrowRight, Gift } from "lucide-react"
+
 /**
  * First name for the welcome line, falling back to the email local-part so a
  * GitHub profile without a display name still greets the user by identity.
@@ -39,19 +41,28 @@ interface WelcomeIdentityProps {
  */
 export const WelcomeIdentity = ({ signedIn, name, email, plan, onSignIn }: WelcomeIdentityProps) => {
 	if (!signedIn) {
-		const signIn = (
-			<button className="vd-welcome-identity-link" onClick={onSignIn} type="button">
-				Sign in
-			</button>
-		)
 		return (
-			<div className="vd-welcome-identity" data-testid="welcome-identity-signed-out">
-				<span className="vd-welcome-identity-dot" data-tone="off" />
-				<span className="vd-welcome-identity-title">Not signed in</span>
-				<span className="vd-welcome-identity-sub">
-					{onSignIn ? signIn : "Sign in"} to get 10 free credits — GitHub accounts (30+ days old) unlock them instantly,
-					or sign up by email for activation instructions.
-				</span>
+			<div className="vd-welcome-credits-card" data-testid="welcome-identity-signed-out">
+				<div className="vd-welcome-credits-head">
+					<span aria-hidden className="vd-welcome-credits-badge">
+						<Gift size={18} strokeWidth={2.25} />
+					</span>
+					<div className="vd-welcome-credits-body">
+						<span className="vd-welcome-credits-pill">
+							<span className="vd-welcome-credits-dot" data-tone="off" />
+							Not signed in
+						</span>
+						<p className="vd-welcome-credits-headline">Claim your 10 free credits</p>
+						<p className="vd-welcome-credits-sub">
+							Get 10 free credits — GitHub accounts (30+ days old) unlock them instantly, or sign up by email for
+							activation instructions.
+						</p>
+						<button className="vd-welcome-credits-cta" onClick={onSignIn} type="button">
+							Sign in
+							<ArrowRight size={14} strokeWidth={2.5} />
+						</button>
+					</div>
+				</div>
 			</div>
 		)
 	}

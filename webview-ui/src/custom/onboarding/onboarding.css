@@ -821,3 +821,214 @@ body.vscode-dark .vd-onb-cloud {
 .vd-onb-cloud .vd-onb-primary {
 	margin-top: 4px;
 }
+
+/* Attention-grabbing free-credits promo card */
+.vd-onb-credits {
+	position: relative;
+	overflow: hidden;
+	border: 1px solid rgba(79, 70, 229, 0.4);
+	border-radius: 14px;
+	padding: 14px 15px;
+	background:
+		radial-gradient(circle at 100% 0%, rgba(16, 185, 129, 0.16), transparent 55%),
+		radial-gradient(circle at 0% 0%, rgba(79, 70, 229, 0.16), transparent 60%), linear-gradient(180deg, #eef2ff, #ffffff);
+	box-shadow:
+		0 8px 24px rgba(79, 70, 229, 0.16),
+		inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.vd-onb-credits::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	padding: 1px;
+	background: linear-gradient(135deg, rgba(79, 70, 229, 0.6), rgba(16, 185, 129, 0.5), transparent 70%);
+	-webkit-mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+}
+
+.vd-onb-credits::after {
+	content: "";
+	position: absolute;
+	top: -40%;
+	left: -30%;
+	width: 60%;
+	height: 180%;
+	background: linear-gradient(115deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+	transform: rotate(18deg);
+	animation: vd-onb-credits-shine 5.5s ease-in-out infinite;
+	pointer-events: none;
+}
+
+@keyframes vd-onb-credits-shine {
+	0%,
+	72% {
+		transform: translateX(-120%) rotate(18deg);
+		opacity: 0;
+	}
+	80% {
+		opacity: 1;
+	}
+	100% {
+		transform: translateX(320%) rotate(18deg);
+		opacity: 0;
+	}
+}
+
+body.vscode-dark .vd-onb-credits {
+	border-color: rgba(99, 102, 241, 0.5);
+	background:
+		radial-gradient(circle at 100% 0%, rgba(52, 211, 153, 0.14), transparent 55%),
+		radial-gradient(circle at 0% 0%, rgba(99, 102, 241, 0.22), transparent 60%), linear-gradient(180deg, #141d38, #0e1730);
+	box-shadow:
+		0 10px 30px rgba(2, 6, 23, 0.5),
+		inset 0 1px 0 rgba(148, 163, 184, 0.08);
+}
+
+body.vscode-dark .vd-onb-credits::before {
+	background: linear-gradient(135deg, rgba(129, 140, 248, 0.7), rgba(52, 211, 153, 0.55), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.vd-onb-credits::after {
+		animation: none;
+		opacity: 0;
+	}
+}
+
+.vd-onb-credits-head {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: flex-start;
+	gap: 11px;
+}
+
+.vd-onb-credits-icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	flex: none;
+	border-radius: 12px;
+	color: #fff;
+	background: linear-gradient(135deg, #4f46e5, #10b981);
+	box-shadow: 0 6px 16px rgba(79, 70, 229, 0.4);
+}
+
+body.vscode-dark .vd-onb-credits-icon {
+	background: linear-gradient(135deg, #6366f1, #34d399);
+	box-shadow: 0 6px 18px rgba(52, 211, 153, 0.28);
+}
+
+.vd-onb-credits-heading h3 {
+	margin: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 15px;
+	font-weight: 800;
+	letter-spacing: -0.015em;
+	color: #0f172a;
+}
+
+body.vscode-dark .vd-onb-credits-heading h3 {
+	color: #f8fafc;
+}
+
+.vd-onb-credits-spark {
+	width: 15px;
+	height: 15px;
+	color: #f59e0b;
+}
+
+body.vscode-dark .vd-onb-credits-spark {
+	color: #fbbf24;
+}
+
+.vd-onb-credits-heading p {
+	margin: 3px 0 0;
+	font-size: 11.5px;
+	line-height: 1.4;
+	color: #64748b;
+}
+
+body.vscode-dark .vd-onb-credits-heading p {
+	color: rgba(186, 230, 253, 0.72);
+}
+
+.vd-onb-credits-list {
+	position: relative;
+	z-index: 1;
+	list-style: none;
+	margin: 11px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.vd-onb-credits-list li {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	font-size: 11.5px;
+	line-height: 1.4;
+	color: #334155;
+}
+
+body.vscode-dark .vd-onb-credits-list li {
+	color: rgba(226, 232, 240, 0.88);
+}
+
+.vd-onb-credits-list strong {
+	color: #0f172a;
+	font-weight: 700;
+}
+
+body.vscode-dark .vd-onb-credits-list strong {
+	color: #fff;
+}
+
+.vd-onb-credits-tick {
+	width: 15px;
+	height: 15px;
+	flex: none;
+	margin-top: 1px;
+	color: #059669;
+}
+
+.vd-onb-credits-tick--mail {
+	color: #4f46e5;
+}
+
+body.vscode-dark .vd-onb-credits-tick {
+	color: #34d399;
+}
+
+body.vscode-dark .vd-onb-credits-tick--mail {
+	color: #a5b4fc;
+}
+
+.vd-onb-credits .vd-onb-actions {
+	position: relative;
+	z-index: 1;
+	border-top-color: rgba(79, 70, 229, 0.18);
+}
+
+.vd-onb-credits-cta {
+	min-height: 38px;
+	font-size: 12.5px;
+	font-weight: 700;
+}
+
+.vd-onb-credits-gh {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}

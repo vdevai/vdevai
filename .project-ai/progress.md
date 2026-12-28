@@ -1,4 +1,8 @@
 # Progress
+- 2026-12-28: Extended subscription 4dc1d15f... for mvenkat.tvs@gmail.com on api.vdevai.com so getEntitlement resolves "pro" (period_end 2027-01-27); verified vi…
+- 2026-12-28: Real Dodo renewal webhook should refresh the period; this manual extension is a stopgap.
+- 2026-12-28: Set plan="pro" for the user in the VdevAI backend/dashboard, then refocus editor or re-sign-in to refresh /v1/me.
+- 2026-12-28: Extension home page signed-out promo is now a gradient "Claim your 10 free credits" card in WelcomeIdentity with a Sign in CTA.
 - 2026-12-23: v1.0.4 prod VSIX rebuilt from the working tree and installed locally (vdevai.vdevai@1.0.4); unit 1610, webview 283, CLI 413, integration 573 all pa…
 - 2026-12-23: Commit 7b73cb6 pushed to origin/main: shared completion-result sanitizer wired into handler, CLI and webview.
 - 2026-12-23: Bump version/changelog when these post-tag changes are released.
@@ -6,8 +10,4 @@
 - 2026-12-23: CLI init path still bypasses common.ts initialize, so CLI installs are absent from install_events.
 - 2026-12-23: Local commit fcbed38 on main is not pushed to origin.
 - 2026-12-23: Install-report pipeline (client reportInstallOnce → POST /v1/install/report → install_events → install_base) confirmed live and promo-independent.
-- 2026-12-23: Dashboard "IDE mix" card is still fed by promo_funnel.by_ide; consider repointing to install_base.by_ide.
-- 2026-12-23: CLI init path bypasses common.ts initialize and appears to skip install reporting.
-- 1.0.0 is the first public release: `flavor=prod`, `api.vdevai.com`, live payments, verified by the `verify:manifest` / `verify:vsix` / `verify:release` scripts.
-- The client is Apache-2.0; the optional hosted VdevAI Cloud service is separate proprietary software.
 - …

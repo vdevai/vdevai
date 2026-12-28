@@ -8,19 +8,16 @@
 - Cloud is optional OpenAI-compatible upstream; keys in SecretStorage; free BYOK/Ollama rotation is fallback. No plan branching in agent behavior.
 
 ## Conventions
+- Home welcome/sign-in promo styling lives in WelcomeIdentity.css using vd-welcome-* classes with VS Code theme vars plus a green→indigo accent gradient.
 - Integration tests require `npm run compile-tests` first (out/ must hold generated protos) and a headless Electron config (`--ozone-platform=headless --no-sandb…
 - CLI `npm run test` runs vitest in watch mode; use `vitest --run` for one-shot CI runs.
 - Live cloud deploys are file-synced to /opt/vdevai (not a git checkout) then rebuilt with docker compose -f docker-compose.vps.yml up -d --build <service>.
 - "At least once" client telemetry uses a version-keyed global state flag set only after a successful send, so failures retry next activation.
-- Import aliases `@/` and `@hosts/`; command IDs via `BRAND.commandPrefix` in `registry.ts` (must match package.json).
-- Logging via `Logger`; errors surfaced through `HostProvider.window.showMessage`.
-- Tests colocated `__tests__/` (mocha/chai/sinon unit, vitest webview/CLI, vscode-test integration, Playwright e2e).
-
-## Gotchas
 - …
 
 ## Recent Decisions
-- Post-tag changes shipped under version 1.0.4 without a changelog bump, per user instruction.
-- Integration test resolves the plus-button command id from package.json instead of hardcoding a prefix.
-- Admin dashboard IDE mix is sourced from install_events (all installs), not promo_events.
-- IDE analytics intentionally split: install_events = whole install base (promo-free, at-least-once per version); promo_events = milestone funnel only.
+- Pro is derived from subscriptions rows (status active/trialing/past_due + current_period_end>now); expired period silently downgrades to free — extend period_e…
+- DEV_ALLOW_FAKE_PLAN is prod-locked (affects all users); never use it to grant a single account Pro.
+- Cloud plan (free/pro) is server-owned; the extension only reads it from GET /v1/me and normalizes pro/starter/max→pro — no admin endpoint or DB in-repo.
+- Granting Pro is a backend/dashboard row change, not a repo change; the client is a passive reader so nothing breaks.
+- Kept WelcomeIdentity's signed-out test contract (testid, "Not signed in", promo phrases, single Sign in button) so WelcomeIdentity.test.tsx stays green.

@@ -13,9 +13,9 @@ import { normalizeApiConfiguration } from "@/components/settings/utils/providerU
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { UI_BRAND } from "@/custom/brand"
-import { addonCredits, ADDON_PACKS, creditsForTopupUsd, formatCredits } from "@/custom/cloud/credits"
-import { FREE_FEATURES, PRO_FEATURES } from "@/custom/cloud/planCopy"
+import { ADDON_PACKS, addonCredits, creditsForTopupUsd, formatCredits } from "@/custom/cloud/credits"
 import { FlavorBadge } from "@/custom/cloud/FlavorBadge"
+import { FREE_FEATURES, PRO_FEATURES } from "@/custom/cloud/planCopy"
 import { RoutingModeSelector } from "@/custom/cloud/RoutingModeSelector"
 import { TrialUsageMeter } from "@/custom/cloud/TrialUsageMeter"
 import { summarizeTrial } from "@/custom/cloud/trial"
@@ -171,9 +171,11 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 									{state.plan !== "free" ? (
 										<div className="text-description">1,000 VdevAI Credits / month</div>
 									) : null}
-								<ul className="mt-2 mb-0 list-disc pl-4 text-xs text-description">
-									{planFeatures.map((feature) => (<li key={feature}>{feature}</li>))}
-								</ul>
+									<ul className="mt-2 mb-0 list-disc pl-4 text-xs text-description">
+										{planFeatures.map((feature) => (
+											<li key={feature}>{feature}</li>
+										))}
+									</ul>
 								</div>
 								<div className="flex items-center gap-2">
 									<button
@@ -269,7 +271,9 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 										/>
 										<div className="flex justify-between text-[10px] text-description">
 											{ADDON_PACKS.map((usd) => (
-												<span className={usd === addonPack ? "font-semibold text-foreground" : ""} key={usd}>
+												<span
+													className={usd === addonPack ? "font-semibold text-foreground" : ""}
+													key={usd}>
 													${usd}
 												</span>
 											))}
@@ -317,6 +321,9 @@ export const CloudSection = ({ renderSectionHeader }: CloudSectionProps) => {
 											onChange={(event) => void setManualModel(event.target.value)}
 											value={state.manualModel ?? ""}>
 											<option value="">Automatic (DEEP · DeepSeek V4 Pro)</option>
+											{/* Only the server-advertised catalog is selectable. Any id the
+											    server does not recognize would fail with 400 UNKNOWN_MODEL,
+											    so do not hardcode extra model ids here. */}
 											{(state.manualModels ?? []).map((model) => (
 												<option key={model.id} value={model.id}>
 													{model.label}

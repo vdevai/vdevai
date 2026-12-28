@@ -100,6 +100,9 @@ const parseCurrentTodoInfo = (text: string): TodoInfo | null => {
 	let totalCount = 0
 	let firstIncompleteIndex = -1
 	let firstIncompleteText: string | null = null
+	// Track the last item to collapse consecutive duplicates emitted while the
+	// focus-chain list is streamed (partial then final writes of the same step).
+	let lastItemLine: string | null = null
 
 	// Process text line by line without creating intermediate arrays
 	let lineStart = 0
@@ -109,6 +112,13 @@ const parseCurrentTodoInfo = (text: string): TodoInfo | null => {
 		const line = lineEnd === -1 ? text.substring(lineStart).trim() : text.substring(lineStart, lineEnd).trim()
 
 		if (isFocusChainItem(line)) {
+			if (line === lastItemLine) {
+				lineStart = lineEnd === -1 ? text.length : lineEnd + 1
+				lineEnd = lineEnd === -1 ? -1 : text.indexOf("\n", lineStart)
+				continue
+			}
+			lastItemLine = line
+
 			const isCompleted = isCompletedFocusChainItem(line)
 
 			if (isCompleted) {

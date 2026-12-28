@@ -22,6 +22,7 @@ import {
 	type CloudUsageView,
 	type DeviceChallengeView,
 	describeTrialRefusal,
+	isUnknownManualModel,
 	normalizeCloudPlanId,
 	PLAN_CONTEXT_CAPS,
 } from "./cloudApi"
@@ -355,14 +356,19 @@ export class CloudAuthManager {
 				this.trial = me.trial ?? this.usage?.trial ?? this.trial
 				const manualAllowed = me.limits?.manualOverride ?? plan !== "free"
 				if (manualAllowed && routingMode === "deep") {
-					if (options.force || Date.now() - this.lastModelsFetchAt > 300_000) {
-						try {
-							const models = await this.api.getModels(token)
-							this.manualModels = models.manualModels
-							this.lastModelsFetchAt = Date.now()
-						} catch {
-							/* keep the previous list; the server still validates */
-						}
+					// The DEEP premium picker is server-authoritative: it renders the
+					// internal catalog ids the server advertises in `GET /v1/models`
+					// (`MANUAL_MODELS.pro`), sent verbatim as `vdev/manual:<id>`. The
+					// upstream OpenRouter slug is resolved server-side, so the client
+					// never has to know it. A persisted selection the server no longer
+					// advertises (retired/renamed) would fail every request with 400
+					// UNKNOWN_MODEL, so drop it and fall back to `vdev-deep`.
+					const models = await this.api.getModels(token)
+					this.manualModels = models.manualModels
+					const selected = this.getManualModel()
+					if (isUnknownManualModel(selected, this.manualModels)) {
+						Logger.warn(`[VdevAI Cloud] Clearing unknown manual model "${selected}" — not in the server catalog`)
+						this.clearManualModel()
 					}
 				} else {
 					this.manualModels = []
